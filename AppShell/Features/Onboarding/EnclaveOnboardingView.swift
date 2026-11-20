@@ -6,6 +6,7 @@ public struct EnclaveOnboardingView: View {
     @Environment(AppEnvironment.self) private var env
     @State private var isCreating = false
     @State private var showingPairingSheet = false
+    @State private var showingScanner = false
     
     public init() {}
     
@@ -143,7 +144,22 @@ public struct EnclaveOnboardingView: View {
                 }
             }
             .sheet(isPresented: $showingPairingSheet) {
-                DesktopPairingInfoSheet()
+                DesktopPairingInfoSheet(onScanPairingRequested: {
+                    showingScanner = true
+                })
+            }
+            .sheet(isPresented: $showingScanner) {
+                QRScannerSheetView()
+                    .environment(env)
+            }
+            .sheet(isPresented: Binding(
+                get: { env.state.pendingPairingUri != nil },
+                set: { if !$0 { Task { await env.handleIntent(.dismissPairing) } } }
+            )) {
+                if let uri = env.state.pendingPairingUri {
+                    DesktopPairingSheetView(payloadUri: uri)
+                        .environment(env)
+                }
             }
         }
     }
@@ -177,6 +193,7 @@ private struct FeatureRow: View {
 
 private struct DesktopPairingInfoSheet: View {
     @Environment(\.dismiss) private var dismiss
+    var onScanPairingRequested: (() -> Void)? = nil
     
     var body: some View {
         NavigationStack {
@@ -219,15 +236,37 @@ private struct DesktopPairingInfoSheet: View {
                     
                     Spacer()
                     
-                    Button("Dismiss") {
-                        dismiss()
+                    VStack(spacing: 12) {
+                        Button {
+                            dismiss()
+                            onScanPairingRequested?()
+                        } label: {
+                            HStack {
+                                Image(systemName: "qrcode.viewfinder")
+                                Text("Scan Pairing QR")
+                                    .fontWeight(.semibold)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(EcosystemTheme.enclaveAccentViolet)
+                            .foregroundStyle(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
+                        
+                        Button("Dismiss") {
+                            dismiss()
+                        }
+                        .fontWeight(.semibold)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(EcosystemTheme.cardBackground)
+                        .foregroundStyle(EcosystemTheme.textSecondary)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12)
+                                .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                        )
                     }
-                    .fontWeight(.semibold)
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(EcosystemTheme.cardBackground)
-                    .foregroundStyle(EcosystemTheme.textPrimary)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
                     .padding(.horizontal)
                 }
                 .padding(.vertical)

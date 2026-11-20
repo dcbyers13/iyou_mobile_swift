@@ -63,11 +63,17 @@
 
 ---
 
-## Milestone 4: Desktop Pairing, Sovereign Contacts & Relay Telemetry
-- [ ] Implement `iyou_home` desktop pairing QR scan ("Link Mobile Enclave"):
-  - [ ] Decrypt AES-GCM pairing payload.
-  - [ ] Seal 32-byte root seed into Hardware Keychain without iCloud sync.
-- [ ] Local Sovereign Contact Enclave:
-  - [ ] Persistent encrypted `contacts.json` storage in hardware keychain or encrypted SQLite.
-  - [ ] Contact verification and petname management UI.
-- [ ] Real-time `wss://relay.iyou.me` status telemetry and background push notification wakeups.
+## Milestone 4: Desktop Pairing, Sovereign Contacts & Relay Telemetry (COMPLETE)
+- [x] Implement `iyou_home` desktop pairing QR scan ("Link Mobile Enclave"):
+  - [x] Decrypt AES-256-GCM / HKDF-SHA256 pairing payload inside native Rust `did_rust_uniffi`.
+  - [x] Seal 32-byte root seed into Hardware Keychain without iCloud sync (`kSecAccessControlBiometryCurrentSet`).
+  - [x] `DesktopPairingSheetView` with 6-character PIN input, preview fingerprint, and cancellation.
+- [x] Local Sovereign Contact Enclave:
+  - [x] `PeerContact` & `TrustLevel` (`Level0`, `Level0_5`, `Level1`) with 1:1 schema parity to `contacts.json`.
+  - [x] Persistent JSON storage via thread-safe `ContactStore` actor with mutual filtering and import/export.
+  - [x] `ContactsListView` dark slate UI with trust tier badges and contact management.
+- [x] Real-time `wss://relay.iyou.me` status telemetry:
+  - [x] `RelayProber` connectivity & latency probing.
+  - [x] Live latency HUD pill on `VaultDashboardView` with manual tap refresh.
+- [x] Xcode 16.4 & `project.yml` readiness with `iyouauth` and `iyoupair` URL schemes.
+- [x] `Milestone4Tests` covering pairing round-trip, PIN rejection, contact persistence, and relay transitions.

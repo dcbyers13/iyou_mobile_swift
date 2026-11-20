@@ -127,4 +127,39 @@ public final class LiveDidRustBridge: DidRustBridgeProtocol, @unchecked Sendable
             throw EnclaveError.airlockBlocked("Failed to parse airlock invite: \(error.localizedDescription)")
         }
     }
+    
+    public func decryptPairingPayload(payloadUri: String, pin: String) throws -> [UInt8] {
+        do {
+            let decryptedData = try IYouEnclaveCore.decryptPairingPayload(payloadUri: payloadUri, passphraseOrPin: pin)
+            let bytes = Array(decryptedData)
+            guard bytes.count == 32 else {
+                throw EnclaveError.cryptoBridgeFailed("Decrypted seed must be exactly 32 bytes")
+            }
+            return bytes
+        } catch let err as DidFfiError {
+            switch err {
+            case .DecryptionFailed:
+                throw EnclaveError.pairingDecryptionFailed("Invalid PIN or corrupted payload")
+            case .InvalidPayload:
+                throw EnclaveError.invalidChallengeUri("Malformed pairing URI payload")
+            case .InvalidSeedLength:
+                throw EnclaveError.cryptoBridgeFailed("Invalid seed length in pairing payload")
+            default:
+                throw EnclaveError.cryptoBridgeFailed("Pairing FFI Error: \(err)")
+            }
+        } catch {
+            throw EnclaveError.pairingDecryptionFailed(error.localizedDescription)
+        }
+    }
+    
+    public func encryptPairingPayload(seed: [UInt8], pin: String) throws -> String {
+        guard seed.count == 32 else {
+            throw EnclaveError.cryptoBridgeFailed("Invalid seed length: 32 bytes required")
+        }
+        do {
+            return try IYouEnclaveCore.encryptPairingPayload(seed: Data(seed), passphraseOrPin: pin)
+        } catch {
+            throw EnclaveError.cryptoBridgeFailed("Failed to encrypt pairing payload: \(error.localizedDescription)")
+        }
+    }
 }

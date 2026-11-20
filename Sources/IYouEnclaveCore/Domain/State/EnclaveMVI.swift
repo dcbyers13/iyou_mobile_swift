@@ -50,6 +50,8 @@ public struct EnclaveViewState: Sendable, Equatable {
     public var availablePersonas: [Persona]
     public var pendingChallenge: AuthChallenge?
     public var pendingInvite: AirlockInvite?
+    public var pendingPairingUri: String?
+    public var relayStatus: RelayStatus
     public var statusMessage: String?
     public var error: EnclaveError?
     
@@ -61,6 +63,8 @@ public struct EnclaveViewState: Sendable, Equatable {
         availablePersonas: [Persona] = [],
         pendingChallenge: AuthChallenge? = nil,
         pendingInvite: AirlockInvite? = nil,
+        pendingPairingUri: String? = nil,
+        relayStatus: RelayStatus = .offline(reason: "Unchecked"),
         statusMessage: String? = nil,
         error: EnclaveError? = nil
     ) {
@@ -74,6 +78,8 @@ public struct EnclaveViewState: Sendable, Equatable {
         self.availablePersonas = availablePersonas
         self.pendingChallenge = pendingChallenge
         self.pendingInvite = pendingInvite
+        self.pendingPairingUri = pendingPairingUri
+        self.relayStatus = relayStatus
         self.statusMessage = statusMessage
         self.error = error
     }
@@ -84,6 +90,8 @@ public enum EnclaveIntent: Sendable, Equatable {
     case checkInitialization
     case createNewEnclave
     case importSeedBytes([UInt8])
+    case pairDesktop(payloadUri: String, pin: String)
+    case dismissPairing
     case unlockWithBiometrics
     case lockImmediately
     case setGraceWindow(GraceWindowDuration)
@@ -93,5 +101,6 @@ public enum EnclaveIntent: Sendable, Equatable {
     case rejectChallenge
     case redeemInvite(AirlockInvite)
     case dismissChallengeSuccess
+    case probeRelay
     case purgeMemory
 }

@@ -20,6 +20,8 @@ public enum EnclaveError: Error, Sendable, Equatable, CustomStringConvertible {
     case signatureMismatch
     /// Pre-Launch Sovereign Airlock active (HTTP 403).
     case airlockBlocked(String)
+    /// Desktop pairing payload decryption failure (invalid PIN or corrupted envelope).
+    case pairingDecryptionFailed(String)
     /// Upstream IdP HTTP rejection.
     case idpServerRejected(statusCode: Int, message: String)
     /// Local biometric authentication failure.
@@ -49,6 +51,8 @@ public enum EnclaveError: Error, Sendable, Equatable, CustomStringConvertible {
             return "Cryptographic verification failed (HTTP 401): signature or canonical ordering mismatch."
         case .airlockBlocked(let reason):
             return "Access blocked by Sovereign Airlock gate (HTTP 403): \(reason). Scan an RFC-002 invite."
+        case .pairingDecryptionFailed(let reason):
+            return "Desktop pairing decryption failed: \(reason). Check 6-character PIN."
         case .idpServerRejected(let code, let message):
             return "IdP server rejected request with HTTP \(code): \(message)"
         case .biometricFailed(let reason):

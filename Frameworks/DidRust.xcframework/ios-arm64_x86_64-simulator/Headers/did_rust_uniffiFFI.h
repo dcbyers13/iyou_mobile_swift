@@ -251,9 +251,19 @@ typedef void (*UniffiForeignFutureCompleteVoid)(uint64_t, UniffiForeignFutureStr
     );
 
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_DECRYPT_PAIRING_PAYLOAD
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_DECRYPT_PAIRING_PAYLOAD
+RustBuffer uniffi_did_rust_uniffi_fn_func_decrypt_pairing_payload(RustBuffer payload_uri, RustBuffer passphrase_or_pin, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_DERIVE_PERSONA
 #define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_DERIVE_PERSONA
 RustBuffer uniffi_did_rust_uniffi_fn_func_derive_persona(RustBuffer root_seed, uint32_t derivation_index, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_ENCRYPT_PAIRING_PAYLOAD
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_ENCRYPT_PAIRING_PAYLOAD
+RustBuffer uniffi_did_rust_uniffi_fn_func_encrypt_pairing_payload(RustBuffer seed, RustBuffer passphrase_or_pin, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_GENERATE_ROOT_SEED
@@ -557,9 +567,21 @@ void ffi_did_rust_uniffi_rust_future_free_void(uint64_t handle
 void ffi_did_rust_uniffi_rust_future_complete_void(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_DECRYPT_PAIRING_PAYLOAD
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_DECRYPT_PAIRING_PAYLOAD
+uint16_t uniffi_did_rust_uniffi_checksum_func_decrypt_pairing_payload(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_DERIVE_PERSONA
 #define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_DERIVE_PERSONA
 uint16_t uniffi_did_rust_uniffi_checksum_func_derive_persona(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_ENCRYPT_PAIRING_PAYLOAD
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_ENCRYPT_PAIRING_PAYLOAD
+uint16_t uniffi_did_rust_uniffi_checksum_func_encrypt_pairing_payload(void
     
 );
 #endif

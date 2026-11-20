@@ -13,6 +13,9 @@ public actor EnclaveStore {
     public nonisolated let deepLinkRouter: DeepLinkRouter
     public nonisolated let signChallengeUseCase: SignChallengeUseCaseProtocol
     public nonisolated let redeemInviteUseCase: RedeemInviteUseCaseProtocol
+    public nonisolated let contactStore: ContactStoreProtocol
+    public nonisolated let relayProber: RelayProberProtocol
+    public nonisolated let relayUrl: URL
     
     public init(
         sessionManager: EnclaveSessionManager = EnclaveSessionManager(defaultGraceWindow: .fiveMinutes),
@@ -20,7 +23,10 @@ public actor EnclaveStore {
         authenticator: BiometricAuthenticatorProtocol,
         cryptoBridge: DidRustBridgeProtocol,
         idpClient: IdpVerifyClientProtocol,
-        deepLinkRouter: DeepLinkRouter = DeepLinkRouter()
+        deepLinkRouter: DeepLinkRouter = DeepLinkRouter(),
+        contactStore: ContactStoreProtocol = ContactStore(),
+        relayProber: RelayProberProtocol = LiveRelayProber(),
+        relayUrl: URL = URL(string: "wss://relay.iyou.me")!
     ) {
         self.sessionManager = sessionManager
         self.seedStore = seedStore
@@ -28,6 +34,9 @@ public actor EnclaveStore {
         self.cryptoBridge = cryptoBridge
         self.idpClient = idpClient
         self.deepLinkRouter = deepLinkRouter
+        self.contactStore = contactStore
+        self.relayProber = relayProber
+        self.relayUrl = relayUrl
         
         self.signChallengeUseCase = SignChallengeUseCase(
             sessionManager: sessionManager,
@@ -69,6 +78,22 @@ public actor EnclaveStore {
             } catch {
                 internalState.error = .cryptoBridgeFailed(error.localizedDescription)
             }
+            
+        case .pairDesktop(let payloadUri, let pin):
+            do {
+                let seedBytes = try cryptoBridge.decryptPairingPayload(payloadUri: payloadUri, pin: pin)
+                try await importSeed(bytes: seedBytes)
+                internalState.pendingPairingUri = nil
+                internalState.statusMessage = "Desktop Enclave Paired Successfully"
+                internalState.error = nil
+            } catch let error as EnclaveError {
+                internalState.error = error
+            } catch {
+                internalState.error = .pairingDecryptionFailed(error.localizedDescription)
+            }
+            
+        case .dismissPairing:
+            internalState.pendingPairingUri = nil
             
         case .unlockWithBiometrics:
             do {
@@ -118,7 +143,9 @@ public actor EnclaveStore {
                     internalState.pendingInvite = invite
                     internalState.error = nil
                 case .pairing(let payload):
-                    internalState.statusMessage = "Pairing payload received: \(payload.prefix(8))..."
+                    internalState.pendingPairingUri = payload
+                    internalState.statusMessage = "Desktop Pairing QR Scanned"
+                    internalState.error = nil
                 case .unrecognized(let url):
                     internalState.error = .invalidChallengeUri("Unrecognized route: \(url.absoluteString)")
                 }
@@ -164,6 +191,9 @@ public actor EnclaveStore {
                 internalState.status = .locked
             }
             
+        case .probeRelay:
+            internalState.relayStatus = await relayProber.probe(relayUrl: relayUrl)
+            
         case .purgeMemory:
             await sessionManager.onBackground()
             internalState.status = .locked
@@ -172,6 +202,7 @@ public actor EnclaveStore {
     }
     
     public func checkInitialization() async {
+        internalState.relayStatus = await relayProber.probe(relayUrl: relayUrl)
         let hasSeed = await seedStore.hasSeed()
         if !hasSeed {
             internalState.status = .uninitialized

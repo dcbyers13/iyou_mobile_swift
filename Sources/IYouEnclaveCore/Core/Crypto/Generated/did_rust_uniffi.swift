@@ -702,6 +702,8 @@ public enum DidFfiError {
     
     case InvalidInviteToken(message: String)
     
+    case DecryptionFailed(message: String)
+    
     case InternalError(message: String)
     
 }
@@ -748,7 +750,11 @@ public struct FfiConverterTypeDidFfiError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 8: return .InternalError(
+        case 8: return .DecryptionFailed(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 9: return .InternalError(
             message: try FfiConverterString.read(from: &buf)
         )
         
@@ -777,8 +783,10 @@ public struct FfiConverterTypeDidFfiError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(6))
         case .InvalidInviteToken(_ /* message is ignored*/):
             writeInt(&buf, Int32(7))
-        case .InternalError(_ /* message is ignored*/):
+        case .DecryptionFailed(_ /* message is ignored*/):
             writeInt(&buf, Int32(8))
+        case .InternalError(_ /* message is ignored*/):
+            writeInt(&buf, Int32(9))
 
         
         }
@@ -793,11 +801,27 @@ extension DidFfiError: Foundation.LocalizedError {
         String(reflecting: self)
     }
 }
+public func decryptPairingPayload(payloadUri: String, passphraseOrPin: String)throws  -> Data {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
+    uniffi_did_rust_uniffi_fn_func_decrypt_pairing_payload(
+        FfiConverterString.lower(payloadUri),
+        FfiConverterString.lower(passphraseOrPin),$0
+    )
+})
+}
 public func derivePersona(rootSeed: Data, derivationIndex: UInt32)throws  -> DerivedPersonaFfi {
     return try  FfiConverterTypeDerivedPersonaFfi.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
     uniffi_did_rust_uniffi_fn_func_derive_persona(
         FfiConverterData.lower(rootSeed),
         FfiConverterUInt32.lower(derivationIndex),$0
+    )
+})
+}
+public func encryptPairingPayload(seed: Data, passphraseOrPin: String)throws  -> String {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
+    uniffi_did_rust_uniffi_fn_func_encrypt_pairing_payload(
+        FfiConverterData.lower(seed),
+        FfiConverterString.lower(passphraseOrPin),$0
     )
 })
 }
@@ -847,7 +871,13 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
+    if (uniffi_did_rust_uniffi_checksum_func_decrypt_pairing_payload() != 31607) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_did_rust_uniffi_checksum_func_derive_persona() != 27360) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_did_rust_uniffi_checksum_func_encrypt_pairing_payload() != 1889) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_did_rust_uniffi_checksum_func_generate_root_seed() != 4786) {

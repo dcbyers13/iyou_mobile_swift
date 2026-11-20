@@ -1,7 +1,13 @@
+use aes_gcm::aead::{Aead, KeyInit, Payload};
+use aes_gcm::{Aes256Gcm, Nonce};
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
+use hkdf::Hkdf;
 use rand::RngCore;
 use serde_json::{json, Value};
+use sha2::Sha256;
 use zeroize::Zeroizing;
+
+pub const PAIRING_HKDF_INFO: &[u8] = b"iyou-home/pair/v1";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DerivedPersonaFfi {
@@ -29,6 +35,7 @@ pub enum DidFfiError {
     VerificationFailed,
     InvalidPayload,
     InvalidInviteToken,
+    DecryptionFailed,
     InternalError,
 }
 
@@ -213,6 +220,169 @@ pub fn parse_airlock_invite(invite_token: String) -> Result<AirlockInviteFfi, Di
         expires_at_epoch: expires,
         scope: "sovereign:airlock:v1".to_string(),
     })
+}
+
+pub fn encrypt_pairing_payload(
+    seed: Vec<u8>,
+    passphrase_or_pin: String,
+) -> Result<String, DidFfiError> {
+    let seed = Zeroizing::new(seed);
+    if seed.len() != 32 {
+        return Err(DidFfiError::InvalidSeedLength);
+    }
+    let pin = passphrase_or_pin.trim();
+    if pin.is_empty() {
+        return Err(DidFfiError::InvalidPayload);
+    }
+
+    let mut salt = [0u8; 32];
+    rand::rngs::OsRng.fill_bytes(&mut salt);
+
+    let hk = Hkdf::<Sha256>::new(Some(&salt), pin.as_bytes());
+    let mut key = Zeroizing::new([0u8; 32]);
+    hk.expand(PAIRING_HKDF_INFO, key.as_mut_slice())
+        .map_err(|_| DidFfiError::InternalError)?;
+
+    let mut nonce_bytes = [0u8; 12];
+    rand::rngs::OsRng.fill_bytes(&mut nonce_bytes);
+
+    let cipher = Aes256Gcm::new_from_slice(key.as_slice())
+        .map_err(|_| DidFfiError::InternalError)?;
+    let nonce = Nonce::from_slice(&nonce_bytes);
+
+    let ciphertext = cipher
+        .encrypt(
+            nonce,
+            Payload {
+                msg: &seed,
+                aad: b"iyoupair/v1",
+            },
+        )
+        .map_err(|_| DidFfiError::InternalError)?;
+
+    Ok(format!(
+        "iyoupair://v1?salt={}&nonce={}&ct={}",
+        hex::encode(salt),
+        hex::encode(nonce_bytes),
+        hex::encode(ciphertext)
+    ))
+}
+
+pub fn decrypt_pairing_payload(
+    payload_uri: String,
+    passphrase_or_pin: String,
+) -> Result<Vec<u8>, DidFfiError> {
+    let pin = passphrase_or_pin.trim();
+    if pin.is_empty() {
+        return Err(DidFfiError::DecryptionFailed);
+    }
+
+    let uri_str = payload_uri.trim();
+
+    let (salt_hex, nonce_hex, ct_hex) = if let Some(query_start) = uri_str.find('?') {
+        let query = &uri_str[query_start + 1..];
+        let mut salt = None;
+        let mut nonce = None;
+        let mut ct = None;
+        for pair in query.split('&') {
+            let mut parts = pair.splitn(2, '=');
+            if let (Some(k), Some(v)) = (parts.next(), parts.next()) {
+                match k {
+                    "salt" => salt = Some(v.to_string()),
+                    "nonce" => nonce = Some(v.to_string()),
+                    "ct" | "ciphertext" => ct = Some(v.to_string()),
+                    "envelope" | "payload" => {
+                        if let Ok(decoded) = hex::decode(v) {
+                            if let Ok(json_val) = serde_json::from_slice::<Value>(&decoded) {
+                                if let (Some(s), Some(n), Some(c)) = (
+                                    json_val.get("salt").and_then(|x| x.as_str()),
+                                    json_val.get("nonce").and_then(|x| x.as_str()),
+                                    json_val
+                                        .get("ct")
+                                        .or_else(|| json_val.get("ciphertext"))
+                                        .and_then(|x| x.as_str()),
+                                ) {
+                                    salt = Some(s.to_string());
+                                    nonce = Some(n.to_string());
+                                    ct = Some(c.to_string());
+                                }
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        (
+            salt.ok_or(DidFfiError::InvalidPayload)?,
+            nonce.ok_or(DidFfiError::InvalidPayload)?,
+            ct.ok_or(DidFfiError::InvalidPayload)?,
+        )
+    } else {
+        let json_val: Value =
+            serde_json::from_str(uri_str).map_err(|_| DidFfiError::InvalidPayload)?;
+        let salt = json_val
+            .get("salt")
+            .and_then(|x| x.as_str())
+            .ok_or(DidFfiError::InvalidPayload)?
+            .to_string();
+        let nonce = json_val
+            .get("nonce")
+            .and_then(|x| x.as_str())
+            .ok_or(DidFfiError::InvalidPayload)?
+            .to_string();
+        let ct = json_val
+            .get("ct")
+            .or_else(|| json_val.get("ciphertext"))
+            .and_then(|x| x.as_str())
+            .ok_or(DidFfiError::InvalidPayload)?
+            .to_string();
+        (salt, nonce, ct)
+    };
+
+    let salt_bytes = hex::decode(&salt_hex).map_err(|_| DidFfiError::InvalidPayload)?;
+    if salt_bytes.len() != 32 {
+        return Err(DidFfiError::InvalidPayload);
+    }
+    let nonce_bytes = hex::decode(&nonce_hex).map_err(|_| DidFfiError::InvalidPayload)?;
+    if nonce_bytes.len() != 12 {
+        return Err(DidFfiError::InvalidPayload);
+    }
+    let ct_bytes = hex::decode(&ct_hex).map_err(|_| DidFfiError::InvalidPayload)?;
+
+    let hk = Hkdf::<Sha256>::new(Some(&salt_bytes), pin.as_bytes());
+    let mut key = Zeroizing::new([0u8; 32]);
+    hk.expand(PAIRING_HKDF_INFO, key.as_mut_slice())
+        .map_err(|_| DidFfiError::InternalError)?;
+
+    let cipher = Aes256Gcm::new_from_slice(key.as_slice())
+        .map_err(|_| DidFfiError::InternalError)?;
+    let nonce = Nonce::from_slice(&nonce_bytes);
+
+    let decrypted = cipher
+        .decrypt(
+            nonce,
+            Payload {
+                msg: &ct_bytes,
+                aad: b"iyoupair/v1",
+            },
+        )
+        .or_else(|_| {
+            cipher.decrypt(
+                nonce,
+                Payload {
+                    msg: &ct_bytes,
+                    aad: b"",
+                },
+            )
+        })
+        .map_err(|_| DidFfiError::DecryptionFailed)?;
+
+    if decrypted.len() != 32 {
+        return Err(DidFfiError::InvalidSeedLength);
+    }
+
+    Ok(decrypted)
 }
 
 uniffi::include_scaffolding!("did_rust_uniffi");

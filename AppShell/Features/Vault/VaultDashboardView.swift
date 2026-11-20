@@ -6,6 +6,7 @@ public struct VaultDashboardView: View {
     @Environment(\.openURL) private var openURL
     
     @State private var isShowingScanner = false
+    @State private var isShowingContacts = false
     
     public init() {}
     
@@ -20,6 +21,19 @@ public struct VaultDashboardView: View {
         .sheet(isPresented: $isShowingScanner) {
             QRScannerSheetView()
                 .environment(env)
+        }
+        .sheet(isPresented: $isShowingContacts) {
+            ContactsListView()
+                .environment(env)
+        }
+        .sheet(isPresented: Binding(
+            get: { env.state.pendingPairingUri != nil },
+            set: { if !$0 { Task { await env.handleIntent(.dismissPairing) } } }
+        )) {
+            if let uri = env.state.pendingPairingUri {
+                DesktopPairingSheetView(payloadUri: uri)
+                    .environment(env)
+            }
         }
         .sheet(isPresented: Binding(
             get: { env.state.pendingChallenge != nil },
@@ -54,8 +68,8 @@ public struct VaultDashboardView: View {
                 
                 ScrollView {
                     VStack(spacing: 20) {
-                        // Header / Lock Status
-                        HStack {
+                        // Header / Lock Status & Live Relay Telemetry HUD
+                        HStack(alignment: .center) {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("iyou pocket enclave")
                                     .font(.headline)
@@ -64,7 +78,31 @@ public struct VaultDashboardView: View {
                                     .font(.caption)
                                     .foregroundStyle(env.state.isUnlocked ? EcosystemTheme.enclaveEmerald : EcosystemTheme.enclaveRose)
                             }
+                            
                             Spacer()
+                            
+                            // Relay HUD Pill
+                            Button {
+                                Task { await env.handleIntent(.probeRelay) }
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Circle()
+                                        .fill(relayColor)
+                                        .frame(width: 7, height: 7)
+                                    Text(env.state.relayStatus.displayText)
+                                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                        .foregroundStyle(EcosystemTheme.textSecondary)
+                                }
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 5)
+                                .background(EcosystemTheme.cardBackground)
+                                .clipShape(Capsule())
+                                .overlay(
+                                    Capsule().stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                                )
+                            }
+                            
+                            // Lock / Unlock Action
                             Button {
                                 Task {
                                     if env.state.isUnlocked {
@@ -75,7 +113,7 @@ public struct VaultDashboardView: View {
                                 }
                             } label: {
                                 Image(systemName: env.state.isUnlocked ? "lock.open.fill" : "lock.fill")
-                                    .font(.title2)
+                                    .font(.title3)
                                     .foregroundStyle(env.state.isUnlocked ? EcosystemTheme.enclaveEmerald : EcosystemTheme.enclaveRose)
                                     .padding(8)
                                     .background(EcosystemTheme.cardBackground)
@@ -212,7 +250,7 @@ public struct VaultDashboardView: View {
                             }
                         }
                         
-                        // Grace Window Selector
+                        // Biometric Grace Window Selector
                         VStack(alignment: .leading, spacing: 8) {
                             Text("BIOMETRIC GRACE WINDOW")
                                 .font(.caption2)
@@ -236,17 +274,34 @@ public struct VaultDashboardView: View {
                             .padding(.horizontal)
                         }
                         
-                        // Actions
-                        HStack(spacing: 12) {
-                            Button {
-                                isShowingScanner = true
-                            } label: {
-                                Label("Scan Challenge", systemImage: "qrcode.viewfinder")
-                                    .frame(maxWidth: .infinity)
-                                    .padding()
-                                    .background(EcosystemTheme.enclaveAccentBlue)
-                                    .foregroundStyle(.white)
-                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                        // Actions Section
+                        VStack(spacing: 10) {
+                            HStack(spacing: 12) {
+                                Button {
+                                    isShowingScanner = true
+                                } label: {
+                                    Label("Scan QR", systemImage: "qrcode.viewfinder")
+                                        .frame(maxWidth: .infinity)
+                                        .padding()
+                                        .background(EcosystemTheme.enclaveAccentBlue)
+                                        .foregroundStyle(.white)
+                                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                                }
+                                
+                                Button {
+                                    isShowingContacts = true
+                                } label: {
+                                    Label("Contacts", systemImage: "person.2.fill")
+                                        .frame(maxWidth: .infinity)
+                                        .padding()
+                                        .background(EcosystemTheme.cardBackground)
+                                        .foregroundStyle(EcosystemTheme.textPrimary)
+                                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 10)
+                                                .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                                        )
+                                }
                             }
                             
                             Button {
@@ -256,10 +311,14 @@ public struct VaultDashboardView: View {
                             } label: {
                                 Label("Panic Lock", systemImage: "bolt.shield.fill")
                                     .frame(maxWidth: .infinity)
-                                    .padding()
-                                    .background(EcosystemTheme.enclaveRose)
-                                    .foregroundStyle(.white)
+                                    .padding(12)
+                                    .background(EcosystemTheme.enclaveRose.opacity(0.15))
+                                    .foregroundStyle(EcosystemTheme.enclaveRose)
                                     .clipShape(RoundedRectangle(cornerRadius: 10))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 10)
+                                            .stroke(EcosystemTheme.enclaveRose.opacity(0.4), lineWidth: 1)
+                                    )
                             }
                         }
                         .padding(.horizontal)
@@ -281,6 +340,14 @@ public struct VaultDashboardView: View {
                     .padding(.vertical)
                 }
             }
+        }
+    }
+    
+    private var relayColor: Color {
+        switch env.state.relayStatus {
+        case .connected: return EcosystemTheme.enclaveEmerald
+        case .degraded: return EcosystemTheme.enclaveAmber
+        case .offline: return EcosystemTheme.enclaveRose
         }
     }
 }

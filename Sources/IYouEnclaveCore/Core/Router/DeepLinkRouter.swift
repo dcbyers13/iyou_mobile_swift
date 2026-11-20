@@ -33,12 +33,17 @@ public struct DeepLinkRouter: Sendable {
             return .airlockInvite(invite)
         }
         
-        // 2. Custom Scheme: iyouauth://sign?ch=<uuid>&url=<origin>&next=<base64>
+        // 2. Desktop Pairing Scheme: iyoupair:// or iyouhome://pair or iyouauth://pair
+        if components.scheme == "iyoupair" || (components.scheme == "iyouhome" && components.host == "pair") {
+            return .pairing(payload: url.absoluteString)
+        }
+        
+        // 3. Custom Scheme: iyouauth://sign?ch=<uuid>&url=<origin>&next=<base64>
         if components.scheme == "iyouauth" {
+            if components.host == "pair" {
+                return .pairing(payload: url.absoluteString)
+            }
             guard components.host == "sign" else {
-                if components.host == "pair", let payload = components.queryItems?.first(where: { $0.name == "payload" })?.value {
-                    return .pairing(payload: payload)
-                }
                 throw EnclaveError.invalidChallengeUri("Unsupported host: \(components.host ?? "nil")")
             }
             

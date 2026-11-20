@@ -17,6 +17,8 @@ public final class AppEnvironment {
     public var deepLinkRouter: DeepLinkRouter { store.deepLinkRouter }
     public var signChallengeUseCase: SignChallengeUseCaseProtocol { store.signChallengeUseCase }
     public var redeemInviteUseCase: RedeemInviteUseCaseProtocol { store.redeemInviteUseCase }
+    public var contactStore: ContactStoreProtocol { store.contactStore }
+    public var relayProber: RelayProberProtocol { store.relayProber }
     
     public init(store: EnclaveStore) {
         self.store = store

@@ -10,8 +10,13 @@ Welcome to `iyou_mobile_swift`, the native iOS Pocket Enclave and Sovereign Comp
 - **macOS Sonoma (14.0+) or macOS Sequoia (15.0+)**
 - **Swift 6+ Toolchain:** Included with Command Line Tools or Xcode 16+.
 - **Rust Toolchain (1.95+):** Installed via `rustup`.
-- **Xcode 16+ (Optional for GUI / Required for iOS Simulator & Device Deployment):** Download from the Mac App Store or Apple Developer Portal.
-- **XcodeGen (Optional):** Used to generate `.xcodeproj` files from `project.yml`.
+- **Xcode 16+ / Xcode 16.4 (Optional for GUI / Required for iOS Simulator & Device Deployment):** Download from the Mac App Store or Apple Developer Portal.
+- **XcodeGen (Recommended for Generating `.xcodeproj`):**
+  Install via MacPorts:
+  ```bash
+  sudo port install xcodegen
+  ```
+  Or via Homebrew:
   ```bash
   brew install xcodegen
   ```
@@ -136,5 +141,8 @@ xcrun simctl openurl booted "iyouauth://sign?ch=${CHALLENGE_UUID}&url=https://id
 
 # 2. Trigger an RFC-002 Sovereign Airlock Universal Link
 xcrun simctl openurl booted "https://iyou.me/airlock/?invite=inv_sampleAirlockToken123"
+
+# 3. Trigger an iyou_home Desktop Pairing QR (iyoupair://v1)
+xcrun simctl openurl booted "iyoupair://v1?salt=0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20&nonce=0102030405060708090a0b0c&ct=deadbeefcafebabe"
 ```
 When triggered, `IYouMobileApp` receives the URL via `.onOpenURL` and routes it to `AppEnvironment.handleIntent(.handleScannedUri(...))`, presenting the corresponding approval or invite sheet.

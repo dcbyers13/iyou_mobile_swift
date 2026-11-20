@@ -16,6 +16,8 @@ public protocol DidRustBridgeProtocol: Sendable {
     ) throws -> VerifiablePresentation
     func verifyPresentation(vp: VerifiablePresentation) throws -> Bool
     func inspectAirlockInvite(token: String) throws -> AirlockInvite
+    func decryptPairingPayload(payloadUri: String, pin: String) throws -> [UInt8]
+    func encryptPairingPayload(seed: [UInt8], pin: String) throws -> String
 }
 
 /// Deterministic mock bridge implementing `DidRustBridgeProtocol`.
@@ -102,5 +104,26 @@ public final class DeterministicMockDidRustBridge: DidRustBridgeProtocol {
             expiresAt: Date().addingTimeInterval(86400 * 7),
             scope: "sovereign:airlock:v1"
         )
+    }
+    
+    public func decryptPairingPayload(payloadUri: String, pin: String) throws -> [UInt8] {
+        guard !payloadUri.isEmpty else {
+            throw EnclaveError.invalidChallengeUri("Empty pairing URI")
+        }
+        let cleanPin = pin.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanPin.isEmpty else {
+            throw EnclaveError.pairingDecryptionFailed("Empty PIN")
+        }
+        if cleanPin == "WRONG1" || cleanPin == "000000" {
+            throw EnclaveError.pairingDecryptionFailed("Verification code mismatch")
+        }
+        return (0..<32).map { UInt8(($0 + 7) % 256) }
+    }
+    
+    public func encryptPairingPayload(seed: [UInt8], pin: String) throws -> String {
+        guard seed.count == 32 else {
+            throw EnclaveError.cryptoBridgeFailed("Invalid seed length")
+        }
+        return "iyoupair://v1?salt=010203&nonce=040506&ct=070809"
     }
 }

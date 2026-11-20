@@ -12,6 +12,12 @@ namespace did_rust_uniffi {
 
     [Throws=DidFfiError]
     AirlockInviteFfi parse_airlock_invite(string invite_token);
+
+    [Throws=DidFfiError]
+    bytes decrypt_pairing_payload(string payload_uri, string passphrase_or_pin);
+
+    [Throws=DidFfiError]
+    string encrypt_pairing_payload(bytes seed, string passphrase_or_pin);
 };
 
 dictionary DerivedPersonaFfi {
@@ -38,5 +44,6 @@ enum DidFfiError {
     "VerificationFailed",
     "InvalidPayload",
     "InvalidInviteToken",
+    "DecryptionFailed",
     "InternalError",
 };

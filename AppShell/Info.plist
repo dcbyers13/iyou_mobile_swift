@@ -34,6 +34,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>iyouauth</string>
+				<string>iyoupair</string>
 			</array>
 		</dict>
 	</array>
