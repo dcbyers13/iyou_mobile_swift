@@ -2,10 +2,18 @@ import SwiftUI
 import AVFoundation
 import IYouEnclaveCore
 
+#if os(iOS)
+import UIKit
+#endif
+
 public struct QRScannerSheetView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
+    
     @State private var manualInputText: String = ""
+    @State private var hasScanned: Bool = false
+    @State private var cameraPermission: AVAuthorizationStatus = .notDetermined
+    @State private var isCameraAvailable: Bool = false
     
     public init() {}
     
@@ -15,61 +23,124 @@ public struct QRScannerSheetView: View {
                 EcosystemTheme.canvasBackground
                     .ignoresSafeArea()
                 
-                VStack(spacing: 20) {
-                    // Camera Placeholder / Harness
-                    RoundedRectangle(cornerRadius: 16)
-                        .fill(EcosystemTheme.cardBackground)
-                        .overlay(
-                            VStack(spacing: 12) {
-                                Image(systemName: "camera.viewfinder")
-                                    .font(.system(size: 64))
-                                    .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
-                                Text("Point camera at iyouauth:// or airlock QR")
-                                    .font(.footnote)
-                                    .foregroundStyle(EcosystemTheme.textSecondary)
+                VStack(spacing: 16) {
+                    // Camera Viewfinder or Simulator Fallback
+                    if isCameraAvailable && cameraPermission == .authorized {
+                        ZStack {
+                            CameraPreviewContainer(onCodeScanned: handleScannedString)
+                                .clipShape(RoundedRectangle(cornerRadius: 16))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 16)
+                                        .stroke(EcosystemTheme.enclaveAccentBlue.opacity(0.6), lineWidth: 2)
+                                )
+                            
+                            // Viewfinder Reticle
+                            VStack {
+                                Spacer()
+                                RoundedRectangle(cornerRadius: 12)
+                                    .strokeBorder(
+                                        EcosystemTheme.enclaveAccentBlue,
+                                        style: StrokeStyle(lineWidth: 3, dash: [16, 8])
+                                    )
+                                    .frame(width: 220, height: 220)
+                                Spacer()
+                                Text("Align iyouauth:// or airlock QR within frame")
+                                    .font(.caption2)
+                                    .fontWeight(.medium)
+                                    .foregroundStyle(EcosystemTheme.textPrimary)
+                                    .padding(8)
+                                    .background(EcosystemTheme.cardBackground.opacity(0.85))
+                                    .clipShape(Capsule())
+                                    .padding(.bottom, 12)
                             }
-                        )
+                        }
                         .frame(height: 280)
                         .padding(.horizontal)
+                    } else {
+                        // Camera Unavailable / Simulator Notice Card
+                        RoundedRectangle(cornerRadius: 16)
+                            .fill(EcosystemTheme.cardBackground)
+                            .overlay(
+                                VStack(spacing: 12) {
+                                    Image(systemName: isCameraAvailable ? "camera.badge.ellipsis" : "simulator")
+                                        .font(.system(size: 52))
+                                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                                    
+                                    if !isCameraAvailable {
+                                        Text("Camera Hardware Unavailable")
+                                            .font(.subheadline)
+                                            .fontWeight(.semibold)
+                                            .foregroundStyle(EcosystemTheme.textPrimary)
+                                        Text("Simulator environment detected. Use the harness below to inject test URIs.")
+                                            .font(.caption)
+                                            .multilineTextAlignment(.center)
+                                            .foregroundStyle(EcosystemTheme.textSecondary)
+                                            .padding(.horizontal, 24)
+                                    } else {
+                                        Text("Camera Access Required")
+                                            .font(.subheadline)
+                                            .fontWeight(.semibold)
+                                            .foregroundStyle(EcosystemTheme.textPrimary)
+                                        Button("Grant Camera Permission") {
+                                            requestCameraAccess()
+                                        }
+                                        .font(.footnote)
+                                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                                    }
+                                }
+                                .padding()
+                            )
+                            .frame(height: 220)
+                            .padding(.horizontal)
+                    }
                     
-                    // Simulator / Manual Test Harness
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("SIMULATOR TEST HARNESS")
+                    // Manual / Simulator Test Harness
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("OUT-OF-BAND SIMULATOR HARNESS")
                             .font(.caption2)
                             .fontWeight(.bold)
                             .foregroundStyle(EcosystemTheme.textMuted)
                         
                         TextField("Paste iyouauth:// or airlock URI", text: $manualInputText)
                             .textFieldStyle(.plain)
-                            .padding()
+                            .padding(12)
                             .background(EcosystemTheme.cardBackground)
                             .clipShape(RoundedRectangle(cornerRadius: 8))
                             .foregroundStyle(EcosystemTheme.textPrimary)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8)
+                                    .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                            )
                         
-                        HStack {
+                        HStack(spacing: 8) {
                             Button("Sample Challenge") {
-                                manualInputText = "iyouauth://sign?ch=\(UUID().uuidString)&url=https://idp.iyou.me"
+                                manualInputText = "iyouauth://sign?ch=\(UUID().uuidString)&url=https://idp.iyou.me&next=https%3A%2F%2Fiyou.me%2Fdashboard"
                             }
-                            .font(.caption)
+                            .font(.caption2)
+                            .fontWeight(.medium)
+                            .padding(.vertical, 6)
+                            .padding(.horizontal, 10)
+                            .background(EcosystemTheme.cardBackground)
                             .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
-                            
-                            Spacer()
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
                             
                             Button("Sample Airlock") {
-                                manualInputText = "https://iyou.me/airlock/?invite=inv_sampleToken123"
+                                manualInputText = "https://iyou.me/airlock/?invite=inv_mockValidRFC002Token"
                             }
-                            .font(.caption)
+                            .font(.caption2)
+                            .fontWeight(.medium)
+                            .padding(.vertical, 6)
+                            .padding(.horizontal, 10)
+                            .background(EcosystemTheme.cardBackground)
                             .foregroundStyle(EcosystemTheme.enclaveAccentViolet)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
                         }
                     }
                     .padding(.horizontal)
                     
                     Button {
                         guard !manualInputText.isEmpty else { return }
-                        Task {
-                            await env.handleIntent(.handleScannedUri(manualInputText))
-                            dismiss()
-                        }
+                        handleScannedString(manualInputText)
                     } label: {
                         Text("Process Inbound URI")
                             .fontWeight(.semibold)
@@ -77,15 +148,16 @@ public struct QRScannerSheetView: View {
                             .padding()
                             .background(EcosystemTheme.enclaveAccentBlue)
                             .foregroundStyle(.white)
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
                     .padding(.horizontal)
+                    .disabled(manualInputText.isEmpty)
                     
                     Spacer()
                 }
                 .padding(.vertical)
             }
-            .navigationTitle("Scan QR")
+            .navigationTitle("Scan Out-of-Band QR")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -93,6 +165,148 @@ public struct QRScannerSheetView: View {
                         .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
                 }
             }
+            .onAppear {
+                checkCameraAvailability()
+            }
+        }
+    }
+    
+    private func checkCameraAvailability() {
+        #if os(iOS)
+        let device = AVCaptureDevice.default(for: .video)
+        isCameraAvailable = (device != nil)
+        cameraPermission = AVCaptureDevice.authorizationStatus(for: .video)
+        if isCameraAvailable && cameraPermission == .notDetermined {
+            requestCameraAccess()
+        }
+        #else
+        isCameraAvailable = false
+        cameraPermission = .denied
+        #endif
+    }
+    
+    private func requestCameraAccess() {
+        #if os(iOS)
+        AVCaptureDevice.requestAccess(for: .video) { granted in
+            Task { @MainActor in
+                self.cameraPermission = granted ? .authorized : .denied
+            }
+        }
+        #endif
+    }
+    
+    private func handleScannedString(_ uriString: String) {
+        guard !hasScanned else { return }
+        hasScanned = true
+        
+        #if os(iOS)
+        let feedback = UIImpactFeedbackGenerator(style: .medium)
+        feedback.impactOccurred()
+        #endif
+        
+        Task {
+            await env.handleIntent(.handleScannedUri(uriString))
+            dismiss()
         }
     }
 }
+
+#if os(iOS)
+/// UIViewRepresentable wrapping AVCaptureSession and AVCaptureMetadataOutput.
+private struct CameraPreviewContainer: UIViewRepresentable {
+    let onCodeScanned: (String) -> Void
+    
+    func makeUIView(context: Context) -> CameraPreviewView {
+        let view = CameraPreviewView()
+        view.onCodeScanned = onCodeScanned
+        view.startSession()
+        return view
+    }
+    
+    func updateUIView(_ uiView: CameraPreviewView, context: Context) {}
+    
+    static func dismantleUIView(_ uiView: CameraPreviewView, coordinator: ()) {
+        uiView.stopSession()
+    }
+}
+
+private final class CameraPreviewView: UIView, AVCaptureMetadataOutputObjectsDelegate {
+    var onCodeScanned: ((String) -> Void)?
+    private let captureSession = AVCaptureSession()
+    private var previewLayer: AVCaptureVideoPreviewLayer?
+    
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        setupCapture()
+    }
+    
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        setupCapture()
+    }
+    
+    private func setupCapture() {
+        guard let device = AVCaptureDevice.default(for: .video),
+              let input = try? AVCaptureDeviceInput(device: device) else {
+            return
+        }
+        
+        captureSession.beginConfiguration()
+        if captureSession.canAddInput(input) {
+            captureSession.addInput(input)
+        }
+        
+        let metadataOutput = AVCaptureMetadataOutput()
+        if captureSession.canAddOutput(metadataOutput) {
+            captureSession.addOutput(metadataOutput)
+            metadataOutput.setMetadataObjectsDelegate(self, queue: DispatchQueue.main)
+            metadataOutput.metadataObjectTypes = [.qr]
+        }
+        captureSession.commitConfiguration()
+        
+        let layer = AVCaptureVideoPreviewLayer(session: captureSession)
+        layer.videoGravity = .resizeAspectFill
+        self.layer.addSublayer(layer)
+        self.previewLayer = layer
+    }
+    
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        previewLayer?.frame = bounds
+    }
+    
+    func startSession() {
+        guard !captureSession.isRunning else { return }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            self?.captureSession.startRunning()
+        }
+    }
+    
+    func stopSession() {
+        guard captureSession.isRunning else { return }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            self?.captureSession.stopRunning()
+        }
+    }
+    
+    func metadataOutput(
+        _ output: AVCaptureMetadataOutput,
+        didOutput metadataObjects: [AVMetadataObject],
+        from connection: AVCaptureConnection
+    ) {
+        guard let object = metadataObjects.first as? AVMetadataMachineReadableCodeObject,
+              object.type == .qr,
+              let stringValue = object.stringValue else {
+            return
+        }
+        onCodeScanned?(stringValue)
+    }
+}
+#else
+private struct CameraPreviewContainer: View {
+    let onCodeScanned: (String) -> Void
+    var body: some View {
+        Color.black
+    }
+}
+#endif

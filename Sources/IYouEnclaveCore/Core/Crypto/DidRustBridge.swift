@@ -6,6 +6,7 @@ import Foundation
 /// In production, all cryptographic primitives (Ed25519 key derivation, `did:key:` multicodec
 /// `0xed01` encoding, and RFC 8785 JCS canonical JSON serialization) cross into `DidRust.xcframework`.
 public protocol DidRustBridgeProtocol: Sendable {
+    func generateRootSeed() -> [UInt8]
     func derivePersona(rootSeed: SecureSeedBuffer, index: UInt32) throws -> Persona
     func signPresentation(
         seed: SecureSeedBuffer,
@@ -22,13 +23,16 @@ public protocol DidRustBridgeProtocol: Sendable {
 public final class DeterministicMockDidRustBridge: DidRustBridgeProtocol {
     public init() {}
     
+    public func generateRootSeed() -> [UInt8] {
+        return (0..<32).map { UInt8(($0 + 1) % 256) }
+    }
+    
     public func derivePersona(rootSeed: SecureSeedBuffer, index: UInt32) throws -> Persona {
         guard rootSeed.isValid else {
             throw EnclaveError.sessionLocked
         }
         
         let seedBytes = try rootSeed.copyBytes()
-        // Deterministic mock DID key generation
         let shortHex = seedBytes.prefix(4).map { String(format: "%02x", $0) }.joined()
         let didKey = "did:key:z6Mk\(shortHex)idx\(index)"
         

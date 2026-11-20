@@ -55,12 +55,16 @@ public struct DeepLinkRouter: Sendable {
             // Validate origin scheme: HTTPS required, except localhost / 127.0.0.1 / 10.0.2.2 in DEBUG
             try validateOrigin(originUrl)
             
-            // Parse next URL (base64 encoded)
+            // Parse next URL (base64 encoded or direct URL)
             var nextUrl: URL? = nil
-            if let nextBase64 = components.queryItems?.first(where: { $0.name == "next" })?.value,
-               let decodedData = Data(base64Encoded: nextBase64),
-               let nextDecodedString = String(data: decodedData, encoding: .utf8) {
-                nextUrl = URL(string: nextDecodedString)
+            if let nextParam = components.queryItems?.first(where: { $0.name == "next" })?.value {
+                if let decodedData = Data(base64Encoded: nextParam),
+                   let nextDecodedString = String(data: decodedData, encoding: .utf8),
+                   let url = URL(string: nextDecodedString) {
+                    nextUrl = url
+                } else if let url = URL(string: nextParam) {
+                    nextUrl = url
+                }
             }
             
             let challenge = AuthChallenge(

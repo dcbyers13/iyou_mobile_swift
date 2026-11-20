@@ -124,3 +124,17 @@ You do **not** need a $99/year paid Apple Developer Program account to test on y
 ### Universal Links: `https://iyou.me/airlock/`
 - Configured in `AppShell/iyou_mobile_swift.entitlements` under `com.apple.developer.associated-domains` (`applinks:iyou.me`).
 - Intercepts RFC-002 Airlock invite tokens (`https://iyou.me/airlock/?invite=<token>`) for offline capability inspection.
+
+### Testing Out-of-Band Flows via iOS Simulator CLI
+You can test deep links and Universal Links directly into a booted iOS Simulator using `simctl`:
+
+```bash
+# 1. Trigger an out-of-band authentication challenge (iyouauth://sign)
+CHALLENGE_UUID=$(uuidgen)
+NEXT_B64=$(echo -n "https://iyou.me/dashboard" | base64)
+xcrun simctl openurl booted "iyouauth://sign?ch=${CHALLENGE_UUID}&url=https://idp.iyou.me&next=${NEXT_B64}"
+
+# 2. Trigger an RFC-002 Sovereign Airlock Universal Link
+xcrun simctl openurl booted "https://iyou.me/airlock/?invite=inv_sampleAirlockToken123"
+```
+When triggered, `IYouMobileApp` receives the URL via `.onOpenURL` and routes it to `AppEnvironment.handleIntent(.handleScannedUri(...))`, presenting the corresponding approval or invite sheet.

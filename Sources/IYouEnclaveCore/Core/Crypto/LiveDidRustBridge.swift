@@ -14,6 +14,11 @@ extension DidFfiError: @unchecked Sendable {}
 public final class LiveDidRustBridge: DidRustBridgeProtocol, @unchecked Sendable {
     public init() {}
     
+    public func generateRootSeed() -> [UInt8] {
+        let data = IYouEnclaveCore.generateRootSeed()
+        return Array(data)
+    }
+    
     public func derivePersona(rootSeed: SecureSeedBuffer, index: UInt32) throws -> Persona {
         guard rootSeed.isValid else {
             throw EnclaveError.sessionLocked

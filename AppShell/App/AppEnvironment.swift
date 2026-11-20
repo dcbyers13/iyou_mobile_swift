@@ -7,17 +7,29 @@ import IYouEnclaveCore
 @MainActor
 public final class AppEnvironment {
     public var state: EnclaveViewState
+    public let store: EnclaveStore
     
-    public let sessionManager: EnclaveSessionManager
-    public let seedStore: SeedStoreProtocol
-    public let authenticator: BiometricAuthenticatorProtocol
-    public let cryptoBridge: DidRustBridgeProtocol
-    public let idpClient: IdpVerifyClientProtocol
-    public let deepLinkRouter: DeepLinkRouter
-    public let signChallengeUseCase: SignChallengeUseCaseProtocol
-    public let redeemInviteUseCase: RedeemInviteUseCaseProtocol
+    public var sessionManager: EnclaveSessionManager { store.sessionManager }
+    public var seedStore: SeedStoreProtocol { store.seedStore }
+    public var authenticator: BiometricAuthenticatorProtocol { store.authenticator }
+    public var cryptoBridge: DidRustBridgeProtocol { store.cryptoBridge }
+    public var idpClient: IdpVerifyClientProtocol { store.idpClient }
+    public var deepLinkRouter: DeepLinkRouter { store.deepLinkRouter }
+    public var signChallengeUseCase: SignChallengeUseCaseProtocol { store.signChallengeUseCase }
+    public var redeemInviteUseCase: RedeemInviteUseCaseProtocol { store.redeemInviteUseCase }
     
-    public init(
+    public init(store: EnclaveStore) {
+        self.store = store
+        self.state = EnclaveViewState(status: .uninitialized)
+        Task { [weak self] in
+            await self?.store.dispatch(.checkInitialization)
+            if let self {
+                self.state = await self.store.getState()
+            }
+        }
+    }
+    
+    public convenience init(
         sessionManager: EnclaveSessionManager = EnclaveSessionManager(defaultGraceWindow: .fiveMinutes),
         seedStore: SeedStoreProtocol = KeychainSeedStore(),
         authenticator: BiometricAuthenticatorProtocol = LocalBiometricAuthenticator(),
@@ -25,127 +37,19 @@ public final class AppEnvironment {
         idpClient: IdpVerifyClientProtocol = IdpVerifyClient(),
         deepLinkRouter: DeepLinkRouter = DeepLinkRouter()
     ) {
-        self.sessionManager = sessionManager
-        self.seedStore = seedStore
-        self.authenticator = authenticator
-        self.cryptoBridge = cryptoBridge
-        self.idpClient = idpClient
-        self.deepLinkRouter = deepLinkRouter
-        
-        self.signChallengeUseCase = SignChallengeUseCase(
+        let store = EnclaveStore(
             sessionManager: sessionManager,
+            seedStore: seedStore,
+            authenticator: authenticator,
             cryptoBridge: cryptoBridge,
-            idpClient: idpClient
+            idpClient: idpClient,
+            deepLinkRouter: deepLinkRouter
         )
-        self.redeemInviteUseCase = RedeemInviteUseCase(cryptoBridge: cryptoBridge)
-        
-        // Initial state
-        let defaultPublic = Persona(
-            level: 1,
-            index: 1,
-            didKey: "did:key:z6MkuSovereignPublicInitial",
-            label: "Public Persona (L1)"
-        )
-        let contextualChat = Persona(
-            level: 2,
-            index: 2,
-            didKey: "did:key:z6MkuContextualChatInitial",
-            label: "iyou_chat Persona (L2)"
-        )
-        
-        self.state = EnclaveViewState(
-            isUnlocked: false,
-            graceWindow: .fiveMinutes,
-            activePersona: defaultPublic,
-            availablePersonas: [defaultPublic, contextualChat]
-        )
+        self.init(store: store)
     }
     
     public func handleIntent(_ intent: EnclaveIntent) async {
-        switch intent {
-        case .unlockWithBiometrics:
-            do {
-                try await sessionManager.unlock(with: seedStore, authenticator: authenticator)
-                state.isUnlocked = true
-                state.statusMessage = "Enclave Unlocked"
-                state.error = nil
-            } catch let error as EnclaveError {
-                state.error = error
-            } catch {
-                state.error = .biometricFailed(error.localizedDescription)
-            }
-            
-        case .lockImmediately:
-            await sessionManager.lock()
-            state.isUnlocked = false
-            state.statusMessage = "Enclave Locked"
-            
-        case .setGraceWindow(let duration):
-            await sessionManager.setGraceWindow(duration)
-            state.graceWindow = duration
-            
-        case .selectPersona(let persona):
-            guard !persona.isRootAnchor else {
-                state.error = .rootAnchorRestricted
-                return
-            }
-            state.activePersona = persona
-            
-        case .handleScannedUri(let uriString):
-            guard let url = URL(string: uriString) else {
-                state.error = .invalidChallengeUri("Invalid URI syntax")
-                return
-            }
-            do {
-                let route = try deepLinkRouter.parse(url: url)
-                switch route {
-                case .authChallenge(let challenge):
-                    state.pendingChallenge = challenge
-                case .airlockInvite(let invite):
-                    state.pendingInvite = invite
-                case .pairing(let payload):
-                    state.statusMessage = "Pairing payload received: \(payload.prefix(8))..."
-                case .unrecognized(let url):
-                    state.error = .invalidChallengeUri("Unrecognized route: \(url.absoluteString)")
-                }
-            } catch let error as EnclaveError {
-                state.error = error
-            } catch {
-                state.error = .invalidChallengeUri(error.localizedDescription)
-            }
-            
-        case .approveChallenge(let challenge, let persona):
-            do {
-                let response = try await signChallengeUseCase.execute(challenge: challenge, persona: persona)
-                if response.solved {
-                    state.pendingChallenge = nil
-                    state.statusMessage = "Authentication Solved: Sovereign Tier Promoted"
-                }
-            } catch let error as EnclaveError {
-                state.error = error
-            } catch {
-                state.error = .idpServerRejected(statusCode: -1, message: error.localizedDescription)
-            }
-            
-        case .rejectChallenge:
-            state.pendingChallenge = nil
-            state.statusMessage = "Challenge Rejected"
-            
-        case .redeemInvite(let invite):
-            do {
-                let validated = try await redeemInviteUseCase.execute(token: invite.rawToken)
-                state.pendingInvite = nil
-                state.statusMessage = "Airlock Token Verified: \(validated.sponsorDid)"
-            } catch let error as EnclaveError {
-                state.error = error
-            } catch {
-                state.error = .airlockBlocked(error.localizedDescription)
-            }
-            
-        case .purgeMemory:
-            await sessionManager.onBackground()
-            state.isUnlocked = false
-            state.statusMessage = "Volatile Seed Purged"
-        }
+        await store.dispatch(intent)
+        self.state = await store.getState()
     }
 }

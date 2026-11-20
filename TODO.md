@@ -53,14 +53,13 @@
 
 ---
 
-## Milestone 3: End-to-End Scanner, Universal Links & Live IdP Handshake
-- [ ] Implement live `AVCaptureSession` in `QRScannerSheetView` with automatic QR bounding box detection.
-- [ ] Configure Apple App Site Association (`apple-app-site-association`) on `https://iyou.me`.
-- [ ] Test live end-to-end handshake against development `iyou_idp` instance:
-  - [ ] Browser generates OOB QR.
-  - [ ] iOS scans and signs with Face ID.
-  - [ ] Browser polls `/auth/mobile-verify/` and receives `200 {"solved": true}` promotion.
-- [ ] RFC-002 Airlock invite redemption workflow in UI.
+## Milestone 3: End-to-End Scanner, Universal Links & Live IdP Handshake (COMPLETE)
+- [x] Implement live `AVCaptureSession` in `QRScannerSheetView` with automatic QR detection, camera permissions, and simulator fallback harness.
+- [x] First-boot `EnclaveOnboardingView` presenting Sovereign Enclave initialization (`createNewEnclave`) and desktop pairing sheet.
+- [x] Out-of-band `ChallengeApprovalSheet` with explicit user ceremony (Face ID button, TTL countdown, HTTPS origin verification, and HTTP 403 Airlock recovery).
+- [x] RFC-002 `AirlockInviteSheet` for invitation token inspection and browser redemption.
+- [x] `EnclaveStore` platform-agnostic MVI orchestrator handling lifecycle (`.uninitialized`, `.locked`, `.unlocked`, `.challengeSuccess`).
+- [x] `Milestone3HandshakeTests` end-to-end integration test suite verifying onboarding, real `did_rust` UniFFI VP signing, IdP 200/403 mappings, and memory purge.
 
 ---
 

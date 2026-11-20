@@ -3,12 +3,50 @@ import IYouEnclaveCore
 
 public struct VaultDashboardView: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(\.openURL) private var openURL
+    
     @State private var isShowingScanner = false
-    @State private var isShowingApproval = false
     
     public init() {}
     
     public var body: some View {
+        Group {
+            if env.state.status == .uninitialized {
+                EnclaveOnboardingView()
+            } else {
+                dashboardContent
+            }
+        }
+        .sheet(isPresented: $isShowingScanner) {
+            QRScannerSheetView()
+                .environment(env)
+        }
+        .sheet(isPresented: Binding(
+            get: { env.state.pendingChallenge != nil },
+            set: { if !$0 { Task { await env.handleIntent(.rejectChallenge) } } }
+        )) {
+            if let challenge = env.state.pendingChallenge {
+                ChallengeApprovalSheet(
+                    challenge: challenge,
+                    onScanAirlockRequested: {
+                        isShowingScanner = true
+                    }
+                )
+                .environment(env)
+            }
+        }
+        .sheet(isPresented: Binding(
+            get: { env.state.pendingInvite != nil },
+            set: { if !$0 { env.state.pendingInvite = nil } }
+        )) {
+            if let invite = env.state.pendingInvite {
+                AirlockInviteSheet(invite: invite)
+                    .environment(env)
+            }
+        }
+    }
+    
+    private var dashboardContent: some View {
         NavigationStack {
             ZStack {
                 EcosystemTheme.canvasBackground
@@ -46,7 +84,69 @@ public struct VaultDashboardView: View {
                         }
                         .padding(.horizontal)
                         
-                        // Active DID Card
+                        // Challenge Success Banner (if active)
+                        if case .challengeSuccess(let nextUrl) = env.state.status {
+                            VStack(spacing: 12) {
+                                HStack {
+                                    Image(systemName: "checkmark.seal.fill")
+                                        .font(.title2)
+                                        .foregroundStyle(EcosystemTheme.enclaveEmerald)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Sovereign Tier Promoted")
+                                            .font(.subheadline)
+                                            .fontWeight(.bold)
+                                            .foregroundStyle(EcosystemTheme.textPrimary)
+                                        Text("Out-of-band presentation successfully verified.")
+                                            .font(.caption2)
+                                            .foregroundStyle(EcosystemTheme.textSecondary)
+                                    }
+                                    Spacer()
+                                }
+                                
+                                HStack(spacing: 8) {
+                                    if let nextUrl {
+                                        Button {
+                                            openURL(nextUrl)
+                                        } label: {
+                                            HStack(spacing: 4) {
+                                                Image(systemName: "arrow.up.right.square")
+                                                Text("Open \(nextUrl.host ?? "Service")")
+                                            }
+                                            .font(.caption)
+                                            .fontWeight(.semibold)
+                                            .padding(.horizontal, 12)
+                                            .padding(.vertical, 8)
+                                            .background(EcosystemTheme.enclaveEmerald)
+                                            .foregroundStyle(.white)
+                                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                                        }
+                                    }
+                                    
+                                    Button("Dismiss") {
+                                        Task {
+                                            await env.handleIntent(.dismissChallengeSuccess)
+                                        }
+                                    }
+                                    .font(.caption)
+                                    .fontWeight(.medium)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 8)
+                                    .background(EcosystemTheme.cardBackground)
+                                    .foregroundStyle(EcosystemTheme.textPrimary)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                }
+                            }
+                            .padding()
+                            .background(EcosystemTheme.cardBackground)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .stroke(EcosystemTheme.enclaveEmerald.opacity(0.6), lineWidth: 1)
+                            )
+                            .padding(.horizontal)
+                        }
+                        
+                        // Active Signer Persona Card
                         VStack(alignment: .leading, spacing: 12) {
                             HStack {
                                 Text("ACTIVE SIGNER (LEVEL \(env.state.activePersona.level))")
@@ -75,7 +175,7 @@ public struct VaultDashboardView: View {
                         )
                         .padding(.horizontal)
                         
-                        // Persona Selector
+                        // Persona Selector (Strictly Level 1 & Level 2+; Level 0 excluded)
                         VStack(alignment: .leading, spacing: 10) {
                             Text("PERSONA SELECTOR")
                                 .font(.caption2)
@@ -94,7 +194,7 @@ public struct VaultDashboardView: View {
                                             Text(persona.label)
                                                 .font(.subheadline)
                                                 .foregroundStyle(EcosystemTheme.textPrimary)
-                                            Text(persona.didKey.prefix(18) + "...")
+                                            Text(persona.didKey.prefix(22) + "...")
                                                 .font(.caption2)
                                                 .foregroundStyle(EcosystemTheme.textMuted)
                                         }
@@ -169,29 +269,16 @@ public struct VaultDashboardView: View {
                             Text(msg)
                                 .font(.footnote)
                                 .foregroundStyle(EcosystemTheme.enclaveEmerald)
-                                .padding()
+                                .padding(.horizontal)
                         }
                         if let err = env.state.error {
                             Text(err.description)
                                 .font(.footnote)
                                 .foregroundStyle(EcosystemTheme.enclaveRose)
-                                .padding()
+                                .padding(.horizontal)
                         }
                     }
                     .padding(.vertical)
-                }
-            }
-            .sheet(isPresented: $isShowingScanner) {
-                QRScannerSheetView()
-                    .environment(env)
-            }
-            .sheet(isPresented: Binding(
-                get: { env.state.pendingChallenge != nil },
-                set: { if !$0 { Task { await env.handleIntent(.rejectChallenge) } } }
-            )) {
-                if let challenge = env.state.pendingChallenge {
-                    ChallengeApprovalSheet(challenge: challenge)
-                        .environment(env)
                 }
             }
         }

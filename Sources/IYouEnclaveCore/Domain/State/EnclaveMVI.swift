@@ -22,9 +22,29 @@ public enum GraceWindowDuration: Int, Sendable, Equatable, Codable, CaseIterable
     }
 }
 
+/// Lifecycle and session status of the Sovereign Pocket Enclave.
+public enum EnclaveStatus: Sendable, Equatable {
+    /// No seed initialized in hardware storage.
+    case uninitialized
+    /// Seed exists, session locked. Biometrics required.
+    case locked
+    /// Session unlocked with active grace window timer.
+    case unlocked(expiresAt: Date?)
+    /// OOB challenge successfully verified and sovereign tier promoted.
+    case challengeSuccess(nextUrl: URL?)
+}
+
 /// Platform-agnostic Enclave View State (1:1 Kotlin parity).
 public struct EnclaveViewState: Sendable, Equatable {
-    public var isUnlocked: Bool
+    public var status: EnclaveStatus
+    public var isUnlocked: Bool {
+        switch status {
+        case .unlocked:
+            return true
+        default:
+            return false
+        }
+    }
     public var graceWindow: GraceWindowDuration
     public var activePersona: Persona
     public var availablePersonas: [Persona]
@@ -34,8 +54,9 @@ public struct EnclaveViewState: Sendable, Equatable {
     public var error: EnclaveError?
     
     public init(
+        status: EnclaveStatus = .locked,
         isUnlocked: Bool = false,
-        graceWindow: GraceWindowDuration = .immediate,
+        graceWindow: GraceWindowDuration = .fiveMinutes,
         activePersona: Persona = Persona(level: 1, index: 1, didKey: "did:key:z6MkuUninitialized", label: "Public Persona"),
         availablePersonas: [Persona] = [],
         pendingChallenge: AuthChallenge? = nil,
@@ -43,7 +64,11 @@ public struct EnclaveViewState: Sendable, Equatable {
         statusMessage: String? = nil,
         error: EnclaveError? = nil
     ) {
-        self.isUnlocked = isUnlocked
+        if isUnlocked && status == .locked {
+            self.status = .unlocked(expiresAt: nil)
+        } else {
+            self.status = status
+        }
         self.graceWindow = graceWindow
         self.activePersona = activePersona
         self.availablePersonas = availablePersonas
@@ -56,6 +81,9 @@ public struct EnclaveViewState: Sendable, Equatable {
 
 /// Platform-agnostic Enclave Intent enum (1:1 Kotlin parity).
 public enum EnclaveIntent: Sendable, Equatable {
+    case checkInitialization
+    case createNewEnclave
+    case importSeedBytes([UInt8])
     case unlockWithBiometrics
     case lockImmediately
     case setGraceWindow(GraceWindowDuration)
@@ -64,5 +92,6 @@ public enum EnclaveIntent: Sendable, Equatable {
     case approveChallenge(AuthChallenge, Persona)
     case rejectChallenge
     case redeemInvite(AirlockInvite)
+    case dismissChallengeSuccess
     case purgeMemory
 }
