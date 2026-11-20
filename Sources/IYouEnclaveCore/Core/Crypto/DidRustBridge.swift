@@ -1,0 +1,102 @@
+import Foundation
+
+/// Bridge protocol abstracting the UniFFI foreign function interface into `did_rust`.
+///
+/// Upstream source pin: `1a7034a0965d53eeced6d1b1ff384de587ac9e0c` (`SEC-003`).
+/// In production, all cryptographic primitives (Ed25519 key derivation, `did:key:` multicodec
+/// `0xed01` encoding, and RFC 8785 JCS canonical JSON serialization) cross into `DidRust.xcframework`.
+public protocol DidRustBridgeProtocol: Sendable {
+    func derivePersona(rootSeed: SecureSeedBuffer, index: UInt32) throws -> Persona
+    func signPresentation(
+        seed: SecureSeedBuffer,
+        persona: Persona,
+        challenge: String,
+        idpOrigin: String
+    ) throws -> VerifiablePresentation
+    func verifyPresentation(vp: VerifiablePresentation) throws -> Bool
+    func inspectAirlockInvite(token: String) throws -> AirlockInvite
+}
+
+/// Deterministic mock bridge implementing `DidRustBridgeProtocol`.
+/// Simulates exact UniFFI `did_rust` output schemas for headless CLI testing and preview harness.
+public final class DeterministicMockDidRustBridge: DidRustBridgeProtocol {
+    public init() {}
+    
+    public func derivePersona(rootSeed: SecureSeedBuffer, index: UInt32) throws -> Persona {
+        guard rootSeed.isValid else {
+            throw EnclaveError.sessionLocked
+        }
+        
+        let seedBytes = try rootSeed.copyBytes()
+        // Deterministic mock DID key generation
+        let shortHex = seedBytes.prefix(4).map { String(format: "%02x", $0) }.joined()
+        let didKey = "did:key:z6Mk\(shortHex)idx\(index)"
+        
+        let level: Int
+        let label: String
+        switch index {
+        case 0:
+            level = 0
+            label = "Root Anchor (L0)"
+        case 1:
+            level = 1
+            label = "Public Persona (L1)"
+        default:
+            level = 2
+            label = "Contextual Persona (L\(index))"
+        }
+        
+        return Persona(level: level, index: index, didKey: didKey, label: label)
+    }
+    
+    public func signPresentation(
+        seed: SecureSeedBuffer,
+        persona: Persona,
+        challenge: String,
+        idpOrigin: String
+    ) throws -> VerifiablePresentation {
+        guard seed.isValid else {
+            throw EnclaveError.sessionLocked
+        }
+        guard !persona.isRootAnchor else {
+            throw EnclaveError.rootAnchorRestricted
+        }
+        
+        let proof = PresentationProof(
+            type: "Ed25519Signature2020",
+            created: "2026-11-20T14:33:53Z",
+            verificationMethod: "\(persona.didKey)#\(persona.didKey)",
+            proofPurpose: "authentication",
+            challenge: challenge,
+            proofValue: "zMockSig\(challenge.prefix(8))"
+        )
+        
+        return VerifiablePresentation(
+            context: ["https://www.w3.org/2018/credentials/v1"],
+            type: ["VerifiablePresentation"],
+            holder: persona.didKey,
+            challenge: challenge,
+            verifiableCredential: [],
+            issuer: persona.didKey,
+            proof: proof
+        )
+    }
+    
+    public func verifyPresentation(vp: VerifiablePresentation) throws -> Bool {
+        return !vp.holder.isEmpty && !vp.challenge.isEmpty && !vp.proof.proofValue.isEmpty
+    }
+    
+    public func inspectAirlockInvite(token: String) throws -> AirlockInvite {
+        guard !token.isEmpty else {
+            throw EnclaveError.invalidChallengeUri("Empty invite token")
+        }
+        
+        return AirlockInvite(
+            rawToken: token,
+            sponsorDid: "did:key:z6MksponsorCanonicalMock",
+            issuedAt: Date(),
+            expiresAt: Date().addingTimeInterval(86400 * 7),
+            scope: "sovereign:airlock:v1"
+        )
+    }
+}
