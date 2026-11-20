@@ -68,10 +68,18 @@ public struct VerifiablePresentation: Sendable, Equatable, Codable {
 /// Outbound request body for `POST {idp_origin}/auth/mobile-verify/`.
 public struct MobileVerifyRequest: Sendable, Equatable, Codable {
     public let vp: VerifiablePresentation
+    public let verifiablePresentation: VerifiablePresentation
     public let challenge: String
+    
+    enum CodingKeys: String, CodingKey {
+        case vp
+        case verifiablePresentation = "verifiable_presentation"
+        case challenge
+    }
     
     public init(vp: VerifiablePresentation, challenge: String) {
         self.vp = vp
+        self.verifiablePresentation = vp
         self.challenge = challenge
     }
 }

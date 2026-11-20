@@ -1,0 +1,125 @@
+import Foundation
+
+extension DerivedPersonaFfi: @unchecked Sendable {}
+extension AirlockInviteFfi: @unchecked Sendable {}
+extension DidFfiError: @unchecked Sendable {}
+
+/// Production cryptographic bridge backed by `did_rust` via UniFFI (`SEC-003`).
+/// Pinned upstream commit: `1a7034a0965d53eeced6d1b1ff384de587ac9e0c`.
+///
+/// Security Invariants:
+/// - Zero custom crypto in Swift: all key derivation, canonicalization, and signing execute in Rust.
+/// - Volatile memory zeroization: seed buffer bytes are handed across FFI and zeroized immediately in Rust.
+/// - Structural domain guard: Level 0 Master Anchor is rejected from routine challenge signing.
+public final class LiveDidRustBridge: DidRustBridgeProtocol, @unchecked Sendable {
+    public init() {}
+    
+    public func derivePersona(rootSeed: SecureSeedBuffer, index: UInt32) throws -> Persona {
+        guard rootSeed.isValid else {
+            throw EnclaveError.sessionLocked
+        }
+        
+        let seedBytes = try rootSeed.copyBytes()
+        let seedData = Data(seedBytes)
+        do {
+            let ffiPersona = try IYouEnclaveCore.derivePersona(rootSeed: seedData, derivationIndex: index)
+            let label: String
+            switch ffiPersona.level {
+            case 0:
+                label = "Root Anchor (L0)"
+            case 1:
+                label = "Public Persona (L1)"
+            default:
+                label = "Contextual Persona (L\(index))"
+            }
+            return Persona(
+                level: Int(ffiPersona.level),
+                index: ffiPersona.derivationIndex,
+                didKey: ffiPersona.didKey,
+                label: label
+            )
+        } catch let err as DidFfiError {
+            switch err {
+            case .InvalidSeedLength:
+                throw EnclaveError.cryptoBridgeFailed("Invalid seed length: 32 bytes required")
+            case .RootAnchorRestricted:
+                throw EnclaveError.rootAnchorRestricted
+            case .DerivationFailed:
+                throw EnclaveError.cryptoBridgeFailed("Persona derivation failed")
+            default:
+                throw EnclaveError.cryptoBridgeFailed("FFI Error: \(err)")
+            }
+        } catch {
+            throw EnclaveError.cryptoBridgeFailed(error.localizedDescription)
+        }
+    }
+    
+    public func signPresentation(
+        seed: SecureSeedBuffer,
+        persona: Persona,
+        challenge: String,
+        idpOrigin: String
+    ) throws -> VerifiablePresentation {
+        guard seed.isValid else {
+            throw EnclaveError.sessionLocked
+        }
+        guard !persona.isRootAnchor else {
+            throw EnclaveError.rootAnchorRestricted
+        }
+        
+        let seedBytes = try seed.copyBytes()
+        let seedData = Data(seedBytes)
+        do {
+            let vpJson = try IYouEnclaveCore.signOobChallengeVp(
+                rootSeed: seedData,
+                derivationIndex: persona.index,
+                challengeUuid: challenge,
+                idpOrigin: idpOrigin
+            )
+            
+            guard let vpData = vpJson.data(using: .utf8) else {
+                throw EnclaveError.cryptoBridgeFailed("Failed to encode VP JSON to UTF-8 data")
+            }
+            let decodedVp = try JSONDecoder().decode(VerifiablePresentation.self, from: vpData)
+            return decodedVp
+        } catch let err as DidFfiError {
+            switch err {
+            case .RootAnchorRestricted:
+                throw EnclaveError.rootAnchorRestricted
+            case .InvalidSeedLength:
+                throw EnclaveError.cryptoBridgeFailed("Invalid seed length")
+            default:
+                throw EnclaveError.cryptoBridgeFailed("FFI Signing Error: \(err)")
+            }
+        } catch {
+            throw EnclaveError.cryptoBridgeFailed(error.localizedDescription)
+        }
+    }
+    
+    public func verifyPresentation(vp: VerifiablePresentation) throws -> Bool {
+        do {
+            let vpData = try JSONEncoder().encode(vp)
+            guard let vpJson = String(data: vpData, encoding: .utf8) else {
+                return false
+            }
+            return try IYouEnclaveCore.verifyPresentation(vpJson: vpJson)
+        } catch {
+            return false
+        }
+    }
+    
+    public func inspectAirlockInvite(token: String) throws -> AirlockInvite {
+        do {
+            let ffiInvite = try IYouEnclaveCore.parseAirlockInvite(inviteToken: token)
+            return AirlockInvite(
+                rawToken: ffiInvite.rawToken,
+                sponsorDid: ffiInvite.sponsorDid,
+                issuedAt: Date(timeIntervalSince1970: TimeInterval(ffiInvite.issuedAtEpoch)),
+                expiresAt: Date(timeIntervalSince1970: TimeInterval(ffiInvite.expiresAtEpoch)),
+                scope: ffiInvite.scope
+            )
+        } catch {
+            throw EnclaveError.airlockBlocked("Failed to parse airlock invite: \(error.localizedDescription)")
+        }
+    }
+}

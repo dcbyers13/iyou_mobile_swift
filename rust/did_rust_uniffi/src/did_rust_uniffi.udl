@@ -1,0 +1,42 @@
+namespace did_rust_uniffi {
+    bytes generate_root_seed();
+
+    [Throws=DidFfiError]
+    DerivedPersonaFfi derive_persona(bytes root_seed, u32 derivation_index);
+
+    [Throws=DidFfiError]
+    string sign_oob_challenge_vp(bytes root_seed, u32 derivation_index, string challenge_uuid, string idp_origin);
+
+    [Throws=DidFfiError]
+    boolean verify_presentation(string vp_json);
+
+    [Throws=DidFfiError]
+    AirlockInviteFfi parse_airlock_invite(string invite_token);
+};
+
+dictionary DerivedPersonaFfi {
+    string did_key;
+    string public_key_hex;
+    u32 derivation_index;
+    u32 level;
+};
+
+dictionary AirlockInviteFfi {
+    string raw_token;
+    string sponsor_did;
+    i64 issued_at_epoch;
+    i64 expires_at_epoch;
+    string scope;
+};
+
+[Error]
+enum DidFfiError {
+    "InvalidSeedLength",
+    "RootAnchorRestricted",
+    "DerivationFailed",
+    "SigningFailed",
+    "VerificationFailed",
+    "InvalidPayload",
+    "InvalidInviteToken",
+    "InternalError",
+};

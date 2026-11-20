@@ -28,14 +28,28 @@
 
 ---
 
-## Milestone 2: `DidRust.xcframework` UniFFI Parity & Persona Derivation
-- [ ] Add `did_rust` git submodule pinned to commit `1a7034a0965d53eeced6d1b1ff384de587ac9e0c`.
-- [ ] Compile `DidRust.xcframework` for `aarch64-apple-ios` and `aarch64-apple-ios-sim`.
-- [ ] Replace `DeterministicMockDidRustBridge` with live UniFFI FFI calls:
-  - [ ] Persona derivation (`SHA-256(root_seed || LE(N))`).
-  - [ ] Multicodec `did:key:` (`0xed01`) encoding.
-  - [ ] RFC 8785 JCS canonical JSON serialization and Ed25519 signature generation.
-- [ ] Verify test suite against live `did_rust` binary.
+## Milestone 2: `DidRust.xcframework` UniFFI Parity & Persona Derivation (COMPLETE)
+- [x] **Submodule Pinning (`SEC-003`):**
+  - [x] `vendor/did_rust` git submodule pinned to exact commit `1a7034a0965d53eeced6d1b1ff384de587ac9e0c`.
+- [x] **UniFFI Bridge Crate (`rust/did_rust_uniffi`):**
+  - [x] Cryptographic key derivation (`SHA-256(root_seed || LE(N))`) via `did_rust::crypto::derive_ed25519_did`.
+  - [x] Multicodec `did:key:` (`0xed01`) encoding and public key hex generation.
+  - [x] RFC 8785 JSON Canonicalization Scheme (JCS) payload hashing via `did_rust::canonical::canonicalize_json`.
+  - [x] W3C Verifiable Presentation construction and Ed25519 signature generation.
+  - [x] Level 0 Root Anchor structural domain guard (routine signing rejected).
+  - [x] Full memory zeroization on drop (`Zeroizing<[u8; 32]>`).
+  - [x] RFC-002 Airlock invitation token parsing.
+- [x] **Automated XCFramework Build Pipeline:**
+  - [x] `scripts/build_did_rust_xcframework.sh` assembling universal `DidRust.xcframework`.
+  - [x] Host macOS (`x86_64-apple-darwin`), iOS Physical Device (`aarch64-apple-ios`), and iOS Simulator (`arm64` + `x86_64`) slices.
+- [x] **Live Swift Integration:**
+  - [x] `LiveDidRustBridge` implementing `DidRustBridgeProtocol` via generated UniFFI bindings.
+  - [x] `AppEnvironment` wired to `LiveDidRustBridge`.
+  - [x] `Package.swift` linking `did_rust_uniffiFFI` binary target.
+- [x] **Cross-Ecosystem Test Parity (`LiveDidRustParityTests`):**
+  - [x] Deterministic derivation vector verification (L0, L1, L2 `did:key:z6Mk...` matching `did_rust`).
+  - [x] Cryptographic VP signature generation and local verification.
+  - [x] Rejection of Level 0 signing and tampered VP detection.
 
 ---
 

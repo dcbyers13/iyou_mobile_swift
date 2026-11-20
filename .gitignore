@@ -6,3 +6,5 @@ xcuserdata/
 *.xcodeproj/xcuserdata/
 DerivedData/
 .swiftpm/
+target/
+rust/did_rust_uniffi/target/

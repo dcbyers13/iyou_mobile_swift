@@ -9,6 +9,7 @@ Welcome to `iyou_mobile_swift`, the native iOS Pocket Enclave and Sovereign Comp
 ### Required Tools
 - **macOS Sonoma (14.0+) or macOS Sequoia (15.0+)**
 - **Swift 6+ Toolchain:** Included with Command Line Tools or Xcode 16+.
+- **Rust Toolchain (1.95+):** Installed via `rustup`.
 - **Xcode 16+ (Optional for GUI / Required for iOS Simulator & Device Deployment):** Download from the Mac App Store or Apple Developer Portal.
 - **XcodeGen (Optional):** Used to generate `.xcodeproj` files from `project.yml`.
   ```bash
@@ -18,6 +19,7 @@ Welcome to `iyou_mobile_swift`, the native iOS Pocket Enclave and Sovereign Comp
 ### Verify Local Toolchain
 ```bash
 swift --version
+rustc --version
 which xcodebuild
 ```
 
@@ -31,17 +33,23 @@ which xcodebuild
 iyou_mobile_swift/
 ├── Package.swift                    # Swift Package Manager spec for IYouEnclaveCore
 ├── project.yml                      # XcodeGen spec for iOS SwiftUI app
+├── vendor/
+│   └── did_rust/                    # Upstream cryptographic core submodule (pinned to 1a7034a0965d53eeced6d1b1ff384de587ac9e0c)
+├── rust/
+│   └── did_rust_uniffi/             # UniFFI wrapper crate exposing clean Swift bindings
+├── Frameworks/
+│   └── DidRust.xcframework/         # Multi-slice XCFramework (macOS, iOS device, iOS simulator)
 ├── Sources/
 │   └── IYouEnclaveCore/             # Pure headless core (0 UIKit / 0 SwiftUI imports)
 │       ├── Domain/                  # Models, MVI State, and Use Cases
-│       └── Core/                    # Crypto actors, Network client, DeepLinkRouter
+│       └── Core/                    # Crypto actors, Network client, DeepLinkRouter, Generated UniFFI
 ├── AppShell/                        # iOS SwiftUI Application Shell
 │   ├── App/                         # Entrypoint (@main) and Composition Root (AppEnvironment)
 │   ├── Security/                    # iOS Keychain (Security.framework) & LocalAuthentication (LAContext)
 │   ├── Features/                    # Vault Dashboard, QR Scanner, Auth Prompt sheets
 │   └── UI/Theme/                    # Dark slate ecosystem theme tokens
 └── Tests/
-    └── IYouEnclaveCoreTests/        # Unit & Concurrency test suite
+    └── IYouEnclaveCoreTests/        # Unit, Concurrency, and Live UniFFI Parity test suite
 ```
 
 ### Why Pure Headless Core?
@@ -52,18 +60,29 @@ iyou_mobile_swift/
 
 ## 3. Building & Testing from CLI
 
-### Build Headless Core
+### One-Step Automated Rust UniFFI Compilation
+Before building the Swift package, compile and package `DidRust.xcframework` using the automated build script:
 ```bash
 cd ~/CODE_BASE/iyou_mobile_swift
+./scripts/build_did_rust_xcframework.sh
+```
+This script:
+1. Verifies `vendor/did_rust` is pinned to commit `1a7034a0965d53eeced6d1b1ff384de587ac9e0c` (`SEC-003`).
+2. Generates Swift UniFFI bindings in `Sources/IYouEnclaveCore/Core/Crypto/Generated/did_rust_uniffi.swift`.
+3. Builds the native Rust static library.
+4. Packages `Frameworks/DidRust.xcframework` with slices for macOS host (`x86_64`), iOS physical device (`aarch64`), and iOS Simulator (`arm64`/`x86_64`).
+
+### Build Headless Core
+```bash
 swift build
 ```
 
-### Run Unit Tests
+### Run Full Test Suite
 ```bash
 swift test
 ```
 
-All tests run under Swift 6 strict concurrency (`-strict-concurrency=complete`) with zero warnings.
+All 22 unit and cryptographic parity tests run under Swift 6 strict concurrency (`-strict-concurrency=complete`) with zero warnings.
 
 ---
 
@@ -94,46 +113,7 @@ You do **not** need a $99/year paid Apple Developer Program account to test on y
 
 ---
 
-## 5. Compiling `DidRust.xcframework` via UniFFI (`SEC-003`)
-
-In production, all cryptographic operations (Ed25519 derivation, `did:key:` multicodec `0xed01` formatting, and RFC 8785 canonical JSON serialization) are executed inside `did_rust`.
-
-### Submodule Pinning
-Upstream commit pin: `1a7034a0965d53eeced6d1b1ff384de587ac9e0c`.
-
-```bash
-# Add submodule (when linking upstream repo)
-git submodule add ssh://iyou@qnap:/share/homes/iyou/repos/did_rust.git Sources/did_rust
-cd Sources/did_rust
-git checkout 1a7034a0965d53eeced6d1b1ff384de587ac9e0c
-```
-
-### Building the XCFramework
-UniFFI generates Swift bindings from `did_rust.udl`:
-```bash
-# Install cargo targets for Apple platforms
-rustup target add aarch64-apple-ios            # Physical iOS devices
-rustup target add aarch64-apple-ios-sim        # Apple Silicon Simulator
-rustup target add x86_64-apple-ios             # Intel Simulator
-rustup target add aarch64-apple-darwin         # macOS host
-
-# Compile static libraries
-cargo build --release --target aarch64-apple-ios
-cargo build --release --target aarch64-apple-ios-sim
-
-# Generate Swift bindings using uniffi-bindgen
-cargo run --bin uniffi-bindgen generate src/did_rust.udl --language swift --out-dir Sources/IYouEnclaveCore/Generated
-
-# Package xcframework using xcodebuild
-xcodebuild -create-xcframework \
-  -library target/aarch64-apple-ios/release/libdid_rust.a -headers include/ \
-  -library target/aarch64-apple-ios-sim/release/libdid_rust.a -headers include/ \
-  -output Frameworks/DidRust.xcframework
-```
-
----
-
-## 6. URL Schemes & Universal Links
+## 5. URL Schemes & Universal Links
 
 ### Custom URL Scheme: `iyouauth://`
 - Configured in `AppShell/Info.plist` under `CFBundleURLTypes`.

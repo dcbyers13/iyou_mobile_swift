@@ -25,6 +25,7 @@ targets:
       - path: AppShell
     dependencies:
       - target: IYouEnclaveCore
+      - framework: Frameworks/DidRust.xcframework
     info:
       path: AppShell/Info.plist
       properties:
@@ -54,6 +55,8 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: Sources/IYouEnclaveCore
+    dependencies:
+      - framework: Frameworks/DidRust.xcframework
     settings:
       base:
         SWIFT_VERSION: "6.0"
@@ -67,3 +70,4 @@ targets:
       - path: Tests/IYouEnclaveCoreTests
     dependencies:
       - target: IYouEnclaveCore
+      - framework: Frameworks/DidRust.xcframework

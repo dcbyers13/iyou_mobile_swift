@@ -16,9 +16,15 @@ let package = Package(
         )
     ],
     targets: [
+        .binaryTarget(
+            name: "did_rust_uniffiFFI",
+            path: "Frameworks/DidRust.xcframework"
+        ),
         .target(
             name: "IYouEnclaveCore",
-            dependencies: [],
+            dependencies: [
+                "did_rust_uniffiFFI"
+            ],
             path: "Sources/IYouEnclaveCore",
             swiftSettings: [
                 .enableUpcomingFeature("StrictConcurrency"),

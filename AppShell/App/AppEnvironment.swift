@@ -21,7 +21,7 @@ public final class AppEnvironment {
         sessionManager: EnclaveSessionManager = EnclaveSessionManager(defaultGraceWindow: .fiveMinutes),
         seedStore: SeedStoreProtocol = KeychainSeedStore(),
         authenticator: BiometricAuthenticatorProtocol = LocalBiometricAuthenticator(),
-        cryptoBridge: DidRustBridgeProtocol = DeterministicMockDidRustBridge(),
+        cryptoBridge: DidRustBridgeProtocol = LiveDidRustBridge(),
         idpClient: IdpVerifyClientProtocol = IdpVerifyClient(),
         deepLinkRouter: DeepLinkRouter = DeepLinkRouter()
     ) {

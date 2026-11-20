@@ -1,0 +1,3 @@
+[submodule "vendor/did_rust"]
+	path = vendor/did_rust
+	url = ssh://iyou@qnap:/share/homes/iyou/repos/did_rust.git

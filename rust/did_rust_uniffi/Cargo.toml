@@ -1,0 +1,28 @@
+[package]
+name = "did_rust_uniffi"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "did_rust_uniffi"
+crate-type = ["staticlib", "cdylib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+
+[dependencies]
+did_rust = { path = "../../vendor/did_rust" }
+bs58 = "0.5"
+hex = "0.4"
+chrono = { version = "0.4.44", features = ["serde"] }
+ed25519-dalek = { version = "2.1", features = ["rand_core", "zeroize"] }
+rand = "0.8"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["preserve_order"] }
+sha2 = "0.10"
+zeroize = { version = "1.7", features = ["derive", "zeroize_derive"] }
+uniffi = { version = "0.28", features = ["cli"] }
+
+[build-dependencies]
+uniffi = { version = "0.28", features = ["build"] }

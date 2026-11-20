@@ -1,0 +1,4 @@
+module did_rust_uniffiFFI {
+    header "did_rust_uniffiFFI.h"
+    export *
+}
