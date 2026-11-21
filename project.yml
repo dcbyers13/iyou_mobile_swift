@@ -29,7 +29,7 @@ targets:
     info:
       path: AppShell/Info.plist
       properties:
-        CFBundleDisplayName: "iyou"
+        CFBundleDisplayName: "iyou_"
         CFBundleIdentifier: "me.iyou.mobile"
         CFBundleShortVersionString: "0.1.0"
         CFBundleVersion: "1"
@@ -45,10 +45,11 @@ targets:
     entitlements:
       path: AppShell/iyou_mobile_swift.entitlements
       properties:
-        com.apple.developer.associated-domains:
-          - "applinks:iyou.me"
         keychain-access-groups:
           - "$(AppIdentifierPrefix)me.iyou.mobile"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: me.iyou.mobile
 
   IYouEnclaveCore:
     type: framework

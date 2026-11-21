@@ -112,7 +112,9 @@ You do **not** need a $99/year paid Apple Developer Program account to test on y
 3. In the project settings under **Signing & Capabilities**:
    - Select your target: `IYouMobileApp`.
    - Under **Team**, select your `Personal Team` (e.g. `Jane Doe (Personal Team)`).
-   - Bundle Identifier defaults to `me.iyou.mobile` (or customize if needed for personal prefix).
+   - Bundle Identifier is locked to `me.iyou.mobile` (or add a personal suffix if needed for your team).
+   - Display Name is locked to `iyou_`.
+   - **Personal Team Note:** The `com.apple.developer.associated-domains` entitlement is omitted by default so free Personal Team provisioning profiles sign immediately without capability provisioning errors. When ready for production deployment with a paid $99/year Apple Developer account, re-add `applinks:iyou.me` to `AppShell/iyou_mobile_swift.entitlements` and `project.yml`.
 4. Select your connected iPhone from the scheme destination picker and click **Run (Cmd+R)**.
 5. On your iPhone, if prompted: navigate to **Settings > General > VPN & Device Management** and tap **Trust [Your Apple ID]**.
 
@@ -120,15 +122,16 @@ You do **not** need a $99/year paid Apple Developer Program account to test on y
 
 ## 5. URL Schemes & Universal Links
 
-### Custom URL Scheme: `iyouauth://`
-- Configured in `AppShell/Info.plist` under `CFBundleURLTypes`.
+### Custom URL Schemes: `iyouauth://` & `iyoupair://`
+- Configured in `AppShell/Info.plist` and `project.yml` under `CFBundleURLTypes`.
 - Routes:
   - `iyouauth://sign?ch=<challenge_uuid>&url=<idp_origin>&next=<base64>`
-  - `iyouauth://pair?payload=<encrypted_seed_data>`
+  - `iyoupair://v1?salt=<hex>&nonce=<hex>&ct=<hex>` (encrypted desktop pairing)
+  - `iyouhome://pair?frame_id=<uuid>&x25519=<hex>&nonce=<hex>&ver=1`
 
 ### Universal Links: `https://iyou.me/airlock/`
-- Configured in `AppShell/iyou_mobile_swift.entitlements` under `com.apple.developer.associated-domains` (`applinks:iyou.me`).
 - Intercepts RFC-002 Airlock invite tokens (`https://iyou.me/airlock/?invite=<token>`) for offline capability inspection.
+- When enrolled in the paid Apple Developer Program, re-enable `com.apple.developer.associated-domains` (`applinks:iyou.me`).
 
 ### Testing Out-of-Band Flows via iOS Simulator CLI
 You can test deep links and Universal Links directly into a booted iOS Simulator using `simctl`:

@@ -6,7 +6,7 @@
 
 set -euo pipefail
 
-export PATH="$HOME/.cargo/bin:$PATH"
+export PATH="$HOME/.cargo/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -41,35 +41,35 @@ cp "$TMP_BINDINGS_DIR/did_rust_uniffi.swift" "$GENERATED_SWIFT_DIR/did_rust_unif
 sed -i '' 's/private var initializationResult/private let initializationResult/' "$GENERATED_SWIFT_DIR/did_rust_uniffi.swift"
 echo "Generated Swift bindings written to $GENERATED_SWIFT_DIR/did_rust_uniffi.swift"
 
-echo "=== 3. Building Rust Static Library for Host macOS ==="
+echo "=== 3. Building Rust Static Libraries for macOS, iOS Device and iOS Simulator ==="
 cd "$CRATE_DIR"
-echo "Building target x86_64-apple-darwin..."
+LIPO_BIN="$(which lipo)"
+
+echo "Building target x86_64-apple-darwin (macOS CLI)..."
 cargo build --release --target x86_64-apple-darwin
 
-HAS_IPHONE_SDK=0
-if xcrun --sdk iphoneos --show-sdk-path >/dev/null 2>&1; then
-    HAS_IPHONE_SDK=1
-fi
+echo "Building target aarch64-apple-ios (Physical iPhone arm64)..."
+cargo build --release --target aarch64-apple-ios
 
-if [ "$HAS_IPHONE_SDK" -eq 1 ]; then
-    echo "Xcode with iPhoneOS.sdk detected. Building physical iOS and Simulator targets..."
-    cargo build --release --target aarch64-apple-ios
-    cargo build --release --target x86_64-apple-ios
-    cargo build --release --target aarch64-apple-ios-sim
-    
-    LIPO_BIN="$(which lipo)"
-    SIM_FAT_DIR="$(mktemp -d)"
-    "$LIPO_BIN" -create \
-        "$CRATE_DIR/target/x86_64-apple-ios/release/libdid_rust_uniffi.a" \
-        "$CRATE_DIR/target/aarch64-apple-ios-sim/release/libdid_rust_uniffi.a" \
-        -output "$SIM_FAT_DIR/libdid_rust_uniffi.a"
-    IOS_DEVICE_LIB="$CRATE_DIR/target/aarch64-apple-ios/release/libdid_rust_uniffi.a"
-    IOS_SIM_LIB="$SIM_FAT_DIR/libdid_rust_uniffi.a"
-else
-    echo "Note: Running on host with Command Line Tools (no iPhoneOS.sdk)."
-    echo "Packaging host macOS slice for CLI test execution and cross-slice layout."
-    IOS_DEVICE_LIB="$CRATE_DIR/target/x86_64-apple-darwin/release/libdid_rust_uniffi.a"
-    IOS_SIM_LIB="$CRATE_DIR/target/x86_64-apple-darwin/release/libdid_rust_uniffi.a"
+echo "Building targets for iOS Simulator (aarch64-apple-ios-sim + x86_64-apple-ios)..."
+cargo build --release --target aarch64-apple-ios-sim
+cargo build --release --target x86_64-apple-ios
+
+SIM_FAT_DIR="$(mktemp -d)"
+"$LIPO_BIN" -create \
+    "$CRATE_DIR/target/x86_64-apple-ios/release/libdid_rust_uniffi.a" \
+    "$CRATE_DIR/target/aarch64-apple-ios-sim/release/libdid_rust_uniffi.a" \
+    -output "$SIM_FAT_DIR/libdid_rust_uniffi.a"
+
+IOS_DEVICE_LIB="$CRATE_DIR/target/aarch64-apple-ios/release/libdid_rust_uniffi.a"
+IOS_SIM_LIB="$SIM_FAT_DIR/libdid_rust_uniffi.a"
+
+# Verification: assert that ios-arm64 is strictly arm64
+DEVICE_ARCH="$("$LIPO_BIN" -info "$IOS_DEVICE_LIB")"
+echo "Verified iOS Device Slice: $DEVICE_ARCH"
+if [[ "$DEVICE_ARCH" != *"arm64"* ]]; then
+    echo "ERROR: $IOS_DEVICE_LIB is not arm64 architecture! Found: $DEVICE_ARCH" >&2
+    exit 1
 fi
 
 echo "=== 4. Packaging DidRust.xcframework ==="

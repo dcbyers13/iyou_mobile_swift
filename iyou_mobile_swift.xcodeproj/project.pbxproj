@@ -1,0 +1,936 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0016145B426C4280AD68F511 /* IYouMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C906C2F0FB457936B4C5292F /* IYouMobileApp.swift */; };
+		0E25A3E0130ADA9A2F424D50 /* did_rust_uniffi.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15BC7355F1111FE26D1859CB /* did_rust_uniffi.swift */; };
+		0E4101598E6111BB99F9D557 /* EnclaveOnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D7B00220FD040C53EB2C037 /* EnclaveOnboardingView.swift */; };
+		1D53B48701414F3971C6856D /* EnclaveError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73CC21558449D13E7F10627C /* EnclaveError.swift */; };
+		1FE830E346EFBC43B6EB8106 /* DidRust.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 38119CD90520E7AFA2418143 /* DidRust.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		21681C596E312E70FBBF4219 /* DesktopPairingSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50B39ACEDC113D38F4329717 /* DesktopPairingSheetView.swift */; };
+		24EBA83FB128A5FA17A9A02E /* RedeemInviteUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B29C95AE68E424BCDAD8C08 /* RedeemInviteUseCase.swift */; };
+		282B20557FED359AB8C5703A /* LocalBiometricAuthenticator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C24A2C4865E21CE2D96B76C /* LocalBiometricAuthenticator.swift */; };
+		31CB550C7BD66BD86FC61E47 /* RelayProber.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBD86AA2F40F5A8E5A0BA96F /* RelayProber.swift */; };
+		3C52EDB8D3243BADFD69AAE2 /* QRScannerSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4C4596DAC14AB9F83D297F0 /* QRScannerSheetView.swift */; };
+		40796C8D40D578528DD86E28 /* AirlockInviteSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A730E068B5586DF10092154D /* AirlockInviteSheet.swift */; };
+		425882C14B3980575CA0004D /* LiveDidRustBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C408667C8B17083052656F6 /* LiveDidRustBridge.swift */; };
+		449CD8AD211CB54869BDAE76 /* IYouEnclaveCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1086FAD443CA237F9F14B928 /* IYouEnclaveCore.framework */; };
+		46CF21B3C97CB7AC49C3E93C /* EcosystemTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = E06720F00A2315351BEE51B6 /* EcosystemTheme.swift */; };
+		471A2AB40B33B0BC4F74BB97 /* BiometricAuthenticator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0147A6067EFC2603AE667557 /* BiometricAuthenticator.swift */; };
+		4973AFF96AD0654988CF32C3 /* EnclaveStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23E5A23F9471F3C62C3BD26C /* EnclaveStore.swift */; };
+		4E4E681CE29E95250F4196C8 /* ContactsListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9C47C8AD2EBB86998F4CAB /* ContactsListView.swift */; };
+		555FF2C06F32508EF76BE7FE /* EnclaveMVI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D0B16F1FBBE7BB63B428F6F /* EnclaveMVI.swift */; };
+		648F2C3427D4F90F94D4F088 /* DidRust.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 38119CD90520E7AFA2418143 /* DidRust.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		6863D68970A95AB13B72EA82 /* SeedStoreProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB29915F159D85E41ECEBF55 /* SeedStoreProtocol.swift */; };
+		6DC41A781FD597D8C1D303F5 /* DidRustBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51F32AD7BAB10C538D60870E /* DidRustBridge.swift */; };
+		726262F1C9C16E55617A35F4 /* PeerContact.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4B122939D5538FBAAE5FBA8 /* PeerContact.swift */; };
+		7DFA3416ECF8D167ECC8DBE1 /* Persona.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F02FBE7C7327FB78D97CFDA /* Persona.swift */; };
+		824D3DF396D37CF581DE9C35 /* EnclaveSessionManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8416109CAF8566B75436123 /* EnclaveSessionManagerTests.swift */; };
+		897995899486303BAC6F6253 /* ChallengeApprovalSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B92FA7B7225E4F75AADF769D /* ChallengeApprovalSheet.swift */; };
+		8B9A1E11E449AB4B510A3660 /* Milestone4Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5296AFBD5C7A109BA91E333 /* Milestone4Tests.swift */; };
+		920FF141CB3F1EA789B29B90 /* SignChallengeUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEE57E283ECADC89D4F0BC70 /* SignChallengeUseCase.swift */; };
+		96F2FF74CAE6DEF22DC1302D /* EnclaveSessionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F771C935C12E1756FDFA6CC /* EnclaveSessionManager.swift */; };
+		A6E337CAC74769B4C9B9EDE1 /* AuthChallenge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9715B581039F76892FFD18DA /* AuthChallenge.swift */; };
+		AC67F56A21A4409225972951 /* AirlockInvite.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0B478C5315AD05E91B8B916 /* AirlockInvite.swift */; };
+		B1403F86C23A4BF7A1519458 /* VerifiablePresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3521079F436EA44E1755CC29 /* VerifiablePresentation.swift */; };
+		BC79B873F7900DCD5AFD0D4A /* IYouEnclaveCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 1086FAD443CA237F9F14B928 /* IYouEnclaveCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		C723C991FE918C9C258F81A1 /* VaultDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABA76371EFB7BDCBBC0CF308 /* VaultDashboardView.swift */; };
+		D0130AB671F3D30A37AF77C7 /* IYouEnclaveCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 1086FAD443CA237F9F14B928 /* IYouEnclaveCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		D055D147AD44FC630DBBAFDD /* TrustedContact.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62DBDB5679EBEEF591EE3D17 /* TrustedContact.swift */; };
+		D113886894CAB4B26DE7B266 /* ContactStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 216C7961F6E6496745933C38 /* ContactStore.swift */; };
+		D13557780D6C8476562A5ADF /* IdpVerifyClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDF008ACE4DFD398724B92CD /* IdpVerifyClient.swift */; };
+		D494A7451777B7A139276BE2 /* DidRust.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 38119CD90520E7AFA2418143 /* DidRust.xcframework */; };
+		DC9F5DB77155A3F7BC19182B /* Milestone3HandshakeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55840E7798ADD38352D46D6B /* Milestone3HandshakeTests.swift */; };
+		E602B6B8CAE59B92D44760FA /* DeepLinkRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B85E2ADF78996AAD2DCA5E46 /* DeepLinkRouter.swift */; };
+		E73C6DF049CAB7CCD5E8B158 /* DeepLinkRouterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C870F455D33775B84055C03 /* DeepLinkRouterTests.swift */; };
+		EAB118510B75D2FDEFBB813E /* DidRust.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 38119CD90520E7AFA2418143 /* DidRust.xcframework */; };
+		EE6A1735ECEF32BD11E81B12 /* SecureSeedBuffer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AC0A1762CAA3996492BB471 /* SecureSeedBuffer.swift */; };
+		F019400A2D951C440A857A6B /* IYouEnclaveCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1086FAD443CA237F9F14B928 /* IYouEnclaveCore.framework */; };
+		F0A758B37E24BA8401B09BFA /* LiveDidRustParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EB56B081A22A5B575D82DFC /* LiveDidRustParityTests.swift */; };
+		F2A172ECE68FAE967218541C /* AppEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA6EA83C6BE91423D513362B /* AppEnvironment.swift */; };
+		F42275C0FE1AA94215D752E6 /* KeychainSeedStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F337800F15F443DAB5A73734 /* KeychainSeedStore.swift */; };
+		F4F6CB5049A4CD49A00794C4 /* DidRust.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 38119CD90520E7AFA2418143 /* DidRust.xcframework */; };
+		FE9073A4B97503697918604A /* SignChallengeUseCaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0392F3BB0E06E4D3B861A120 /* SignChallengeUseCaseTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		3248844AFCAE92D4D59249B5 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 40909C8C8DCE801D2040B737 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5F76648D5770E7316FFAEF2B;
+			remoteInfo = IYouEnclaveCore;
+		};
+		FB7A9ABFC4E1B567F3E7510C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 40909C8C8DCE801D2040B737 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5F76648D5770E7316FFAEF2B;
+			remoteInfo = IYouEnclaveCore;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		68D7490FCE5BC02BFFEED232 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				D0130AB671F3D30A37AF77C7 /* IYouEnclaveCore.framework in Embed Frameworks */,
+				1FE830E346EFBC43B6EB8106 /* DidRust.xcframework in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BDAF78F7719E190377343BBB /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				BC79B873F7900DCD5AFD0D4A /* IYouEnclaveCore.framework in Embed Frameworks */,
+				648F2C3427D4F90F94D4F088 /* DidRust.xcframework in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		0147A6067EFC2603AE667557 /* BiometricAuthenticator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BiometricAuthenticator.swift; sourceTree = "<group>"; };
+		0392F3BB0E06E4D3B861A120 /* SignChallengeUseCaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignChallengeUseCaseTests.swift; sourceTree = "<group>"; };
+		0F771C935C12E1756FDFA6CC /* EnclaveSessionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnclaveSessionManager.swift; sourceTree = "<group>"; };
+		1086FAD443CA237F9F14B928 /* IYouEnclaveCore.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = IYouEnclaveCore.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		15BC7355F1111FE26D1859CB /* did_rust_uniffi.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = did_rust_uniffi.swift; sourceTree = "<group>"; };
+		1B29C95AE68E424BCDAD8C08 /* RedeemInviteUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RedeemInviteUseCase.swift; sourceTree = "<group>"; };
+		1C123FB36D5DAD6242BC851D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		1C24A2C4865E21CE2D96B76C /* LocalBiometricAuthenticator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalBiometricAuthenticator.swift; sourceTree = "<group>"; };
+		20DB72EF16430D28575CD4F5 /* IYouMobileApp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = IYouMobileApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		216C7961F6E6496745933C38 /* ContactStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactStore.swift; sourceTree = "<group>"; };
+		23E5A23F9471F3C62C3BD26C /* EnclaveStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnclaveStore.swift; sourceTree = "<group>"; };
+		2AC0A1762CAA3996492BB471 /* SecureSeedBuffer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureSeedBuffer.swift; sourceTree = "<group>"; };
+		2C408667C8B17083052656F6 /* LiveDidRustBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveDidRustBridge.swift; sourceTree = "<group>"; };
+		2F02FBE7C7327FB78D97CFDA /* Persona.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Persona.swift; sourceTree = "<group>"; };
+		3521079F436EA44E1755CC29 /* VerifiablePresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerifiablePresentation.swift; sourceTree = "<group>"; };
+		38119CD90520E7AFA2418143 /* DidRust.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = DidRust.xcframework; path = Frameworks/DidRust.xcframework; sourceTree = "<group>"; };
+		4D0B16F1FBBE7BB63B428F6F /* EnclaveMVI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnclaveMVI.swift; sourceTree = "<group>"; };
+		50B39ACEDC113D38F4329717 /* DesktopPairingSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopPairingSheetView.swift; sourceTree = "<group>"; };
+		51F32AD7BAB10C538D60870E /* DidRustBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DidRustBridge.swift; sourceTree = "<group>"; };
+		55840E7798ADD38352D46D6B /* Milestone3HandshakeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Milestone3HandshakeTests.swift; sourceTree = "<group>"; };
+		5E9C47C8AD2EBB86998F4CAB /* ContactsListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsListView.swift; sourceTree = "<group>"; };
+		62DBDB5679EBEEF591EE3D17 /* TrustedContact.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrustedContact.swift; sourceTree = "<group>"; };
+		6C870F455D33775B84055C03 /* DeepLinkRouterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepLinkRouterTests.swift; sourceTree = "<group>"; };
+		6D7B00220FD040C53EB2C037 /* EnclaveOnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnclaveOnboardingView.swift; sourceTree = "<group>"; };
+		6EB56B081A22A5B575D82DFC /* LiveDidRustParityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveDidRustParityTests.swift; sourceTree = "<group>"; };
+		73CC21558449D13E7F10627C /* EnclaveError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnclaveError.swift; sourceTree = "<group>"; };
+		788BC43CAE309D9142FE22A6 /* iyou_mobile_swift.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = iyou_mobile_swift.entitlements; sourceTree = "<group>"; };
+		9715B581039F76892FFD18DA /* AuthChallenge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthChallenge.swift; sourceTree = "<group>"; };
+		A0B478C5315AD05E91B8B916 /* AirlockInvite.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirlockInvite.swift; sourceTree = "<group>"; };
+		A4C4596DAC14AB9F83D297F0 /* QRScannerSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScannerSheetView.swift; sourceTree = "<group>"; };
+		A730E068B5586DF10092154D /* AirlockInviteSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirlockInviteSheet.swift; sourceTree = "<group>"; };
+		ABA76371EFB7BDCBBC0CF308 /* VaultDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultDashboardView.swift; sourceTree = "<group>"; };
+		B85E2ADF78996AAD2DCA5E46 /* DeepLinkRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepLinkRouter.swift; sourceTree = "<group>"; };
+		B92FA7B7225E4F75AADF769D /* ChallengeApprovalSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChallengeApprovalSheet.swift; sourceTree = "<group>"; };
+		C5296AFBD5C7A109BA91E333 /* Milestone4Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Milestone4Tests.swift; sourceTree = "<group>"; };
+		C8416109CAF8566B75436123 /* EnclaveSessionManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnclaveSessionManagerTests.swift; sourceTree = "<group>"; };
+		C906C2F0FB457936B4C5292F /* IYouMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IYouMobileApp.swift; sourceTree = "<group>"; };
+		CDF008ACE4DFD398724B92CD /* IdpVerifyClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdpVerifyClient.swift; sourceTree = "<group>"; };
+		CEE57E283ECADC89D4F0BC70 /* SignChallengeUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignChallengeUseCase.swift; sourceTree = "<group>"; };
+		DB29915F159D85E41ECEBF55 /* SeedStoreProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeedStoreProtocol.swift; sourceTree = "<group>"; };
+		E06720F00A2315351BEE51B6 /* EcosystemTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EcosystemTheme.swift; sourceTree = "<group>"; };
+		E4B122939D5538FBAAE5FBA8 /* PeerContact.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeerContact.swift; sourceTree = "<group>"; };
+		EBD86AA2F40F5A8E5A0BA96F /* RelayProber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelayProber.swift; sourceTree = "<group>"; };
+		F337800F15F443DAB5A73734 /* KeychainSeedStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainSeedStore.swift; sourceTree = "<group>"; };
+		F9F36C6C05AB017932E61589 /* iyou_mobile_swift */ = {isa = PBXFileReference; lastKnownFileType = folder; name = iyou_mobile_swift; path = .; sourceTree = SOURCE_ROOT; };
+		FA6EA83C6BE91423D513362B /* AppEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEnvironment.swift; sourceTree = "<group>"; };
+		FCC50B0754991BC1DDBBDF6D /* IYouEnclaveCoreTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = IYouEnclaveCoreTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		46CADC4AB056E146EAA1900A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F4F6CB5049A4CD49A00794C4 /* DidRust.xcframework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A5258853AA26E52FB3993D7E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				449CD8AD211CB54869BDAE76 /* IYouEnclaveCore.framework in Frameworks */,
+				D494A7451777B7A139276BE2 /* DidRust.xcframework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CF1C9067306030CF5AE85BFE /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F019400A2D951C440A857A6B /* IYouEnclaveCore.framework in Frameworks */,
+				EAB118510B75D2FDEFBB813E /* DidRust.xcframework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		17FB6F6772D41C5FAF37ABFE /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				54FB9BD177CBB0A7F531BBFA /* Crypto */,
+				A72C61504147672D6B956AA1 /* Network */,
+				47448989BB31101A0D1B03E1 /* Router */,
+				A48FFF5275D1E2326FAABF68 /* Storage */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		2152264A6DBC22B83331143C /* AuthPrompt */ = {
+			isa = PBXGroup;
+			children = (
+				A730E068B5586DF10092154D /* AirlockInviteSheet.swift */,
+				B92FA7B7225E4F75AADF769D /* ChallengeApprovalSheet.swift */,
+			);
+			path = AuthPrompt;
+			sourceTree = "<group>";
+		};
+		2668CDC6087B4C58E2C2D845 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				F9F36C6C05AB017932E61589 /* iyou_mobile_swift */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		29E13719B0ACF2A5DC0179F6 /* Security */ = {
+			isa = PBXGroup;
+			children = (
+				F337800F15F443DAB5A73734 /* KeychainSeedStore.swift */,
+				1C24A2C4865E21CE2D96B76C /* LocalBiometricAuthenticator.swift */,
+			);
+			path = Security;
+			sourceTree = "<group>";
+		};
+		394D855307813DF675ECC6AD /* Domain */ = {
+			isa = PBXGroup;
+			children = (
+				970C0610C0A1E966B88AA756 /* Models */,
+				87C2F253F8345E79415FAEA1 /* State */,
+				DB6D27E95FC4D47A8F740A8B /* UseCases */,
+			);
+			path = Domain;
+			sourceTree = "<group>";
+		};
+		3C694C7E3D3E123D7D10FF00 /* Pairing */ = {
+			isa = PBXGroup;
+			children = (
+				50B39ACEDC113D38F4329717 /* DesktopPairingSheetView.swift */,
+			);
+			path = Pairing;
+			sourceTree = "<group>";
+		};
+		3C9090BE1A6427D9847117CC /* Vault */ = {
+			isa = PBXGroup;
+			children = (
+				5E9C47C8AD2EBB86998F4CAB /* ContactsListView.swift */,
+				ABA76371EFB7BDCBBC0CF308 /* VaultDashboardView.swift */,
+			);
+			path = Vault;
+			sourceTree = "<group>";
+		};
+		47448989BB31101A0D1B03E1 /* Router */ = {
+			isa = PBXGroup;
+			children = (
+				B85E2ADF78996AAD2DCA5E46 /* DeepLinkRouter.swift */,
+			);
+			path = Router;
+			sourceTree = "<group>";
+		};
+		4C0F146D2FC226F08A547A2C /* Generated */ = {
+			isa = PBXGroup;
+			children = (
+				15BC7355F1111FE26D1859CB /* did_rust_uniffi.swift */,
+			);
+			path = Generated;
+			sourceTree = "<group>";
+		};
+		54FB9BD177CBB0A7F531BBFA /* Crypto */ = {
+			isa = PBXGroup;
+			children = (
+				0147A6067EFC2603AE667557 /* BiometricAuthenticator.swift */,
+				51F32AD7BAB10C538D60870E /* DidRustBridge.swift */,
+				0F771C935C12E1756FDFA6CC /* EnclaveSessionManager.swift */,
+				2C408667C8B17083052656F6 /* LiveDidRustBridge.swift */,
+				2AC0A1762CAA3996492BB471 /* SecureSeedBuffer.swift */,
+				DB29915F159D85E41ECEBF55 /* SeedStoreProtocol.swift */,
+				4C0F146D2FC226F08A547A2C /* Generated */,
+			);
+			path = Crypto;
+			sourceTree = "<group>";
+		};
+		62F4A2B5C475D66B2C066F5E /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				1086FAD443CA237F9F14B928 /* IYouEnclaveCore.framework */,
+				FCC50B0754991BC1DDBBDF6D /* IYouEnclaveCoreTests.xctest */,
+				20DB72EF16430D28575CD4F5 /* IYouMobileApp.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		7313457763321EE1E0C037BB /* Scanner */ = {
+			isa = PBXGroup;
+			children = (
+				A4C4596DAC14AB9F83D297F0 /* QRScannerSheetView.swift */,
+			);
+			path = Scanner;
+			sourceTree = "<group>";
+		};
+		87C2F253F8345E79415FAEA1 /* State */ = {
+			isa = PBXGroup;
+			children = (
+				4D0B16F1FBBE7BB63B428F6F /* EnclaveMVI.swift */,
+				23E5A23F9471F3C62C3BD26C /* EnclaveStore.swift */,
+			);
+			path = State;
+			sourceTree = "<group>";
+		};
+		970C0610C0A1E966B88AA756 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				A0B478C5315AD05E91B8B916 /* AirlockInvite.swift */,
+				9715B581039F76892FFD18DA /* AuthChallenge.swift */,
+				73CC21558449D13E7F10627C /* EnclaveError.swift */,
+				E4B122939D5538FBAAE5FBA8 /* PeerContact.swift */,
+				2F02FBE7C7327FB78D97CFDA /* Persona.swift */,
+				62DBDB5679EBEEF591EE3D17 /* TrustedContact.swift */,
+				3521079F436EA44E1755CC29 /* VerifiablePresentation.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		9B0F66C7E6774CCFA5B40E95 /* Theme */ = {
+			isa = PBXGroup;
+			children = (
+				E06720F00A2315351BEE51B6 /* EcosystemTheme.swift */,
+			);
+			path = Theme;
+			sourceTree = "<group>";
+		};
+		9BD02BE9C457CB22944DA1CC /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				6D7B00220FD040C53EB2C037 /* EnclaveOnboardingView.swift */,
+			);
+			path = Onboarding;
+			sourceTree = "<group>";
+		};
+		A48FFF5275D1E2326FAABF68 /* Storage */ = {
+			isa = PBXGroup;
+			children = (
+				216C7961F6E6496745933C38 /* ContactStore.swift */,
+			);
+			path = Storage;
+			sourceTree = "<group>";
+		};
+		A72C61504147672D6B956AA1 /* Network */ = {
+			isa = PBXGroup;
+			children = (
+				CDF008ACE4DFD398724B92CD /* IdpVerifyClient.swift */,
+				EBD86AA2F40F5A8E5A0BA96F /* RelayProber.swift */,
+			);
+			path = Network;
+			sourceTree = "<group>";
+		};
+		B16707A7067681F0A5B8A862 /* IYouEnclaveCore */ = {
+			isa = PBXGroup;
+			children = (
+				17FB6F6772D41C5FAF37ABFE /* Core */,
+				394D855307813DF675ECC6AD /* Domain */,
+			);
+			name = IYouEnclaveCore;
+			path = Sources/IYouEnclaveCore;
+			sourceTree = "<group>";
+		};
+		C38B98310BD1C711CA86EDCF /* AppShell */ = {
+			isa = PBXGroup;
+			children = (
+				1C123FB36D5DAD6242BC851D /* Info.plist */,
+				788BC43CAE309D9142FE22A6 /* iyou_mobile_swift.entitlements */,
+				EFEA2F5DE80B97FE96756ED3 /* App */,
+				D111832419DF235F7882DB93 /* Features */,
+				29E13719B0ACF2A5DC0179F6 /* Security */,
+				FBCA4938392CD169F24CF3B8 /* UI */,
+			);
+			path = AppShell;
+			sourceTree = "<group>";
+		};
+		CEE57FDC1D286F78CD136F3F = {
+			isa = PBXGroup;
+			children = (
+				C38B98310BD1C711CA86EDCF /* AppShell */,
+				B16707A7067681F0A5B8A862 /* IYouEnclaveCore */,
+				DAF3D57B62682D713DACB6AA /* IYouEnclaveCoreTests */,
+				2668CDC6087B4C58E2C2D845 /* Packages */,
+				D0D9CFD1B275D0CA2E490331 /* Frameworks */,
+				62F4A2B5C475D66B2C066F5E /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		D0D9CFD1B275D0CA2E490331 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				38119CD90520E7AFA2418143 /* DidRust.xcframework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		D111832419DF235F7882DB93 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				2152264A6DBC22B83331143C /* AuthPrompt */,
+				9BD02BE9C457CB22944DA1CC /* Onboarding */,
+				3C694C7E3D3E123D7D10FF00 /* Pairing */,
+				7313457763321EE1E0C037BB /* Scanner */,
+				3C9090BE1A6427D9847117CC /* Vault */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		DAF3D57B62682D713DACB6AA /* IYouEnclaveCoreTests */ = {
+			isa = PBXGroup;
+			children = (
+				6C870F455D33775B84055C03 /* DeepLinkRouterTests.swift */,
+				C8416109CAF8566B75436123 /* EnclaveSessionManagerTests.swift */,
+				6EB56B081A22A5B575D82DFC /* LiveDidRustParityTests.swift */,
+				55840E7798ADD38352D46D6B /* Milestone3HandshakeTests.swift */,
+				C5296AFBD5C7A109BA91E333 /* Milestone4Tests.swift */,
+				0392F3BB0E06E4D3B861A120 /* SignChallengeUseCaseTests.swift */,
+			);
+			name = IYouEnclaveCoreTests;
+			path = Tests/IYouEnclaveCoreTests;
+			sourceTree = "<group>";
+		};
+		DB6D27E95FC4D47A8F740A8B /* UseCases */ = {
+			isa = PBXGroup;
+			children = (
+				1B29C95AE68E424BCDAD8C08 /* RedeemInviteUseCase.swift */,
+				CEE57E283ECADC89D4F0BC70 /* SignChallengeUseCase.swift */,
+			);
+			path = UseCases;
+			sourceTree = "<group>";
+		};
+		EFEA2F5DE80B97FE96756ED3 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				FA6EA83C6BE91423D513362B /* AppEnvironment.swift */,
+				C906C2F0FB457936B4C5292F /* IYouMobileApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		FBCA4938392CD169F24CF3B8 /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				9B0F66C7E6774CCFA5B40E95 /* Theme */,
+			);
+			path = UI;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		306A65E6BDF4BEC79F9EE2E7 /* IYouMobileApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BE38229E6F5D634DA09ADEC2 /* Build configuration list for PBXNativeTarget "IYouMobileApp" */;
+			buildPhases = (
+				43F1120A49A2DA017DE2E003 /* Sources */,
+				CF1C9067306030CF5AE85BFE /* Frameworks */,
+				BDAF78F7719E190377343BBB /* Embed Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				6357FA172DCDDE0B412BCC83 /* PBXTargetDependency */,
+			);
+			name = IYouMobileApp;
+			packageProductDependencies = (
+			);
+			productName = IYouMobileApp;
+			productReference = 20DB72EF16430D28575CD4F5 /* IYouMobileApp.app */;
+			productType = "com.apple.product-type.application";
+		};
+		464DD8C0FCFE1B6CE9663B42 /* IYouEnclaveCoreTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D57D39DD30AD110F9FCCC615 /* Build configuration list for PBXNativeTarget "IYouEnclaveCoreTests" */;
+			buildPhases = (
+				C0D0AEB39025939DCFF89F08 /* Sources */,
+				A5258853AA26E52FB3993D7E /* Frameworks */,
+				68D7490FCE5BC02BFFEED232 /* Embed Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B6586FB0714181C3CC82D37C /* PBXTargetDependency */,
+			);
+			name = IYouEnclaveCoreTests;
+			packageProductDependencies = (
+			);
+			productName = IYouEnclaveCoreTests;
+			productReference = FCC50B0754991BC1DDBBDF6D /* IYouEnclaveCoreTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		5F76648D5770E7316FFAEF2B /* IYouEnclaveCore */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F90891BEEBD28D4E2055EF3E /* Build configuration list for PBXNativeTarget "IYouEnclaveCore" */;
+			buildPhases = (
+				0BCF59C293EA8410869E8919 /* Sources */,
+				46CADC4AB056E146EAA1900A /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = IYouEnclaveCore;
+			packageProductDependencies = (
+			);
+			productName = IYouEnclaveCore;
+			productReference = 1086FAD443CA237F9F14B928 /* IYouEnclaveCore.framework */;
+			productType = "com.apple.product-type.framework";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		40909C8C8DCE801D2040B737 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 1A406FA17A5E9FEC0F2E986C /* Build configuration list for PBXProject "iyou_mobile_swift" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = CEE57FDC1D286F78CD136F3F;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				7B99BFD325BDFA1C31C9B445 /* XCLocalSwiftPackageReference "." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 62F4A2B5C475D66B2C066F5E /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				306A65E6BDF4BEC79F9EE2E7 /* IYouMobileApp */,
+				5F76648D5770E7316FFAEF2B /* IYouEnclaveCore */,
+				464DD8C0FCFE1B6CE9663B42 /* IYouEnclaveCoreTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0BCF59C293EA8410869E8919 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AC67F56A21A4409225972951 /* AirlockInvite.swift in Sources */,
+				A6E337CAC74769B4C9B9EDE1 /* AuthChallenge.swift in Sources */,
+				471A2AB40B33B0BC4F74BB97 /* BiometricAuthenticator.swift in Sources */,
+				D113886894CAB4B26DE7B266 /* ContactStore.swift in Sources */,
+				E602B6B8CAE59B92D44760FA /* DeepLinkRouter.swift in Sources */,
+				6DC41A781FD597D8C1D303F5 /* DidRustBridge.swift in Sources */,
+				1D53B48701414F3971C6856D /* EnclaveError.swift in Sources */,
+				555FF2C06F32508EF76BE7FE /* EnclaveMVI.swift in Sources */,
+				96F2FF74CAE6DEF22DC1302D /* EnclaveSessionManager.swift in Sources */,
+				4973AFF96AD0654988CF32C3 /* EnclaveStore.swift in Sources */,
+				D13557780D6C8476562A5ADF /* IdpVerifyClient.swift in Sources */,
+				425882C14B3980575CA0004D /* LiveDidRustBridge.swift in Sources */,
+				726262F1C9C16E55617A35F4 /* PeerContact.swift in Sources */,
+				7DFA3416ECF8D167ECC8DBE1 /* Persona.swift in Sources */,
+				24EBA83FB128A5FA17A9A02E /* RedeemInviteUseCase.swift in Sources */,
+				31CB550C7BD66BD86FC61E47 /* RelayProber.swift in Sources */,
+				EE6A1735ECEF32BD11E81B12 /* SecureSeedBuffer.swift in Sources */,
+				6863D68970A95AB13B72EA82 /* SeedStoreProtocol.swift in Sources */,
+				920FF141CB3F1EA789B29B90 /* SignChallengeUseCase.swift in Sources */,
+				D055D147AD44FC630DBBAFDD /* TrustedContact.swift in Sources */,
+				B1403F86C23A4BF7A1519458 /* VerifiablePresentation.swift in Sources */,
+				0E25A3E0130ADA9A2F424D50 /* did_rust_uniffi.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		43F1120A49A2DA017DE2E003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				40796C8D40D578528DD86E28 /* AirlockInviteSheet.swift in Sources */,
+				F2A172ECE68FAE967218541C /* AppEnvironment.swift in Sources */,
+				897995899486303BAC6F6253 /* ChallengeApprovalSheet.swift in Sources */,
+				4E4E681CE29E95250F4196C8 /* ContactsListView.swift in Sources */,
+				21681C596E312E70FBBF4219 /* DesktopPairingSheetView.swift in Sources */,
+				46CF21B3C97CB7AC49C3E93C /* EcosystemTheme.swift in Sources */,
+				0E4101598E6111BB99F9D557 /* EnclaveOnboardingView.swift in Sources */,
+				0016145B426C4280AD68F511 /* IYouMobileApp.swift in Sources */,
+				F42275C0FE1AA94215D752E6 /* KeychainSeedStore.swift in Sources */,
+				282B20557FED359AB8C5703A /* LocalBiometricAuthenticator.swift in Sources */,
+				3C52EDB8D3243BADFD69AAE2 /* QRScannerSheetView.swift in Sources */,
+				C723C991FE918C9C258F81A1 /* VaultDashboardView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C0D0AEB39025939DCFF89F08 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E73C6DF049CAB7CCD5E8B158 /* DeepLinkRouterTests.swift in Sources */,
+				824D3DF396D37CF581DE9C35 /* EnclaveSessionManagerTests.swift in Sources */,
+				F0A758B37E24BA8401B09BFA /* LiveDidRustParityTests.swift in Sources */,
+				DC9F5DB77155A3F7BC19182B /* Milestone3HandshakeTests.swift in Sources */,
+				8B9A1E11E449AB4B510A3660 /* Milestone4Tests.swift in Sources */,
+				FE9073A4B97503697918604A /* SignChallengeUseCaseTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		6357FA172DCDDE0B412BCC83 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5F76648D5770E7316FFAEF2B /* IYouEnclaveCore */;
+			targetProxy = FB7A9ABFC4E1B567F3E7510C /* PBXContainerItemProxy */;
+		};
+		B6586FB0714181C3CC82D37C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5F76648D5770E7316FFAEF2B /* IYouEnclaveCore */;
+			targetProxy = 3248844AFCAE92D4D59249B5 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		13290C155718882026674E62 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "";
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"Frameworks\"",
+				);
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = me.iyou.IYouEnclaveCore;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Debug;
+		};
+		26DD61CCEB0DDDEE9CD427E9 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		4171D9271B7BA6293CB4FF69 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"Frameworks\"",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = me.iyou.IYouEnclaveCoreTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		4C3C86ECDBE245CC7D6F68ED /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		86B2053C1E25632CBD6674AA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "";
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"Frameworks\"",
+				);
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = me.iyou.IYouEnclaveCore;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Release;
+		};
+		A85DDA2D5FD91320FFBFEAC6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = AppShell/iyou_mobile_swift.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"Frameworks\"",
+				);
+				INFOPLIST_FILE = AppShell/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = me.iyou.mobile;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		BA49F2EB9084D5654F3C9A72 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"Frameworks\"",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = me.iyou.IYouEnclaveCoreTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		D2E9A3DF1727D3F3FC710902 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = AppShell/iyou_mobile_swift.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"Frameworks\"",
+				);
+				INFOPLIST_FILE = AppShell/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = me.iyou.mobile;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1A406FA17A5E9FEC0F2E986C /* Build configuration list for PBXProject "iyou_mobile_swift" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				26DD61CCEB0DDDEE9CD427E9 /* Debug */,
+				4C3C86ECDBE245CC7D6F68ED /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		BE38229E6F5D634DA09ADEC2 /* Build configuration list for PBXNativeTarget "IYouMobileApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D2E9A3DF1727D3F3FC710902 /* Debug */,
+				A85DDA2D5FD91320FFBFEAC6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D57D39DD30AD110F9FCCC615 /* Build configuration list for PBXNativeTarget "IYouEnclaveCoreTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BA49F2EB9084D5654F3C9A72 /* Debug */,
+				4171D9271B7BA6293CB4FF69 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		F90891BEEBD28D4E2055EF3E /* Build configuration list for PBXNativeTarget "IYouEnclaveCore" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				13290C155718882026674E62 /* Debug */,
+				86B2053C1E25632CBD6674AA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		7B99BFD325BDFA1C31C9B445 /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
+/* End XCLocalSwiftPackageReference section */
+	};
+	rootObject = 40909C8C8DCE801D2040B737 /* Project object */;
+}

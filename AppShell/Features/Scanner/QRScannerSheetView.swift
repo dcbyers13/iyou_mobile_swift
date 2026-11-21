@@ -230,9 +230,52 @@ private struct CameraPreviewContainer: UIViewRepresentable {
     }
 }
 
+/// Serial-queue controller owning AVCaptureSession to guarantee Swift 6 concurrency safety.
+private final class CaptureSessionController: @unchecked Sendable {
+    let session = AVCaptureSession()
+    private let sessionQueue = DispatchQueue(label: "me.iyou.mobile.camera.session", qos: .userInitiated)
+    
+    func configure(delegate: AVCaptureMetadataOutputObjectsDelegate, delegateQueue: DispatchQueue) {
+        sessionQueue.async { [weak self] in
+            guard let self else { return }
+            guard let device = AVCaptureDevice.default(for: .video),
+                  let input = try? AVCaptureDeviceInput(device: device) else {
+                return
+            }
+            
+            self.session.beginConfiguration()
+            if self.session.canAddInput(input) {
+                self.session.addInput(input)
+            }
+            
+            let metadataOutput = AVCaptureMetadataOutput()
+            if self.session.canAddOutput(metadataOutput) {
+                self.session.addOutput(metadataOutput)
+                metadataOutput.setMetadataObjectsDelegate(delegate, queue: delegateQueue)
+                metadataOutput.metadataObjectTypes = [.qr]
+            }
+            self.session.commitConfiguration()
+        }
+    }
+    
+    func start() {
+        sessionQueue.async { [weak self] in
+            guard let self, !self.session.isRunning else { return }
+            self.session.startRunning()
+        }
+    }
+    
+    func stop() {
+        sessionQueue.async { [weak self] in
+            guard let self, self.session.isRunning else { return }
+            self.session.stopRunning()
+        }
+    }
+}
+
 private final class CameraPreviewView: UIView, AVCaptureMetadataOutputObjectsDelegate {
     var onCodeScanned: ((String) -> Void)?
-    private let captureSession = AVCaptureSession()
+    private let sessionController = CaptureSessionController()
     private var previewLayer: AVCaptureVideoPreviewLayer?
     
     override init(frame: CGRect) {
@@ -246,28 +289,15 @@ private final class CameraPreviewView: UIView, AVCaptureMetadataOutputObjectsDel
     }
     
     private func setupCapture() {
-        guard let device = AVCaptureDevice.default(for: .video),
-              let input = try? AVCaptureDeviceInput(device: device) else {
-            return
-        }
-        
-        captureSession.beginConfiguration()
-        if captureSession.canAddInput(input) {
-            captureSession.addInput(input)
-        }
-        
-        let metadataOutput = AVCaptureMetadataOutput()
-        if captureSession.canAddOutput(metadataOutput) {
-            captureSession.addOutput(metadataOutput)
-            metadataOutput.setMetadataObjectsDelegate(self, queue: DispatchQueue.main)
-            metadataOutput.metadataObjectTypes = [.qr]
-        }
-        captureSession.commitConfiguration()
-        
-        let layer = AVCaptureVideoPreviewLayer(session: captureSession)
+        let layer = AVCaptureVideoPreviewLayer(session: sessionController.session)
         layer.videoGravity = .resizeAspectFill
         self.layer.addSublayer(layer)
         self.previewLayer = layer
+        
+        sessionController.configure(
+            delegate: self,
+            delegateQueue: DispatchQueue(label: "me.iyou.mobile.camera.metadata", qos: .userInitiated)
+        )
     }
     
     override func layoutSubviews() {
@@ -276,20 +306,14 @@ private final class CameraPreviewView: UIView, AVCaptureMetadataOutputObjectsDel
     }
     
     func startSession() {
-        guard !captureSession.isRunning else { return }
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            self?.captureSession.startRunning()
-        }
+        sessionController.start()
     }
     
     func stopSession() {
-        guard captureSession.isRunning else { return }
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            self?.captureSession.stopRunning()
-        }
+        sessionController.stop()
     }
     
-    func metadataOutput(
+    nonisolated func metadataOutput(
         _ output: AVCaptureMetadataOutput,
         didOutput metadataObjects: [AVMetadataObject],
         from connection: AVCaptureConnection
@@ -299,7 +323,9 @@ private final class CameraPreviewView: UIView, AVCaptureMetadataOutputObjectsDel
               let stringValue = object.stringValue else {
             return
         }
-        onCodeScanned?(stringValue)
+        Task { @MainActor [weak self] in
+            self?.onCodeScanned?(stringValue)
+        }
     }
 }
 #else
