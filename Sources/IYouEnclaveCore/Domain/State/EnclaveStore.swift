@@ -14,6 +14,7 @@ public actor EnclaveStore {
     public nonisolated let signChallengeUseCase: SignChallengeUseCaseProtocol
     public nonisolated let redeemInviteUseCase: RedeemInviteUseCaseProtocol
     public nonisolated let contactStore: ContactStoreProtocol
+    public nonisolated let personaCacheStore: PersonaCacheStoreProtocol
     public nonisolated let relayProber: RelayProberProtocol
     public nonisolated let relayUrl: URL
     
@@ -25,6 +26,7 @@ public actor EnclaveStore {
         idpClient: IdpVerifyClientProtocol,
         deepLinkRouter: DeepLinkRouter = DeepLinkRouter(),
         contactStore: ContactStoreProtocol = ContactStore(),
+        personaCacheStore: PersonaCacheStoreProtocol = PersonaCacheStore(),
         relayProber: RelayProberProtocol = LiveRelayProber(),
         relayUrl: URL = URL(string: "wss://relay.iyou.me")!
     ) {
@@ -35,6 +37,7 @@ public actor EnclaveStore {
         self.idpClient = idpClient
         self.deepLinkRouter = deepLinkRouter
         self.contactStore = contactStore
+        self.personaCacheStore = personaCacheStore
         self.relayProber = relayProber
         self.relayUrl = relayUrl
         
@@ -46,7 +49,7 @@ public actor EnclaveStore {
         self.redeemInviteUseCase = RedeemInviteUseCase(cryptoBridge: cryptoBridge)
         
         self.internalState = EnclaveViewState(
-            status: .uninitialized,
+            status: .booting,
             isUnlocked: false,
             graceWindow: .fiveMinutes
         )
@@ -58,8 +61,8 @@ public actor EnclaveStore {
     
     public func dispatch(_ intent: EnclaveIntent) async {
         switch intent {
-        case .checkInitialization:
-            await checkInitialization()
+        case .bootstrap, .checkInitialization:
+            await bootstrap()
             
         case .createNewEnclave:
             do {
@@ -95,24 +98,11 @@ public actor EnclaveStore {
         case .dismissPairing:
             internalState.pendingPairingUri = nil
             
-        case .unlockWithBiometrics:
-            do {
-                try await sessionManager.unlock(with: seedStore, authenticator: authenticator)
-                let seed = try await sessionManager.getUnlockedSeed()
-                try loadPersonas(seed: seed)
-                internalState.status = .unlocked(expiresAt: Date().addingTimeInterval(internalState.graceWindow.seconds))
-                internalState.statusMessage = "Enclave Unlocked"
-                internalState.error = nil
-            } catch let error as EnclaveError {
-                internalState.error = error
-            } catch {
-                internalState.error = .biometricFailed(error.localizedDescription)
-            }
+        case .unlockEnclave, .unlockWithBiometrics:
+            await unlockEnclave()
             
-        case .lockImmediately:
-            await sessionManager.lock()
-            internalState.status = .locked
-            internalState.statusMessage = "Enclave Locked"
+        case .lockNow, .lockImmediately:
+            await lockNow()
             
         case .setGraceWindow(let duration):
             await sessionManager.setGraceWindow(duration)
@@ -201,18 +191,26 @@ public actor EnclaveStore {
         }
     }
     
-    public func checkInitialization() async {
+    public func bootstrap() async {
         internalState.relayStatus = await relayProber.probe(relayUrl: relayUrl)
-        let hasSeed = await seedStore.hasSeed()
+        let hasSeed = await seedStore.hasStoredSeed()
         if !hasSeed {
             internalState.status = .uninitialized
             return
         }
         
+        // Seed exists in hardware storage. Hydrate public personas from cache without prompting biometrics.
+        if let cachedPersonas = try? await personaCacheStore.loadCachedPersonas(), !cachedPersonas.isEmpty {
+            internalState.availablePersonas = cachedPersonas
+            if let l1 = cachedPersonas.first(where: { $0.isPublicPersona }) ?? cachedPersonas.first {
+                internalState.activePersona = l1
+            }
+        }
+        
         if await sessionManager.isUnlocked() {
             do {
                 let seed = try await sessionManager.getUnlockedSeed()
-                try loadPersonas(seed: seed)
+                try await loadPersonas(seed: seed)
                 internalState.status = .unlocked(expiresAt: Date().addingTimeInterval(internalState.graceWindow.seconds))
             } catch {
                 internalState.status = .locked
@@ -222,11 +220,36 @@ public actor EnclaveStore {
         }
     }
     
+    public func checkInitialization() async {
+        await bootstrap()
+    }
+    
+    public func unlockEnclave() async {
+        do {
+            try await sessionManager.unlock(with: seedStore, authenticator: authenticator)
+            let seed = try await sessionManager.getUnlockedSeed()
+            try await loadPersonas(seed: seed)
+            internalState.status = .unlocked(expiresAt: Date().addingTimeInterval(internalState.graceWindow.seconds))
+            internalState.statusMessage = "Enclave Unlocked"
+            internalState.error = nil
+        } catch let error as EnclaveError {
+            internalState.error = error
+        } catch {
+            internalState.error = .biometricFailed(error.localizedDescription)
+        }
+    }
+    
+    public func lockNow() async {
+        await sessionManager.lock()
+        internalState.status = .locked
+        internalState.statusMessage = "Enclave Locked"
+    }
+    
     public func createNewEnclave() async throws {
         let rawSeed = cryptoBridge.generateRootSeed()
         let buffer = SecureSeedBuffer(bytes: rawSeed)
         try await sessionManager.storeSeed(buffer, to: seedStore)
-        try loadPersonas(seed: buffer)
+        try await loadPersonas(seed: buffer)
         internalState.status = .unlocked(expiresAt: Date().addingTimeInterval(internalState.graceWindow.seconds))
         internalState.statusMessage = "Sovereign Enclave Created"
         internalState.error = nil
@@ -238,20 +261,22 @@ public actor EnclaveStore {
         }
         let buffer = SecureSeedBuffer(bytes: bytes)
         try await sessionManager.storeSeed(buffer, to: seedStore)
-        try loadPersonas(seed: buffer)
+        try await loadPersonas(seed: buffer)
         internalState.status = .unlocked(expiresAt: Date().addingTimeInterval(internalState.graceWindow.seconds))
         internalState.statusMessage = "Seed Imported Successfully"
         internalState.error = nil
     }
     
-    private func loadPersonas(seed: SecureSeedBuffer) throws {
+    private func loadPersonas(seed: SecureSeedBuffer) async throws {
         // Enforce Level 0 exclusion from available personas:
         // Level 1: Public Persona (default signer for iyouauth://sign)
         let l1 = try cryptoBridge.derivePersona(rootSeed: seed, index: 1)
         // Level 2: Contextual Persona (iyou_chat / iyou_poly)
         let l2 = try cryptoBridge.derivePersona(rootSeed: seed, index: 2)
         
-        internalState.availablePersonas = [l1, l2]
+        let personas = [l1, l2]
+        internalState.availablePersonas = personas
         internalState.activePersona = l1
+        try? await personaCacheStore.saveCachedPersonas(personas)
     }
 }

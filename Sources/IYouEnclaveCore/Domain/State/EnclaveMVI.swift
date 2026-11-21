@@ -24,6 +24,8 @@ public enum GraceWindowDuration: Int, Sendable, Equatable, Codable, CaseIterable
 
 /// Lifecycle and session status of the Sovereign Pocket Enclave.
 public enum EnclaveStatus: Sendable, Equatable {
+    /// Starting up and inspecting local storage without prompting biometrics.
+    case booting
     /// No seed initialized in hardware storage.
     case uninitialized
     /// Seed exists, session locked. Biometrics required.
@@ -56,7 +58,7 @@ public struct EnclaveViewState: Sendable, Equatable {
     public var error: EnclaveError?
     
     public init(
-        status: EnclaveStatus = .locked,
+        status: EnclaveStatus = .booting,
         isUnlocked: Bool = false,
         graceWindow: GraceWindowDuration = .fiveMinutes,
         activePersona: Persona = Persona(level: 1, index: 1, didKey: "did:key:z6MkuUninitialized", label: "Public Persona"),
@@ -87,12 +89,15 @@ public struct EnclaveViewState: Sendable, Equatable {
 
 /// Platform-agnostic Enclave Intent enum (1:1 Kotlin parity).
 public enum EnclaveIntent: Sendable, Equatable {
+    case bootstrap
     case checkInitialization
     case createNewEnclave
     case importSeedBytes([UInt8])
     case pairDesktop(payloadUri: String, pin: String)
     case dismissPairing
+    case unlockEnclave
     case unlockWithBiometrics
+    case lockNow
     case lockImmediately
     case setGraceWindow(GraceWindowDuration)
     case selectPersona(Persona)

@@ -9,4 +9,11 @@ public protocol SeedStoreProtocol: Sendable {
     func loadSeed() async throws -> SecureSeedBuffer?
     func deleteSeed() async throws
     func hasSeed() async -> Bool
+    func hasStoredSeed() async -> Bool
+}
+
+extension SeedStoreProtocol {
+    public func hasStoredSeed() async -> Bool {
+        await hasSeed()
+    }
 }

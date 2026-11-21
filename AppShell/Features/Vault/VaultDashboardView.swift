@@ -12,7 +12,9 @@ public struct VaultDashboardView: View {
     
     public var body: some View {
         Group {
-            if env.state.status == .uninitialized {
+            if env.state.status == .booting {
+                bootingSplashView
+            } else if env.state.status == .uninitialized {
                 EnclaveOnboardingView()
             } else {
                 dashboardContent
@@ -116,9 +118,9 @@ public struct VaultDashboardView: View {
                             Button {
                                 Task {
                                     if env.state.isUnlocked {
-                                        await env.handleIntent(.lockImmediately)
+                                        await env.handleIntent(.lockNow)
                                     } else {
-                                        await env.handleIntent(.unlockWithBiometrics)
+                                        await env.handleIntent(.unlockEnclave)
                                     }
                                 }
                             } label: {
@@ -349,6 +351,39 @@ public struct VaultDashboardView: View {
                     }
                     .padding(.vertical)
                 }
+            }
+        }
+    }
+    
+    private var bootingSplashView: some View {
+        ZStack {
+            EcosystemTheme.canvasBackground
+                .ignoresSafeArea()
+            
+            VStack(spacing: 20) {
+                Image("EcosystemLogo")
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 80, height: 80)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .stroke(EcosystemTheme.enclaveAccentViolet.opacity(0.35), lineWidth: 1)
+                    )
+                    .shadow(color: EcosystemTheme.enclaveAccentViolet.opacity(0.2), radius: 12, x: 0, y: 4)
+                
+                Text("iyou_")
+                    .font(.system(size: 28, weight: .bold, design: .monospaced))
+                    .foregroundStyle(EcosystemTheme.textPrimary)
+                
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .tint(EcosystemTheme.enclaveAccentViolet)
+                    Text("Initializing Enclave…")
+                        .font(.subheadline)
+                        .foregroundStyle(EcosystemTheme.textSecondary)
+                }
+                .padding(.top, 8)
             }
         }
     }

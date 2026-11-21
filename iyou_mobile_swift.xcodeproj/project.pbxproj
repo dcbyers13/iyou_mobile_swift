@@ -29,6 +29,7 @@
 		6863D68970A95AB13B72EA82 /* SeedStoreProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB29915F159D85E41ECEBF55 /* SeedStoreProtocol.swift */; };
 		6DC41A781FD597D8C1D303F5 /* DidRustBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51F32AD7BAB10C538D60870E /* DidRustBridge.swift */; };
 		726262F1C9C16E55617A35F4 /* PeerContact.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4B122939D5538FBAAE5FBA8 /* PeerContact.swift */; };
+		76B2DA9240061DF6BB457101 /* PersonaCacheStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FBC7A22221E998DC7E69A97 /* PersonaCacheStore.swift */; };
 		7DFA3416ECF8D167ECC8DBE1 /* Persona.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F02FBE7C7327FB78D97CFDA /* Persona.swift */; };
 		824D3DF396D37CF581DE9C35 /* EnclaveSessionManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8416109CAF8566B75436123 /* EnclaveSessionManagerTests.swift */; };
 		897995899486303BAC6F6253 /* ChallengeApprovalSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B92FA7B7225E4F75AADF769D /* ChallengeApprovalSheet.swift */; };
@@ -49,6 +50,7 @@
 		DC9F5DB77155A3F7BC19182B /* Milestone3HandshakeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55840E7798ADD38352D46D6B /* Milestone3HandshakeTests.swift */; };
 		E2CC9209A6DC2956212018B0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5C15DD6CCEA76F4AE32695F6 /* Assets.xcassets */; };
 		E602B6B8CAE59B92D44760FA /* DeepLinkRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B85E2ADF78996AAD2DCA5E46 /* DeepLinkRouter.swift */; };
+		E644DCDB1DFCD9C6DB39C819 /* ColdBootHydrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4097542311D26104C1F06B71 /* ColdBootHydrationTests.swift */; };
 		E73C6DF049CAB7CCD5E8B158 /* DeepLinkRouterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C870F455D33775B84055C03 /* DeepLinkRouterTests.swift */; };
 		EAB118510B75D2FDEFBB813E /* DidRust.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 38119CD90520E7AFA2418143 /* DidRust.xcframework */; };
 		EE6A1735ECEF32BD11E81B12 /* SecureSeedBuffer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AC0A1762CAA3996492BB471 /* SecureSeedBuffer.swift */; };
@@ -121,7 +123,9 @@
 		2F02FBE7C7327FB78D97CFDA /* Persona.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Persona.swift; sourceTree = "<group>"; };
 		3521079F436EA44E1755CC29 /* VerifiablePresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerifiablePresentation.swift; sourceTree = "<group>"; };
 		38119CD90520E7AFA2418143 /* DidRust.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = DidRust.xcframework; path = Frameworks/DidRust.xcframework; sourceTree = "<group>"; };
+		4097542311D26104C1F06B71 /* ColdBootHydrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColdBootHydrationTests.swift; sourceTree = "<group>"; };
 		4D0B16F1FBBE7BB63B428F6F /* EnclaveMVI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnclaveMVI.swift; sourceTree = "<group>"; };
+		4FBC7A22221E998DC7E69A97 /* PersonaCacheStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonaCacheStore.swift; sourceTree = "<group>"; };
 		50B39ACEDC113D38F4329717 /* DesktopPairingSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopPairingSheetView.swift; sourceTree = "<group>"; };
 		51F32AD7BAB10C538D60870E /* DidRustBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DidRustBridge.swift; sourceTree = "<group>"; };
 		55840E7798ADD38352D46D6B /* Milestone3HandshakeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Milestone3HandshakeTests.swift; sourceTree = "<group>"; };
@@ -341,6 +345,7 @@
 			isa = PBXGroup;
 			children = (
 				216C7961F6E6496745933C38 /* ContactStore.swift */,
+				4FBC7A22221E998DC7E69A97 /* PersonaCacheStore.swift */,
 			);
 			path = Storage;
 			sourceTree = "<group>";
@@ -413,6 +418,7 @@
 		DAF3D57B62682D713DACB6AA /* IYouEnclaveCoreTests */ = {
 			isa = PBXGroup;
 			children = (
+				4097542311D26104C1F06B71 /* ColdBootHydrationTests.swift */,
 				6C870F455D33775B84055C03 /* DeepLinkRouterTests.swift */,
 				C8416109CAF8566B75436123 /* EnclaveSessionManagerTests.swift */,
 				6EB56B081A22A5B575D82DFC /* LiveDidRustParityTests.swift */,
@@ -579,6 +585,7 @@
 				A072F54731470C38354048F6 /* PairDesktopEnclaveUseCase.swift in Sources */,
 				726262F1C9C16E55617A35F4 /* PeerContact.swift in Sources */,
 				7DFA3416ECF8D167ECC8DBE1 /* Persona.swift in Sources */,
+				76B2DA9240061DF6BB457101 /* PersonaCacheStore.swift in Sources */,
 				24EBA83FB128A5FA17A9A02E /* RedeemInviteUseCase.swift in Sources */,
 				31CB550C7BD66BD86FC61E47 /* RelayProber.swift in Sources */,
 				EE6A1735ECEF32BD11E81B12 /* SecureSeedBuffer.swift in Sources */,
@@ -613,6 +620,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E644DCDB1DFCD9C6DB39C819 /* ColdBootHydrationTests.swift in Sources */,
 				E73C6DF049CAB7CCD5E8B158 /* DeepLinkRouterTests.swift in Sources */,
 				824D3DF396D37CF581DE9C35 /* EnclaveSessionManagerTests.swift in Sources */,
 				F0A758B37E24BA8401B09BFA /* LiveDidRustParityTests.swift in Sources */,

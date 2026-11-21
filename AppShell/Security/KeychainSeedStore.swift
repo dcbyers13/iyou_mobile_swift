@@ -91,15 +91,20 @@ public final class KeychainSeedStore: SeedStoreProtocol, @unchecked Sendable {
         SecItemDelete(query as CFDictionary)
     }
     
-    public func hasSeed() async -> Bool {
+    public func hasStoredSeed() async -> Bool {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
             kSecReturnData as String: false,
-            kSecMatchLimit as String: kSecMatchLimitOne
+            kSecMatchLimit as String: kSecMatchLimitOne,
+            kSecUseAuthenticationUI as String: kSecUseAuthenticationUIFail
         ]
         let status = SecItemCopyMatching(query as CFDictionary, nil)
         return status == errSecSuccess || status == errSecInteractionNotAllowed
+    }
+    
+    public func hasSeed() async -> Bool {
+        await hasStoredSeed()
     }
 }

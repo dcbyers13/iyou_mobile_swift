@@ -18,13 +18,14 @@ public final class AppEnvironment {
     public var signChallengeUseCase: SignChallengeUseCaseProtocol { store.signChallengeUseCase }
     public var redeemInviteUseCase: RedeemInviteUseCaseProtocol { store.redeemInviteUseCase }
     public var contactStore: ContactStoreProtocol { store.contactStore }
+    public var personaCacheStore: PersonaCacheStoreProtocol { store.personaCacheStore }
     public var relayProber: RelayProberProtocol { store.relayProber }
     
     public init(store: EnclaveStore) {
         self.store = store
-        self.state = EnclaveViewState(status: .uninitialized)
+        self.state = EnclaveViewState(status: .booting)
         Task { [weak self] in
-            await self?.store.dispatch(.checkInitialization)
+            await self?.store.dispatch(.bootstrap)
             if let self {
                 self.state = await self.store.getState()
             }
@@ -37,7 +38,8 @@ public final class AppEnvironment {
         authenticator: BiometricAuthenticatorProtocol = LocalBiometricAuthenticator(),
         cryptoBridge: DidRustBridgeProtocol = LiveDidRustBridge(),
         idpClient: IdpVerifyClientProtocol = IdpVerifyClient(),
-        deepLinkRouter: DeepLinkRouter = DeepLinkRouter()
+        deepLinkRouter: DeepLinkRouter = DeepLinkRouter(),
+        personaCacheStore: PersonaCacheStoreProtocol = PersonaCacheStore()
     ) {
         let store = EnclaveStore(
             sessionManager: sessionManager,
@@ -45,7 +47,8 @@ public final class AppEnvironment {
             authenticator: authenticator,
             cryptoBridge: cryptoBridge,
             idpClient: idpClient,
-            deepLinkRouter: deepLinkRouter
+            deepLinkRouter: deepLinkRouter,
+            personaCacheStore: personaCacheStore
         )
         self.init(store: store)
     }
