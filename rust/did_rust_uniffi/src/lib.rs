@@ -1584,8 +1584,10 @@ mod tests {
         let wrapped = wrap_seed_with_passphrase(seed.clone(), passphrase.to_string())
             .expect("wrapping must succeed");
 
-        assert!(wrapped.contains("\"ver\":1"));
-        assert!(wrapped.contains("\"ct_b64\""));
+        assert!(wrapped.contains("\"ver\":2"));
+        assert!(wrapped.contains("\"argon2id\""));
+        assert!(wrapped.contains("\"ciphertext_b64\""));
+        assert!(wrapped.contains("\"tag_b64\""));
 
         let unwrapped = unwrap_seed_with_passphrase(wrapped.clone(), passphrase.to_string())
             .expect("unwrapping must succeed");
