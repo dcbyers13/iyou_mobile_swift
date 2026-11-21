@@ -486,7 +486,25 @@ pub fn decrypt_pairing_payload(
 const LOCAL_GATE_HKDF_INFO: &[u8] = b"iyou-mobile/local-gate/v1";
 
 #[derive(Serialize, Deserialize)]
-struct WrappedSeedEnvelope {
+struct Argon2Params {
+    m_cost: u32,
+    t_cost: u32,
+    p_cost: u32,
+}
+
+#[derive(Serialize, Deserialize)]
+struct WrappedSeedEnvelopeV2 {
+    ver: u32,
+    kdf: String,
+    params: Argon2Params,
+    salt_hex: String,
+    nonce_hex: String,
+    ciphertext_b64: String,
+    tag_b64: String,
+}
+
+#[derive(Serialize, Deserialize)]
+struct LegacyWrappedSeedEnvelopeV1 {
     ver: u32,
     kdf: String,
     salt_b64: String,
@@ -510,7 +528,22 @@ pub fn wrap_seed_with_passphrase(
     let mut salt = [0u8; 16];
     rand::rngs::OsRng.fill_bytes(&mut salt);
 
-    let hk = Hkdf::<Sha256>::new(Some(&salt), pin.as_bytes());
+    let m_cost = 65536;
+    let t_cost = 3;
+    let p_cost = 1;
+    let params = argon2::Params::new(m_cost, t_cost, p_cost, Some(32))
+        .map_err(|_| DidFfiError::InternalError)?;
+    let argon2_inst = argon2::Argon2::new(
+        argon2::Algorithm::Argon2id,
+        argon2::Version::V0x13,
+        params,
+    );
+    let mut pre_key = Zeroizing::new([0u8; 32]);
+    argon2_inst
+        .hash_password_into(pin.as_bytes(), &salt, pre_key.as_mut_slice())
+        .map_err(|_| DidFfiError::InternalError)?;
+
+    let hk = Hkdf::<Sha256>::new(Some(&salt), pre_key.as_slice());
     let mut key = Zeroizing::new([0u8; 32]);
     hk.expand(LOCAL_GATE_HKDF_INFO, key.as_mut_slice())
         .map_err(|_| DidFfiError::InternalError)?;
@@ -522,7 +555,7 @@ pub fn wrap_seed_with_passphrase(
         .map_err(|_| DidFfiError::InternalError)?;
     let nonce = Nonce::from_slice(&nonce_bytes);
 
-    let ciphertext = cipher
+    let encrypted_bytes = cipher
         .encrypt(
             nonce,
             Payload {
@@ -532,12 +565,25 @@ pub fn wrap_seed_with_passphrase(
         )
         .map_err(|_| DidFfiError::InternalError)?;
 
-    let envelope = WrappedSeedEnvelope {
-        ver: 1,
-        kdf: "hkdf-sha256".to_string(),
-        salt_b64: base64.encode(salt),
-        nonce_b64: base64.encode(nonce_bytes),
-        ct_b64: base64.encode(ciphertext),
+    if encrypted_bytes.len() < 16 {
+        return Err(DidFfiError::InternalError);
+    }
+    let ct_len = encrypted_bytes.len() - 16;
+    let ct_slice = &encrypted_bytes[..ct_len];
+    let tag_slice = &encrypted_bytes[ct_len..];
+
+    let envelope = WrappedSeedEnvelopeV2 {
+        ver: 2,
+        kdf: "argon2id".to_string(),
+        params: Argon2Params {
+            m_cost,
+            t_cost,
+            p_cost,
+        },
+        salt_hex: hex::encode(salt),
+        nonce_hex: hex::encode(nonce_bytes),
+        ciphertext_b64: base64.encode(ct_slice),
+        tag_b64: base64.encode(tag_slice),
     };
 
     serde_json::to_string(&envelope).map_err(|_| DidFfiError::InternalError)
@@ -552,41 +598,97 @@ pub fn unwrap_seed_with_passphrase(
         return Err(DidFfiError::DecryptionFailed);
     }
 
-    let envelope: WrappedSeedEnvelope = serde_json::from_str(wrapped_json.trim())
+    let val: serde_json::Value = serde_json::from_str(wrapped_json.trim())
         .map_err(|_| DidFfiError::InvalidPayload)?;
 
-    if envelope.ver != 1 {
-        return Err(DidFfiError::InvalidPayload);
-    }
+    let ver = val.get("ver").and_then(|v| v.as_u64()).unwrap_or(1);
 
-    let salt = base64.decode(&envelope.salt_b64).map_err(|_| DidFfiError::InvalidPayload)?;
-    let nonce_bytes = base64.decode(&envelope.nonce_b64).map_err(|_| DidFfiError::InvalidPayload)?;
-    let ciphertext = base64.decode(&envelope.ct_b64).map_err(|_| DidFfiError::InvalidPayload)?;
+    if ver == 2 {
+        let envelope: WrappedSeedEnvelopeV2 = serde_json::from_value(val)
+            .map_err(|_| DidFfiError::InvalidPayload)?;
 
-    let hk = Hkdf::<Sha256>::new(Some(&salt), pin.as_bytes());
-    let mut key = Zeroizing::new([0u8; 32]);
-    hk.expand(LOCAL_GATE_HKDF_INFO, key.as_mut_slice())
-        .map_err(|_| DidFfiError::InternalError)?;
+        let salt = hex::decode(&envelope.salt_hex).map_err(|_| DidFfiError::InvalidPayload)?;
+        let nonce_bytes = hex::decode(&envelope.nonce_hex).map_err(|_| DidFfiError::InvalidPayload)?;
+        let ct = base64.decode(&envelope.ciphertext_b64).map_err(|_| DidFfiError::InvalidPayload)?;
+        let tag = base64.decode(&envelope.tag_b64).map_err(|_| DidFfiError::InvalidPayload)?;
 
-    let cipher = Aes256Gcm::new_from_slice(key.as_slice())
-        .map_err(|_| DidFfiError::InternalError)?;
-    let nonce = Nonce::from_slice(&nonce_bytes);
-
-    let decrypted = cipher
-        .decrypt(
-            nonce,
-            Payload {
-                msg: &ciphertext,
-                aad: LOCAL_GATE_HKDF_INFO,
-            },
+        let params = argon2::Params::new(
+            envelope.params.m_cost,
+            envelope.params.t_cost,
+            envelope.params.p_cost,
+            Some(32),
         )
-        .map_err(|_| DidFfiError::DecryptionFailed)?;
+        .map_err(|_| DidFfiError::InternalError)?;
+        let argon2_inst = argon2::Argon2::new(
+            argon2::Algorithm::Argon2id,
+            argon2::Version::V0x13,
+            params,
+        );
+        let mut pre_key = Zeroizing::new([0u8; 32]);
+        argon2_inst
+            .hash_password_into(pin.as_bytes(), &salt, pre_key.as_mut_slice())
+            .map_err(|_| DidFfiError::InternalError)?;
 
-    if decrypted.len() != 32 {
-        return Err(DidFfiError::DecryptionFailed);
+        let hk = Hkdf::<Sha256>::new(Some(&salt), pre_key.as_slice());
+        let mut key = Zeroizing::new([0u8; 32]);
+        hk.expand(LOCAL_GATE_HKDF_INFO, key.as_mut_slice())
+            .map_err(|_| DidFfiError::InternalError)?;
+
+        let cipher = Aes256Gcm::new_from_slice(key.as_slice())
+            .map_err(|_| DidFfiError::InternalError)?;
+        let nonce = Nonce::from_slice(&nonce_bytes);
+
+        let mut full_ciphertext = ct;
+        full_ciphertext.extend_from_slice(&tag);
+
+        let decrypted = cipher
+            .decrypt(
+                nonce,
+                Payload {
+                    msg: &full_ciphertext,
+                    aad: LOCAL_GATE_HKDF_INFO,
+                },
+            )
+            .map_err(|_| DidFfiError::DecryptionFailed)?;
+
+        if decrypted.len() != 32 {
+            return Err(DidFfiError::DecryptionFailed);
+        }
+        return Ok(decrypted);
+    } else if ver == 1 {
+        let envelope: LegacyWrappedSeedEnvelopeV1 = serde_json::from_value(val)
+            .map_err(|_| DidFfiError::InvalidPayload)?;
+
+        let salt = base64.decode(&envelope.salt_b64).map_err(|_| DidFfiError::InvalidPayload)?;
+        let nonce_bytes = base64.decode(&envelope.nonce_b64).map_err(|_| DidFfiError::InvalidPayload)?;
+        let ciphertext = base64.decode(&envelope.ct_b64).map_err(|_| DidFfiError::InvalidPayload)?;
+
+        let hk = Hkdf::<Sha256>::new(Some(&salt), pin.as_bytes());
+        let mut key = Zeroizing::new([0u8; 32]);
+        hk.expand(LOCAL_GATE_HKDF_INFO, key.as_mut_slice())
+            .map_err(|_| DidFfiError::InternalError)?;
+
+        let cipher = Aes256Gcm::new_from_slice(key.as_slice())
+            .map_err(|_| DidFfiError::InternalError)?;
+        let nonce = Nonce::from_slice(&nonce_bytes);
+
+        let decrypted = cipher
+            .decrypt(
+                nonce,
+                Payload {
+                    msg: &ciphertext,
+                    aad: LOCAL_GATE_HKDF_INFO,
+                },
+            )
+            .map_err(|_| DidFfiError::DecryptionFailed)?;
+
+        if decrypted.len() != 32 {
+            return Err(DidFfiError::DecryptionFailed);
+        }
+        return Ok(decrypted);
     }
 
-    Ok(decrypted)
+    Err(DidFfiError::InvalidPayload)
 }
 
 // ---------- Dual-Mode Mobile Pairing (1:1 iyou_home Parity) ----------

@@ -1,8 +1,63 @@
 import Foundation
 
+/// Canonical schema for `persona_cache.json` per OMNI-ENCLAVE-SPEC-V1 §4.2.
+public struct CachedPersonasPayload: Codable, Sendable {
+    public let cachedPersonas: [PersonaCacheItem]
+    
+    enum CodingKeys: String, CodingKey {
+        case cachedPersonas = "cached_personas"
+    }
+    
+    public init(cachedPersonas: [PersonaCacheItem]) {
+        self.cachedPersonas = cachedPersonas
+    }
+}
+
+public struct PersonaCacheItem: Codable, Sendable, Equatable {
+    public let profileId: String
+    public let name: String
+    public let level: Int
+    public let derivationIndex: UInt32
+    public let didKey: String
+    public let nostrPubkeyHex: String?
+    public let isDependentLeaf: Bool
+    public let active: Bool
+    
+    enum CodingKeys: String, CodingKey {
+        case profileId = "profile_id"
+        case name
+        case level
+        case derivationIndex = "derivation_index"
+        case didKey = "did_key"
+        case nostrPubkeyHex = "nostr_pubkey_hex"
+        case isDependentLeaf = "is_dependent_leaf"
+        case active
+    }
+    
+    public init(
+        profileId: String,
+        name: String,
+        level: Int,
+        derivationIndex: UInt32,
+        didKey: String,
+        nostrPubkeyHex: String? = nil,
+        isDependentLeaf: Bool = false,
+        active: Bool = false
+    ) {
+        self.profileId = profileId
+        self.name = name
+        self.level = level
+        self.derivationIndex = derivationIndex
+        self.didKey = didKey
+        self.nostrPubkeyHex = nostrPubkeyHex
+        self.isDependentLeaf = isDependentLeaf
+        self.active = active
+    }
+}
+
 /// Protocol for caching public persona metadata locally.
 ///
-/// Security Invariant: Stores only public Persona descriptors (id, level, index, didKey, label).
+/// Security Invariant: Stores only public Persona descriptors (id, level, index, didKey, label, isDependentLeaf).
 /// NEVER persists private key material or seed buffers.
 public protocol PersonaCacheStoreProtocol: Sendable {
     func loadCachedPersonas() async throws -> [Persona]
@@ -29,6 +84,38 @@ public actor PersonaCacheStore: PersonaCacheStoreProtocol {
             return []
         }
         let data = try Data(contentsOf: fileUrl)
+        
+        // 1. Attempt canonical OMNI-ENCLAVE-SPEC-V1 §4.2 wrapper {"cached_personas": [...]}
+        if let payload = try? JSONDecoder().decode(CachedPersonasPayload.self, from: data) {
+            return payload.cachedPersonas.map { item in
+                Persona(
+                    level: item.level,
+                    index: item.derivationIndex,
+                    didKey: item.didKey,
+                    label: item.name,
+                    nostrPubkeyHex: item.nostrPubkeyHex,
+                    isDependentLeaf: item.isDependentLeaf,
+                    active: item.active
+                )
+            }
+        }
+        
+        // 2. Fallback to flat [PersonaCacheItem] array
+        if let items = try? JSONDecoder().decode([PersonaCacheItem].self, from: data) {
+            return items.map { item in
+                Persona(
+                    level: item.level,
+                    index: item.derivationIndex,
+                    didKey: item.didKey,
+                    label: item.name,
+                    nostrPubkeyHex: item.nostrPubkeyHex,
+                    isDependentLeaf: item.isDependentLeaf,
+                    active: item.active
+                )
+            }
+        }
+        
+        // 3. Fallback to legacy [Persona] array
         return try JSONDecoder().decode([Persona].self, from: data)
     }
     
@@ -38,9 +125,24 @@ public actor PersonaCacheStore: PersonaCacheStoreProtocol {
         if !FileManager.default.fileExists(atPath: parentDir.path) {
             try FileManager.default.createDirectory(at: parentDir, withIntermediateDirectories: true)
         }
+        
+        let items: [PersonaCacheItem] = personas.map { p in
+            PersonaCacheItem(
+                profileId: p.isPublicPersona ? "default-persona" : "persona-\(p.index)",
+                name: p.label,
+                level: p.level,
+                derivationIndex: p.index,
+                didKey: p.didKey,
+                nostrPubkeyHex: p.nostrPubkeyHex,
+                isDependentLeaf: p.isDependentLeaf,
+                active: p.active
+            )
+        }
+        let payload = CachedPersonasPayload(cachedPersonas: items)
+        
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let data = try encoder.encode(personas)
+        let data = try encoder.encode(payload)
         try data.write(to: fileUrl, options: .atomic)
     }
     
@@ -55,7 +157,10 @@ public actor PersonaCacheStore: PersonaCacheStoreProtocol {
             level: personas[idx].level,
             index: personas[idx].index,
             didKey: personas[idx].didKey,
-            label: newLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+            label: newLabel.trimmingCharacters(in: .whitespacesAndNewlines),
+            nostrPubkeyHex: personas[idx].nostrPubkeyHex,
+            isDependentLeaf: personas[idx].isDependentLeaf,
+            active: personas[idx].active
         )
         personas[idx] = updated
         try saveCachedPersonas(personas)

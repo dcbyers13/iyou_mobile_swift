@@ -15,6 +15,7 @@ public struct VaultDashboardView: View {
     @State private var isShowingSettings = false
     @State private var isShowingMyContactQr = false
     @State private var isShowingBackupSheet = false
+    @State private var isShowingPairingSheet = false
     @State private var isBackupReminderDismissed = false
     @State private var isShowingNewPersonaAlert = false
     @State private var newPersonaLabel = ""
@@ -29,6 +30,7 @@ public struct VaultDashboardView: View {
         case contacts
         case settings
         case shareCard
+        case pairing
     }
     
     public init() {}
@@ -60,6 +62,11 @@ public struct VaultDashboardView: View {
         }
         .sheet(isPresented: $isShowingBackupSheet) {
             VaultBackupMigrationSheet()
+                .environment(env)
+                .preferredColorScheme(.dark)
+        }
+        .sheet(isPresented: $isShowingPairingSheet) {
+            DesktopPairingSheetView()
                 .environment(env)
                 .preferredColorScheme(.dark)
         }
@@ -230,6 +237,9 @@ public struct VaultDashboardView: View {
         case .shareCard:
             ShareIdentityCardSheet()
                 .environment(env)
+        case .pairing:
+            DesktopPairingSheetView()
+                .environment(env)
         }
     }
     
@@ -261,6 +271,40 @@ public struct VaultDashboardView: View {
     
     // MARK: - Header & Telemetry HUD
     
+    private var posturePulseColor: Color {
+        if env.state.isUnlocked {
+            return Color(red: 0x10 / 255.0, green: 0xB9 / 255.0, blue: 0x81 / 255.0) // #10B981 Emerald
+        } else if env.state.status == .locked {
+            return Color(red: 0xF5 / 255.0, green: 0x9E / 255.0, blue: 0x0B / 255.0) // #F59E0B Amber
+        } else {
+            return Color(red: 0xEF / 255.0, green: 0x44 / 255.0, blue: 0x44 / 255.0) // #EF4444 Crimson
+        }
+    }
+    
+    private var posturePulseText: String {
+        switch env.state.status {
+        case .unlocked(let expiresAt):
+            if let expiresAt {
+                let diffSecs = max(0, Int(expiresAt.timeIntervalSince(Date())))
+                let mins = max(1, (diffSecs + 59) / 60)
+                return "Unlocked · \(mins)m left"
+            } else if env.state.graceWindow == .immediate {
+                return "Unlocked · Immediate"
+            } else {
+                let mins = max(1, Int(env.state.graceWindow.seconds / 60))
+                return "Unlocked · \(mins)m left"
+            }
+        case .locked:
+            return "Enclave Locked"
+        case .booting:
+            return "Enclave Booting"
+        case .uninitialized:
+            return "Uninitialized"
+        case .challengeSuccess:
+            return "Unlocked · Verified"
+        }
+    }
+    
     private func headerView(isTablet: Bool) -> some View {
         HStack(alignment: .center, spacing: 10) {
             Image("EcosystemLogo")
@@ -277,9 +321,16 @@ public struct VaultDashboardView: View {
                 Text("iyou pocket enclave")
                     .font(.headline)
                     .foregroundStyle(EcosystemTheme.textPrimary)
-                Text(env.state.isUnlocked ? "Hardware Enclave Active" : "Hardware Enclave Locked")
-                    .font(.caption)
-                    .foregroundStyle(env.state.isUnlocked ? EcosystemTheme.enclaveEmerald : EcosystemTheme.enclaveRose)
+                
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(posturePulseColor)
+                        .frame(width: 7, height: 7)
+                        .shadow(color: posturePulseColor.opacity(0.8), radius: 3)
+                    Text(posturePulseText)
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(posturePulseColor)
+                }
             }
             
             Spacer()
@@ -309,7 +360,7 @@ public struct VaultDashboardView: View {
                 .accessibilityHint("Tap to probe relay telemetry endpoint")
             }
             
-            // Lock / Unlock Action
+            // Dedicated One-Tap "Lock Now" / "Unlock" Action
             Button {
                 if env.state.isUnlocked {
                     Task { await env.handleIntent(.lockNow) }
@@ -322,12 +373,22 @@ public struct VaultDashboardView: View {
                     }
                 }
             } label: {
-                Image(systemName: env.state.isUnlocked ? "lock.open.fill" : "lock.fill")
-                    .font(.title3)
-                    .foregroundStyle(env.state.isUnlocked ? EcosystemTheme.enclaveEmerald : EcosystemTheme.enclaveRose)
-                    .padding(8)
-                    .background(EcosystemTheme.cardBackground)
-                    .clipShape(Circle())
+                HStack(spacing: 4) {
+                    Image(systemName: env.state.isUnlocked ? "lock.fill" : "lock.open.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                    if env.state.isUnlocked {
+                        Text("Lock Now")
+                            .font(.system(size: 11, weight: .bold))
+                    }
+                }
+                .foregroundStyle(env.state.isUnlocked ? EcosystemTheme.enclaveRose : EcosystemTheme.enclaveEmerald)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 7)
+                .background(EcosystemTheme.cardBackground)
+                .clipShape(Capsule())
+                .overlay(
+                    Capsule().stroke(env.state.isUnlocked ? EcosystemTheme.enclaveRose.opacity(0.4) : EcosystemTheme.enclaveEmerald.opacity(0.4), lineWidth: 1)
+                )
             }
             .accessibilityLabel(env.state.isUnlocked ? "Lock Sovereign Enclave" : "Unlock Sovereign Enclave")
             .accessibilityHint(env.state.isUnlocked ? "Locks the hardware enclave and purges volatile seed from memory." : "Authenticates with biometrics or PIN to unlock hardware seed.")
@@ -342,11 +403,14 @@ public struct VaultDashboardView: View {
                 }
             } label: {
                 Image(systemName: "gearshape.fill")
-                    .font(.title3)
+                    .font(.body)
                     .foregroundStyle(EcosystemTheme.slate300)
                     .padding(8)
                     .background(EcosystemTheme.cardBackground)
                     .clipShape(Circle())
+                    .overlay(
+                        Circle().stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                    )
             }
             .accessibilityLabel("Enclave Settings")
             .accessibilityHint("Opens configuration, backup, unlock modes, and relay preferences.")
@@ -789,16 +853,22 @@ public struct VaultDashboardView: View {
     private func actionButtonsSection(isTablet: Bool) -> some View {
         VStack(spacing: 10) {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     scanQrButton
                     myQrButton(isTablet: isTablet)
+                    pairDeviceButton(isTablet: isTablet)
                     contactsButton(isTablet: isTablet)
                 }
                 
                 VStack(spacing: 8) {
-                    scanQrButton
-                    myQrButton(isTablet: isTablet)
-                    contactsButton(isTablet: isTablet)
+                    HStack(spacing: 8) {
+                        scanQrButton
+                        myQrButton(isTablet: isTablet)
+                    }
+                    HStack(spacing: 8) {
+                        pairDeviceButton(isTablet: isTablet)
+                        contactsButton(isTablet: isTablet)
+                    }
                 }
             }
             
@@ -860,6 +930,29 @@ public struct VaultDashboardView: View {
         }
         .accessibilityLabel("My Public Contact QR")
         .accessibilityHint("Shows your Level 1 or 2 public contact QR card for peers to scan.")
+    }
+
+    private func pairDeviceButton(isTablet: Bool) -> some View {
+        Button {
+            if isTablet {
+                selectedTabletPane = .pairing
+            } else {
+                isShowingPairingSheet = true
+            }
+        } label: {
+            Label("Pair Device", systemImage: "link.badge.plus")
+                .frame(maxWidth: .infinity)
+                .padding()
+                .background(EcosystemTheme.cardBackground)
+                .foregroundStyle(EcosystemTheme.textPrimary)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                )
+        }
+        .accessibilityLabel("Pair Companion Device")
+        .accessibilityHint("Opens pairing flow to connect with iyou_home desktop enclave.")
     }
     
     private func contactsButton(isTablet: Bool) -> some View {

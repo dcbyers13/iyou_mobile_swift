@@ -46,7 +46,10 @@ public final class LiveDidRustBridge: DidRustBridgeProtocol, @unchecked Sendable
                 level: Int(ffiPersona.level),
                 index: ffiPersona.derivationIndex,
                 didKey: ffiPersona.didKey,
-                label: label
+                label: label,
+                nostrPubkeyHex: ffiPersona.publicKeyHex,
+                isDependentLeaf: false,
+                active: ffiPersona.derivationIndex == 1
             )
         } catch let err as DidFfiError {
             switch err {

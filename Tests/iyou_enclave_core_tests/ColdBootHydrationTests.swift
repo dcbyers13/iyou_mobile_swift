@@ -226,6 +226,9 @@ struct ColdBootHydrationTests {
         let jsonString = String(data: rawData, encoding: .utf8) ?? ""
         #expect(jsonString.contains("did:key:z6MkuTest1"))
         #expect(jsonString.contains("did:key:z6MkuTest2"))
+        #expect(jsonString.contains("\"cached_personas\""))
+        #expect(jsonString.contains("\"profile_id\""))
+        #expect(jsonString.contains("\"is_dependent_leaf\""))
         #expect(!jsonString.contains("seed"))
         #expect(!jsonString.contains("secret"))
         #expect(!jsonString.contains("private"))

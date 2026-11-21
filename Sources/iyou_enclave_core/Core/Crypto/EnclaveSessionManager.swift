@@ -81,6 +81,13 @@ public actor EnclaveSessionManager {
             inMemorySeed?.wipe()
             inMemorySeed = buffer
             lastUnlockedAt = Date()
+            
+            // Re-seal legacy ver: 1 envelopes to ver: 2 Argon2id per OMNI-ENCLAVE-SPEC-V1 §4.1
+            if !wrappedJson.contains("\"ver\": 2") {
+                if let rewrapped = try? cryptoBridge.wrapSeedWithPassphrase(seed: seedBytes, passphrase: passphrase) {
+                    try? await seedStore.saveSeed(buffer, mode: mode, wrappedJson: rewrapped)
+                }
+            }
         } else if mode == .passphraseOnly {
             guard let wrappedJson = try await seedStore.loadWrappedPayload(promptReason: reason) else {
                 throw EnclaveError.seedNotFound
@@ -90,6 +97,13 @@ public actor EnclaveSessionManager {
             inMemorySeed?.wipe()
             inMemorySeed = buffer
             lastUnlockedAt = Date()
+            
+            // Re-seal legacy ver: 1 envelopes to ver: 2 Argon2id per OMNI-ENCLAVE-SPEC-V1 §4.1
+            if !wrappedJson.contains("\"ver\": 2") {
+                if let rewrapped = try? cryptoBridge.wrapSeedWithPassphrase(seed: seedBytes, passphrase: passphrase) {
+                    try? await seedStore.saveSeed(buffer, mode: mode, wrappedJson: rewrapped)
+                }
+            }
         } else {
             // biometricOnly - standard unlock
             try await unlock(with: seedStore, authenticator: authenticator, reason: reason)

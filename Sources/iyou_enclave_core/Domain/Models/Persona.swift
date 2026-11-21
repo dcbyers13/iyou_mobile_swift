@@ -12,6 +12,9 @@ public struct Persona: Identifiable, Sendable, Equatable, Codable, Hashable {
     public let index: UInt32
     public let didKey: String
     public let label: String
+    public let nostrPubkeyHex: String?
+    public let isDependentLeaf: Bool
+    public let active: Bool
     
     public var isRootAnchor: Bool {
         level == 0 || index == 0
@@ -21,10 +24,42 @@ public struct Persona: Identifiable, Sendable, Equatable, Codable, Hashable {
         level == 1 && index == 1
     }
     
-    public init(level: Int, index: UInt32, didKey: String, label: String) {
+    enum CodingKeys: String, CodingKey {
+        case level
+        case index
+        case didKey
+        case label
+        case nostrPubkeyHex
+        case isDependentLeaf
+        case active
+    }
+    
+    public init(
+        level: Int,
+        index: UInt32,
+        didKey: String,
+        label: String,
+        nostrPubkeyHex: String? = nil,
+        isDependentLeaf: Bool = false,
+        active: Bool = false
+    ) {
         self.level = level
         self.index = index
         self.didKey = didKey
         self.label = label
+        self.nostrPubkeyHex = nostrPubkeyHex
+        self.isDependentLeaf = isDependentLeaf
+        self.active = active
+    }
+    
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        level = try container.decode(Int.self, forKey: .level)
+        index = try container.decode(UInt32.self, forKey: .index)
+        didKey = try container.decode(String.self, forKey: .didKey)
+        label = try container.decode(String.self, forKey: .label)
+        nostrPubkeyHex = try container.decodeIfPresent(String.self, forKey: .nostrPubkeyHex)
+        isDependentLeaf = try container.decodeIfPresent(Bool.self, forKey: .isDependentLeaf) ?? false
+        active = try container.decodeIfPresent(Bool.self, forKey: .active) ?? false
     }
 }

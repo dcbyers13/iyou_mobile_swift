@@ -275,7 +275,7 @@ public final class DeterministicMockDidRustBridge: DidRustBridgeProtocol {
             throw EnclaveError.cryptoBridgeFailed("PIN/Passphrase must be at least 6 characters")
         }
         let b64 = Data(seed).base64EncodedString()
-        return "{\"ver\":1,\"kdf\":\"mock-kdf\",\"salt_b64\":\"bW9ja19zYWx0\",\"nonce_b64\":\"bW9ja19ub25jZQ==\",\"ct_b64\":\"\(b64)\"}"
+        return "{\"ver\":2,\"kdf\":\"argon2id\",\"params\":{\"m_cost\":65536,\"t_cost\":3,\"p_cost\":1},\"salt_hex\":\"000102030405060708090a0b0c0d0e0f\",\"nonce_hex\":\"000102030405060708090a0b\",\"ciphertext_b64\":\"\(b64)\",\"tag_b64\":\"bW9ja190YWc=\"}"
     }
 
     public func unwrapSeedWithPassphrase(wrappedJson: String, passphrase: String) throws -> [UInt8] {
@@ -283,8 +283,11 @@ public final class DeterministicMockDidRustBridge: DidRustBridgeProtocol {
             throw EnclaveError.pairingDecryptionFailed("Wrong passphrase")
         }
         guard let data = wrappedJson.data(using: .utf8),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let ctB64 = json["ct_b64"] as? String,
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw EnclaveError.pairingDecryptionFailed("Failed to unwrap seed")
+        }
+        let ctB64 = (json["ciphertext_b64"] as? String) ?? (json["ct_b64"] as? String)
+        guard let ctB64,
               let seedData = Data(base64Encoded: ctB64),
               seedData.count == 32 else {
             throw EnclaveError.pairingDecryptionFailed("Failed to unwrap seed")
