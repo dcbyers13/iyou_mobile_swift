@@ -30,6 +30,18 @@ public enum RelayStatus: Sendable, Equatable {
 /// Protocol for probing relay connectivity and round-trip latency.
 public protocol RelayProberProtocol: Sendable {
     func probe(relayUrl: URL) async -> RelayStatus
+    func probeAll(relayUrls: [URL]) async -> [(URL, RelayStatus)]
+}
+
+extension RelayProberProtocol {
+    public func probeAll(relayUrls: [URL]) async -> [(URL, RelayStatus)] {
+        var results: [(URL, RelayStatus)] = []
+        for url in relayUrls {
+            let status = await probe(relayUrl: url)
+            results.append((url, status))
+        }
+        return results
+    }
 }
 
 /// Live relay prober measuring network round-trip time.

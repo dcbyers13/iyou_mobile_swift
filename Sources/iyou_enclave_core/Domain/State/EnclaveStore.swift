@@ -16,6 +16,7 @@ public actor EnclaveStore {
     public nonisolated let contactStore: ContactStoreProtocol
     public nonisolated let personaCacheStore: PersonaCacheStoreProtocol
     public nonisolated let relayProber: RelayProberProtocol
+    public nonisolated let preferencesStore: EnclavePreferencesStoreProtocol
     public nonisolated let relayUrl: URL
     
     public init(
@@ -28,6 +29,7 @@ public actor EnclaveStore {
         contactStore: ContactStoreProtocol = ContactStore(),
         personaCacheStore: PersonaCacheStoreProtocol = PersonaCacheStore(),
         relayProber: RelayProberProtocol = LiveRelayProber(),
+        preferencesStore: EnclavePreferencesStoreProtocol = EnclavePreferencesStore(),
         relayUrl: URL = URL(string: "wss://relay.iyou.me")!
     ) {
         self.sessionManager = sessionManager
@@ -39,6 +41,7 @@ public actor EnclaveStore {
         self.contactStore = contactStore
         self.personaCacheStore = personaCacheStore
         self.relayProber = relayProber
+        self.preferencesStore = preferencesStore
         self.relayUrl = relayUrl
         
         self.signChallengeUseCase = SignChallengeUseCase(
@@ -51,7 +54,11 @@ public actor EnclaveStore {
         self.internalState = EnclaveViewState(
             status: .booting,
             isUnlocked: false,
-            graceWindow: .fiveMinutes
+            graceWindow: .fiveMinutes,
+            unlockMode: .biometricOnly,
+            isSimpleMode: false,
+            relayEndpoints: [relayUrl],
+            activeRelayUrl: relayUrl
         )
     }
     
@@ -100,6 +107,86 @@ public actor EnclaveStore {
             
         case .unlockEnclave, .unlockWithBiometrics:
             await unlockEnclave()
+
+        case .unlockWithPassphrase(let passphrase):
+            do {
+                try await sessionManager.unlockWithPassphrase(
+                    passphrase: passphrase,
+                    with: seedStore,
+                    authenticator: authenticator,
+                    cryptoBridge: cryptoBridge
+                )
+                let seed = try await sessionManager.getUnlockedSeed()
+                try await loadPersonas(seed: seed)
+                internalState.status = .unlocked(expiresAt: Date().addingTimeInterval(internalState.graceWindow.seconds))
+                internalState.statusMessage = "Enclave Unlocked"
+                internalState.error = nil
+            } catch let error as EnclaveError {
+                internalState.error = error
+            } catch {
+                internalState.error = .pairingDecryptionFailed(error.localizedDescription)
+            }
+
+        case .setUnlockMode(let newMode, let currentPass, let newPass):
+            do {
+                try await sessionManager.switchUnlockMode(
+                    newMode: newMode,
+                    currentPassphrase: currentPass,
+                    newPassphrase: newPass,
+                    seedStore: seedStore,
+                    cryptoBridge: cryptoBridge,
+                    authenticator: authenticator
+                )
+                internalState.unlockMode = newMode
+                internalState.statusMessage = "Unlock Gate: \(newMode.displayName)"
+                internalState.error = nil
+            } catch let error as EnclaveError {
+                internalState.error = error
+            } catch {
+                internalState.error = .cryptoBridgeFailed(error.localizedDescription)
+            }
+
+        case .updatePersonaLabel(let didKey, let newLabel):
+            do {
+                try await personaCacheStore.updatePersonaLabel(didKey: didKey, newLabel: newLabel)
+                if let idx = internalState.availablePersonas.firstIndex(where: { $0.didKey == didKey }) {
+                    let p = internalState.availablePersonas[idx]
+                    let updated = Persona(level: p.level, index: p.index, didKey: p.didKey, label: newLabel.trimmingCharacters(in: .whitespacesAndNewlines))
+                    internalState.availablePersonas[idx] = updated
+                    if internalState.activePersona.didKey == didKey {
+                        internalState.activePersona = updated
+                    }
+                }
+                internalState.statusMessage = "Persona Label Updated"
+                internalState.error = nil
+            } catch let error as EnclaveError {
+                internalState.error = error
+            } catch {
+                internalState.error = .cryptoBridgeFailed(error.localizedDescription)
+            }
+
+        case .setSimpleMode(let enabled):
+            internalState.isSimpleMode = enabled
+            try? await preferencesStore.saveSimpleMode(enabled)
+
+        case .addRelayEndpoint(let url):
+            if !internalState.relayEndpoints.contains(url) {
+                internalState.relayEndpoints.append(url)
+                try? await preferencesStore.saveRelayEndpoints(internalState.relayEndpoints)
+            }
+
+        case .removeRelayEndpoint(let url):
+            if internalState.relayEndpoints.count > 1 {
+                internalState.relayEndpoints.removeAll { $0 == url }
+                if internalState.activeRelayUrl == url {
+                    internalState.activeRelayUrl = internalState.relayEndpoints.first ?? relayUrl
+                }
+                try? await preferencesStore.saveRelayEndpoints(internalState.relayEndpoints)
+            }
+
+        case .selectRelayEndpoint(let url):
+            internalState.activeRelayUrl = url
+            internalState.relayStatus = await relayProber.probe(relayUrl: url)
             
         case .lockNow, .lockImmediately:
             await lockNow()
@@ -200,7 +287,17 @@ public actor EnclaveStore {
     }
     
     public func bootstrap() async {
-        internalState.relayStatus = await relayProber.probe(relayUrl: relayUrl)
+        let unlockMode = await seedStore.getUnlockMode()
+        let isSimple = await preferencesStore.loadSimpleMode()
+        let endpoints = await preferencesStore.loadRelayEndpoints()
+        let activeRelay = endpoints.first ?? relayUrl
+        
+        internalState.unlockMode = unlockMode
+        internalState.isSimpleMode = isSimple
+        internalState.relayEndpoints = endpoints
+        internalState.activeRelayUrl = activeRelay
+        
+        internalState.relayStatus = await relayProber.probe(relayUrl: activeRelay)
         let hasSeed = await seedStore.hasStoredSeed()
         if !hasSeed {
             internalState.status = .uninitialized
@@ -276,15 +373,26 @@ public actor EnclaveStore {
     }
     
     private func loadPersonas(seed: SecureSeedBuffer) async throws {
+        let cached = (try? await personaCacheStore.loadCachedPersonas()) ?? []
         // Enforce Level 0 exclusion from available personas:
         // Level 1: Public Persona (default signer for iyouauth://sign)
-        let l1 = try cryptoBridge.derivePersona(rootSeed: seed, index: 1)
+        let l1Base = try cryptoBridge.derivePersona(rootSeed: seed, index: 1)
         // Level 2: Contextual Persona (iyou_chat / iyou_poly)
-        let l2 = try cryptoBridge.derivePersona(rootSeed: seed, index: 2)
+        let l2Base = try cryptoBridge.derivePersona(rootSeed: seed, index: 2)
+        
+        let l1Label = cached.first(where: { $0.didKey == l1Base.didKey })?.label ?? l1Base.label
+        let l2Label = cached.first(where: { $0.didKey == l2Base.didKey })?.label ?? l2Base.label
+        
+        let l1 = Persona(level: l1Base.level, index: l1Base.index, didKey: l1Base.didKey, label: l1Label)
+        let l2 = Persona(level: l2Base.level, index: l2Base.index, didKey: l2Base.didKey, label: l2Label)
         
         let personas = [l1, l2]
         internalState.availablePersonas = personas
-        internalState.activePersona = l1
+        if internalState.activePersona.didKey == l2.didKey {
+            internalState.activePersona = l2
+        } else {
+            internalState.activePersona = l1
+        }
         try? await personaCacheStore.saveCachedPersonas(personas)
     }
 }

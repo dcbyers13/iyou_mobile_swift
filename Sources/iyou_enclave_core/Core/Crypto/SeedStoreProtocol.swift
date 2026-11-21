@@ -7,16 +7,24 @@ import Foundation
 public protocol SeedStoreProtocol: Sendable {
     var enforcesHardwareBiometrics: Bool { get }
     func saveSeed(_ seed: SecureSeedBuffer) async throws
+    func saveSeed(_ seed: SecureSeedBuffer, mode: EnclaveUnlockMode, wrappedJson: String?) async throws
     func loadSeed(promptReason: String) async throws -> SecureSeedBuffer?
     func loadSeed() async throws -> SecureSeedBuffer?
+    func loadWrappedPayload(promptReason: String) async throws -> String?
     func deleteSeed() async throws
     func hasSeed() async -> Bool
     func hasStoredSeed() async -> Bool
+    func getUnlockMode() async -> EnclaveUnlockMode
+    func setUnlockMode(_ mode: EnclaveUnlockMode) async throws
 }
 
 extension SeedStoreProtocol {
     public var enforcesHardwareBiometrics: Bool {
         false
+    }
+    
+    public func saveSeed(_ seed: SecureSeedBuffer, mode: EnclaveUnlockMode, wrappedJson: String?) async throws {
+        try await saveSeed(seed)
     }
     
     public func loadSeed() async throws -> SecureSeedBuffer? {
@@ -27,7 +35,17 @@ extension SeedStoreProtocol {
         try await loadSeed()
     }
     
+    public func loadWrappedPayload(promptReason: String) async throws -> String? {
+        nil
+    }
+    
     public func hasStoredSeed() async -> Bool {
         await hasSeed()
     }
+    
+    public func getUnlockMode() async -> EnclaveUnlockMode {
+        .biometricOnly
+    }
+    
+    public func setUnlockMode(_ mode: EnclaveUnlockMode) async throws {}
 }

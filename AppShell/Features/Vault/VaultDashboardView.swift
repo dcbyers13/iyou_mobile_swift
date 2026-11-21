@@ -7,6 +7,9 @@ public struct VaultDashboardView: View {
     
     @State private var isShowingScanner = false
     @State private var isShowingContacts = false
+    @State private var isShowingSettings = false
+    @State private var isShowingUnlockPinPrompt = false
+    @State private var unlockPinInput = ""
     
     public init() {}
     
@@ -65,6 +68,23 @@ public struct VaultDashboardView: View {
                     .preferredColorScheme(.dark)
             }
         }
+        .sheet(isPresented: $isShowingSettings) {
+            EnclaveSettingsSheetView()
+                .environment(env)
+                .preferredColorScheme(.dark)
+        }
+        .alert("Unlock Enclave", isPresented: $isShowingUnlockPinPrompt) {
+            SecureField("PIN / Passphrase", text: $unlockPinInput)
+            Button("Unlock") {
+                let pass = unlockPinInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                Task {
+                    await env.handleIntent(.unlockWithPassphrase(pass))
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Enter your local PIN or passphrase to unlock the hardware root seed.")
+        }
     }
     
     private var dashboardContent: some View {
@@ -76,7 +96,7 @@ public struct VaultDashboardView: View {
                 ScrollView {
                     VStack(spacing: 20) {
                         // Header / Lock Status & Live Relay Telemetry HUD
-                        HStack(alignment: .center, spacing: 12) {
+                        HStack(alignment: .center, spacing: 10) {
                             Image("EcosystemLogo")
                                 .resizable()
                                 .aspectRatio(contentMode: .fit)
@@ -98,34 +118,39 @@ public struct VaultDashboardView: View {
                             
                             Spacer()
                             
-                            // Relay HUD Pill
-                            Button {
-                                Task { await env.handleIntent(.probeRelay) }
-                            } label: {
-                                HStack(spacing: 5) {
-                                    Circle()
-                                        .fill(relayColor)
-                                        .frame(width: 7, height: 7)
-                                    Text(env.state.relayStatus.displayText)
-                                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                        .foregroundStyle(EcosystemTheme.textSecondary)
+                            if !env.state.isSimpleMode {
+                                // Relay HUD Pill
+                                Button {
+                                    Task { await env.handleIntent(.probeRelay) }
+                                } label: {
+                                    HStack(spacing: 5) {
+                                        Circle()
+                                            .fill(relayColor)
+                                            .frame(width: 7, height: 7)
+                                        Text(env.state.relayStatus.displayText)
+                                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                            .foregroundStyle(EcosystemTheme.textSecondary)
+                                    }
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 5)
+                                    .background(EcosystemTheme.cardBackground)
+                                    .clipShape(Capsule())
+                                    .overlay(
+                                        Capsule().stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                                    )
                                 }
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 5)
-                                .background(EcosystemTheme.cardBackground)
-                                .clipShape(Capsule())
-                                .overlay(
-                                    Capsule().stroke(EcosystemTheme.cardBorder, lineWidth: 1)
-                                )
                             }
                             
                             // Lock / Unlock Action
                             Button {
-                                Task {
-                                    if env.state.isUnlocked {
-                                        await env.handleIntent(.lockNow)
+                                if env.state.isUnlocked {
+                                    Task { await env.handleIntent(.lockNow) }
+                                } else {
+                                    if env.state.unlockMode.requiresPassphrase {
+                                        unlockPinInput = ""
+                                        isShowingUnlockPinPrompt = true
                                     } else {
-                                        await env.handleIntent(.unlockEnclave)
+                                        Task { await env.handleIntent(.unlockEnclave) }
                                     }
                                 }
                             } label: {
@@ -136,10 +161,119 @@ public struct VaultDashboardView: View {
                                     .background(EcosystemTheme.cardBackground)
                                     .clipShape(Circle())
                             }
+                            .accessibilityLabel(env.state.isUnlocked ? "Lock Enclave" : "Unlock Enclave")
+                            
+                            // Corner Settings Gear Button
+                            Button {
+                                isShowingSettings = true
+                            } label: {
+                                Image(systemName: "gearshape.fill")
+                                    .font(.title3)
+                                    .foregroundStyle(EcosystemTheme.slate300)
+                                    .padding(8)
+                                    .background(EcosystemTheme.cardBackground)
+                                    .clipShape(Circle())
+                            }
+                            .accessibilityLabel("Enclave Settings")
                         }
                         .padding(.horizontal)
                         
-                        // Challenge Success Banner (if active)
+                        if env.state.isSimpleMode {
+                            simpleModeContent
+                        } else {
+                            powerModeContent
+                        }
+                    }
+                    .padding(.vertical)
+                }
+            }
+        }
+    }
+    
+    private var simpleModeContent: some View {
+        VStack(spacing: 24) {
+            Spacer().frame(height: 12)
+            
+            // Large Friendly Persona Card
+            VStack(spacing: 10) {
+                Image(systemName: "person.crop.circle.badge.checkmark")
+                    .font(.system(size: 64))
+                    .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                
+                Text(env.state.activePersona.label)
+                    .font(.title2)
+                    .fontWeight(.bold)
+                    .foregroundStyle(EcosystemTheme.textPrimary)
+                
+                Text(env.state.isUnlocked ? "Hardware Enclave Unlocked" : "Hardware Enclave Locked")
+                    .font(.subheadline)
+                    .foregroundStyle(env.state.isUnlocked ? EcosystemTheme.enclaveEmerald : EcosystemTheme.enclaveRose)
+            }
+            .padding(.vertical, 20)
+            .frame(maxWidth: .infinity)
+            .background(EcosystemTheme.cardBackground)
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+            )
+            .padding(.horizontal)
+            
+            // Large Prominent "Scan to Sign In" Button
+            Button {
+                isShowingScanner = true
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "qrcode.viewfinder")
+                        .font(.title2)
+                    Text("Scan to Sign In")
+                        .font(.headline)
+                        .fontWeight(.bold)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 18)
+                .background(EcosystemTheme.enclaveAccentBlue)
+                .foregroundStyle(.white)
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .shadow(color: EcosystemTheme.enclaveAccentBlue.opacity(0.3), radius: 10, x: 0, y: 4)
+            }
+            .padding(.horizontal)
+            .accessibilityLabel("Scan QR to Sign In")
+            
+            // Quick Peer Contacts Link
+            Button {
+                isShowingContacts = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "person.2.fill")
+                    Text("Peer Contacts")
+                }
+                .font(.subheadline)
+                .foregroundStyle(EcosystemTheme.slate300)
+                .padding(.vertical, 8)
+            }
+            .accessibilityLabel("Open Peer Contacts")
+            
+            // Status message / error if any
+            if let msg = env.state.statusMessage {
+                Text(msg)
+                    .font(.footnote)
+                    .foregroundStyle(EcosystemTheme.enclaveEmerald)
+                    .padding(.horizontal)
+            }
+            if let err = env.state.error {
+                Text(err.description)
+                    .font(.footnote)
+                    .foregroundStyle(EcosystemTheme.enclaveRose)
+                    .padding(.horizontal)
+            }
+        }
+    }
+    
+    @ViewBuilder
+    private var powerModeContent: some View {
+        Group {
+            // Challenge Success Banner (if active)
                         if case .challengeSuccess(let nextUrl) = env.state.status {
                             VStack(spacing: 12) {
                                 HStack {
@@ -348,10 +482,6 @@ public struct VaultDashboardView: View {
                                 .foregroundStyle(EcosystemTheme.enclaveRose)
                                 .padding(.horizontal)
                         }
-                    }
-                    .padding(.vertical)
-                }
-            }
         }
     }
     

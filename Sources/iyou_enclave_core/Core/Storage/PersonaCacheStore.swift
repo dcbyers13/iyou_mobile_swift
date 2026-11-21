@@ -7,6 +7,7 @@ import Foundation
 public protocol PersonaCacheStoreProtocol: Sendable {
     func loadCachedPersonas() async throws -> [Persona]
     func saveCachedPersonas(_ personas: [Persona]) async throws
+    func updatePersonaLabel(didKey: String, newLabel: String) async throws
     func clearCachedPersonas() async throws
 }
 
@@ -43,6 +44,23 @@ public actor PersonaCacheStore: PersonaCacheStoreProtocol {
         try data.write(to: fileUrl, options: .atomic)
     }
     
+    public func updatePersonaLabel(didKey: String, newLabel: String) throws {
+        guard let fileUrl, FileManager.default.fileExists(atPath: fileUrl.path) else { return }
+        var personas = try loadCachedPersonas()
+        guard let idx = personas.firstIndex(where: { $0.didKey == didKey }) else { return }
+        guard !personas[idx].isRootAnchor else {
+            throw EnclaveError.rootAnchorRestricted
+        }
+        let updated = Persona(
+            level: personas[idx].level,
+            index: personas[idx].index,
+            didKey: personas[idx].didKey,
+            label: newLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
+        personas[idx] = updated
+        try saveCachedPersonas(personas)
+    }
+
     public func clearCachedPersonas() throws {
         guard let fileUrl, FileManager.default.fileExists(atPath: fileUrl.path) else { return }
         try FileManager.default.removeItem(at: fileUrl)

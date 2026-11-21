@@ -56,6 +56,10 @@ public struct EnclaveViewState: Sendable, Equatable {
     public var relayStatus: RelayStatus
     public var statusMessage: String?
     public var error: EnclaveError?
+    public var unlockMode: EnclaveUnlockMode
+    public var isSimpleMode: Bool
+    public var relayEndpoints: [URL]
+    public var activeRelayUrl: URL
     
     public init(
         status: EnclaveStatus = .booting,
@@ -68,7 +72,11 @@ public struct EnclaveViewState: Sendable, Equatable {
         pendingPairingUri: String? = nil,
         relayStatus: RelayStatus = .offline(reason: "Unchecked"),
         statusMessage: String? = nil,
-        error: EnclaveError? = nil
+        error: EnclaveError? = nil,
+        unlockMode: EnclaveUnlockMode = .biometricOnly,
+        isSimpleMode: Bool = false,
+        relayEndpoints: [URL] = [URL(string: "wss://relay.iyou.me")!],
+        activeRelayUrl: URL = URL(string: "wss://relay.iyou.me")!
     ) {
         if isUnlocked && status == .locked {
             self.status = .unlocked(expiresAt: nil)
@@ -84,6 +92,10 @@ public struct EnclaveViewState: Sendable, Equatable {
         self.relayStatus = relayStatus
         self.statusMessage = statusMessage
         self.error = error
+        self.unlockMode = unlockMode
+        self.isSimpleMode = isSimpleMode
+        self.relayEndpoints = relayEndpoints
+        self.activeRelayUrl = activeRelayUrl
     }
 }
 
@@ -97,6 +109,13 @@ public enum EnclaveIntent: Sendable, Equatable {
     case dismissPairing
     case unlockEnclave
     case unlockWithBiometrics
+    case unlockWithPassphrase(String)
+    case setUnlockMode(EnclaveUnlockMode, currentPassphrase: String?, newPassphrase: String?)
+    case updatePersonaLabel(didKey: String, newLabel: String)
+    case setSimpleMode(Bool)
+    case addRelayEndpoint(URL)
+    case removeRelayEndpoint(URL)
+    case selectRelayEndpoint(URL)
     case lockNow
     case lockImmediately
     case setGraceWindow(GraceWindowDuration)

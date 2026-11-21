@@ -20,6 +20,7 @@ public final class AppEnvironment {
     public var contactStore: ContactStoreProtocol { store.contactStore }
     public var personaCacheStore: PersonaCacheStoreProtocol { store.personaCacheStore }
     public var relayProber: RelayProberProtocol { store.relayProber }
+    public let outboxStore: HomeSyncOutboxStoreProtocol = HomeSyncOutboxStore()
     
     public init(store: EnclaveStore) {
         self.store = store

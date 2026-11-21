@@ -302,9 +302,19 @@ RustBuffer uniffi_did_rust_uniffi_fn_func_parse_airlock_invite(RustBuffer invite
 RustBuffer uniffi_did_rust_uniffi_fn_func_sign_oob_challenge_vp(RustBuffer root_seed, uint32_t derivation_index, RustBuffer challenge_uuid, RustBuffer idp_origin, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_UNWRAP_SEED_WITH_PASSPHRASE
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_UNWRAP_SEED_WITH_PASSPHRASE
+RustBuffer uniffi_did_rust_uniffi_fn_func_unwrap_seed_with_passphrase(RustBuffer wrapped_json, RustBuffer passphrase, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_VERIFY_PRESENTATION
 #define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_VERIFY_PRESENTATION
 int8_t uniffi_did_rust_uniffi_fn_func_verify_presentation(RustBuffer vp_json, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_WRAP_SEED_WITH_PASSPHRASE
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_WRAP_SEED_WITH_PASSPHRASE
+RustBuffer uniffi_did_rust_uniffi_fn_func_wrap_seed_with_passphrase(RustBuffer seed, RustBuffer passphrase, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_DID_RUST_UNIFFI_RUSTBUFFER_ALLOC
@@ -647,9 +657,21 @@ uint16_t uniffi_did_rust_uniffi_checksum_func_sign_oob_challenge_vp(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_UNWRAP_SEED_WITH_PASSPHRASE
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_UNWRAP_SEED_WITH_PASSPHRASE
+uint16_t uniffi_did_rust_uniffi_checksum_func_unwrap_seed_with_passphrase(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_VERIFY_PRESENTATION
 #define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_VERIFY_PRESENTATION
 uint16_t uniffi_did_rust_uniffi_checksum_func_verify_presentation(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_WRAP_SEED_WITH_PASSPHRASE
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_WRAP_SEED_WITH_PASSPHRASE
+uint16_t uniffi_did_rust_uniffi_checksum_func_wrap_seed_with_passphrase(void
     
 );
 #endif

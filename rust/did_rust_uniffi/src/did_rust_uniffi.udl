@@ -47,6 +47,12 @@ namespace did_rust_uniffi {
         string device_did,
         string sealed_payload
     );
+
+    [Throws=DidFfiError]
+    string wrap_seed_with_passphrase(bytes seed, string passphrase);
+
+    [Throws=DidFfiError]
+    bytes unwrap_seed_with_passphrase(string wrapped_json, string passphrase);
 };
 
 dictionary MobilePairingSessionFfi {

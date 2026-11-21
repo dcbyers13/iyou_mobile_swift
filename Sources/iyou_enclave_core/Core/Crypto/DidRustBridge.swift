@@ -39,6 +39,8 @@ public protocol DidRustBridgeProtocol: Sendable {
         deviceDid: String,
         sealedPayload: String
     ) throws -> [UInt8]
+    func wrapSeedWithPassphrase(seed: [UInt8], passphrase: String) throws -> String
+    func unwrapSeedWithPassphrase(wrappedJson: String, passphrase: String) throws -> [UInt8]
 }
 
 /// Deterministic mock bridge implementing `DidRustBridgeProtocol`.
@@ -187,5 +189,28 @@ public final class DeterministicMockDidRustBridge: DidRustBridgeProtocol {
         sealedPayload: String
     ) throws -> [UInt8] {
         return generateRootSeed()
+    }
+
+    public func wrapSeedWithPassphrase(seed: [UInt8], passphrase: String) throws -> String {
+        guard seed.count == 32 else { throw EnclaveError.cryptoBridgeFailed("Invalid seed length") }
+        guard passphrase.trimmingCharacters(in: .whitespacesAndNewlines).count >= 6 else {
+            throw EnclaveError.cryptoBridgeFailed("PIN/Passphrase must be at least 6 characters")
+        }
+        let b64 = Data(seed).base64EncodedString()
+        return "{\"ver\":1,\"kdf\":\"mock-kdf\",\"salt_b64\":\"bW9ja19zYWx0\",\"nonce_b64\":\"bW9ja19ub25jZQ==\",\"ct_b64\":\"\(b64)\"}"
+    }
+
+    public func unwrapSeedWithPassphrase(wrappedJson: String, passphrase: String) throws -> [UInt8] {
+        guard !passphrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw EnclaveError.pairingDecryptionFailed("Wrong passphrase")
+        }
+        guard let data = wrappedJson.data(using: .utf8),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let ctB64 = json["ct_b64"] as? String,
+              let seedData = Data(base64Encoded: ctB64),
+              seedData.count == 32 else {
+            throw EnclaveError.pairingDecryptionFailed("Failed to unwrap seed")
+        }
+        return [UInt8](seedData)
     }
 }

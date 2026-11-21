@@ -55,6 +55,90 @@ public actor EnclaveSessionManager {
         inMemorySeed = seed
         lastUnlockedAt = Date()
     }
+
+    public func unlockWithPassphrase(
+        passphrase: String,
+        with seedStore: SeedStoreProtocol,
+        authenticator: BiometricAuthenticatorProtocol,
+        cryptoBridge: DidRustBridgeProtocol,
+        reason: String = "Unlock iyou Sovereign Pocket Enclave"
+    ) async throws {
+        let mode = await seedStore.getUnlockMode()
+        
+        if mode == .biometricPlusPassphrase {
+            // First factor: Biometrics
+            if !seedStore.enforcesHardwareBiometrics {
+                let authSuccess = try await authenticator.authenticate(reason: reason)
+                guard authSuccess else {
+                    throw EnclaveError.biometricFailed("Biometric authentication rejected")
+                }
+            }
+            guard let wrappedJson = try await seedStore.loadWrappedPayload(promptReason: reason) else {
+                throw EnclaveError.seedNotFound
+            }
+            let seedBytes = try cryptoBridge.unwrapSeedWithPassphrase(wrappedJson: wrappedJson, passphrase: passphrase)
+            let buffer = SecureSeedBuffer(bytes: seedBytes)
+            inMemorySeed?.wipe()
+            inMemorySeed = buffer
+            lastUnlockedAt = Date()
+        } else if mode == .passphraseOnly {
+            guard let wrappedJson = try await seedStore.loadWrappedPayload(promptReason: reason) else {
+                throw EnclaveError.seedNotFound
+            }
+            let seedBytes = try cryptoBridge.unwrapSeedWithPassphrase(wrappedJson: wrappedJson, passphrase: passphrase)
+            let buffer = SecureSeedBuffer(bytes: seedBytes)
+            inMemorySeed?.wipe()
+            inMemorySeed = buffer
+            lastUnlockedAt = Date()
+        } else {
+            // biometricOnly - standard unlock
+            try await unlock(with: seedStore, authenticator: authenticator, reason: reason)
+        }
+    }
+
+    public func switchUnlockMode(
+        newMode: EnclaveUnlockMode,
+        currentPassphrase: String?,
+        newPassphrase: String?,
+        seedStore: SeedStoreProtocol,
+        cryptoBridge: DidRustBridgeProtocol,
+        authenticator: BiometricAuthenticatorProtocol
+    ) async throws {
+        let currentMode = await seedStore.getUnlockMode()
+        if currentMode == newMode { return }
+        
+        var currentSeed: SecureSeedBuffer
+        if let unlocked = try? getUnlockedSeed() {
+            currentSeed = unlocked
+        } else {
+            if currentMode.requiresPassphrase {
+                guard let pass = currentPassphrase, !pass.isEmpty else {
+                    throw EnclaveError.cryptoBridgeFailed("Current passphrase required to switch unlock modes")
+                }
+                try await unlockWithPassphrase(
+                    passphrase: pass,
+                    with: seedStore,
+                    authenticator: authenticator,
+                    cryptoBridge: cryptoBridge
+                )
+            } else {
+                try await unlock(with: seedStore, authenticator: authenticator)
+            }
+            currentSeed = try getUnlockedSeed()
+        }
+        
+        let seedBytes = try currentSeed.copyBytes()
+        var wrappedJson: String? = nil
+        if newMode.requiresPassphrase {
+            guard let newPass = newPassphrase, newPass.trimmingCharacters(in: .whitespacesAndNewlines).count >= 6 else {
+                throw EnclaveError.cryptoBridgeFailed("New PIN/passphrase must be at least 6 characters")
+            }
+            wrappedJson = try cryptoBridge.wrapSeedWithPassphrase(seed: seedBytes, passphrase: newPass)
+        }
+        
+        try await seedStore.saveSeed(currentSeed, mode: newMode, wrappedJson: wrappedJson)
+        try await seedStore.setUnlockMode(newMode)
+    }
     
     public func storeSeed(
         _ seed: SecureSeedBuffer,

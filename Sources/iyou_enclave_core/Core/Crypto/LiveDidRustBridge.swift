@@ -231,4 +231,41 @@ public final class LiveDidRustBridge: DidRustBridgeProtocol, @unchecked Sendable
             throw EnclaveError.pairingDecryptionFailed(error.localizedDescription)
         }
     }
+
+    public func wrapSeedWithPassphrase(seed: [UInt8], passphrase: String) throws -> String {
+        guard seed.count == 32 else {
+            throw EnclaveError.cryptoBridgeFailed("Invalid seed length: 32 bytes required")
+        }
+        let cleanPass = passphrase.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard cleanPass.count >= 6 else {
+            throw EnclaveError.cryptoBridgeFailed("PIN/Passphrase must be at least 6 characters")
+        }
+        do {
+            return try iyou_enclave_core.wrapSeedWithPassphrase(seed: Data(seed), passphrase: cleanPass)
+        } catch let err as DidFfiError {
+            throw EnclaveError.cryptoBridgeFailed("Wrap error: \(err)")
+        } catch {
+            throw EnclaveError.cryptoBridgeFailed(error.localizedDescription)
+        }
+    }
+
+    public func unwrapSeedWithPassphrase(wrappedJson: String, passphrase: String) throws -> [UInt8] {
+        let cleanPass = passphrase.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanPass.isEmpty else {
+            throw EnclaveError.pairingDecryptionFailed("Passphrase required")
+        }
+        do {
+            let data = try iyou_enclave_core.unwrapSeedWithPassphrase(wrappedJson: wrappedJson, passphrase: cleanPass)
+            return Array(data)
+        } catch let err as DidFfiError {
+            switch err {
+            case .DecryptionFailed:
+                throw EnclaveError.pairingDecryptionFailed("Wrong PIN or passphrase")
+            default:
+                throw EnclaveError.cryptoBridgeFailed("Unwrap error: \(err)")
+            }
+        } catch {
+            throw EnclaveError.cryptoBridgeFailed(error.localizedDescription)
+        }
+    }
 }

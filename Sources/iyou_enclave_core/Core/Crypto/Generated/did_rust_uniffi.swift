@@ -1043,10 +1043,26 @@ public func signOobChallengeVp(rootSeed: Data, derivationIndex: UInt32, challeng
     )
 })
 }
+public func unwrapSeedWithPassphrase(wrappedJson: String, passphrase: String)throws  -> Data {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
+    uniffi_did_rust_uniffi_fn_func_unwrap_seed_with_passphrase(
+        FfiConverterString.lower(wrappedJson),
+        FfiConverterString.lower(passphrase),$0
+    )
+})
+}
 public func verifyPresentation(vpJson: String)throws  -> Bool {
     return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
     uniffi_did_rust_uniffi_fn_func_verify_presentation(
         FfiConverterString.lower(vpJson),$0
+    )
+})
+}
+public func wrapSeedWithPassphrase(seed: Data, passphrase: String)throws  -> String {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
+    uniffi_did_rust_uniffi_fn_func_wrap_seed_with_passphrase(
+        FfiConverterData.lower(seed),
+        FfiConverterString.lower(passphrase),$0
     )
 })
 }
@@ -1096,7 +1112,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_did_rust_uniffi_checksum_func_sign_oob_challenge_vp() != 40921) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_did_rust_uniffi_checksum_func_unwrap_seed_with_passphrase() != 4729) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_did_rust_uniffi_checksum_func_verify_presentation() != 22547) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_did_rust_uniffi_checksum_func_wrap_seed_with_passphrase() != 54586) {
         return InitializationResult.apiChecksumMismatch
     }
 

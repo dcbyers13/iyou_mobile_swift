@@ -5,6 +5,7 @@ use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use hkdf::Hkdf;
 use k256::schnorr::SigningKey as SecpSigningKey;
 use rand::RngCore;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -445,6 +446,112 @@ pub fn decrypt_pairing_payload(
     Ok(decrypted)
 }
 
+const LOCAL_GATE_HKDF_INFO: &[u8] = b"iyou-mobile/local-gate/v1";
+
+#[derive(Serialize, Deserialize)]
+struct WrappedSeedEnvelope {
+    ver: u32,
+    kdf: String,
+    salt_b64: String,
+    nonce_b64: String,
+    ct_b64: String,
+}
+
+pub fn wrap_seed_with_passphrase(
+    seed: Vec<u8>,
+    passphrase: String,
+) -> Result<String, DidFfiError> {
+    let seed = Zeroizing::new(seed);
+    if seed.len() != 32 {
+        return Err(DidFfiError::InvalidSeedLength);
+    }
+    let pin = passphrase.trim();
+    if pin.len() < 6 {
+        return Err(DidFfiError::InvalidPayload);
+    }
+
+    let mut salt = [0u8; 16];
+    rand::rngs::OsRng.fill_bytes(&mut salt);
+
+    let hk = Hkdf::<Sha256>::new(Some(&salt), pin.as_bytes());
+    let mut key = Zeroizing::new([0u8; 32]);
+    hk.expand(LOCAL_GATE_HKDF_INFO, key.as_mut_slice())
+        .map_err(|_| DidFfiError::InternalError)?;
+
+    let mut nonce_bytes = [0u8; 12];
+    rand::rngs::OsRng.fill_bytes(&mut nonce_bytes);
+
+    let cipher = Aes256Gcm::new_from_slice(key.as_slice())
+        .map_err(|_| DidFfiError::InternalError)?;
+    let nonce = Nonce::from_slice(&nonce_bytes);
+
+    let ciphertext = cipher
+        .encrypt(
+            nonce,
+            Payload {
+                msg: &seed,
+                aad: LOCAL_GATE_HKDF_INFO,
+            },
+        )
+        .map_err(|_| DidFfiError::InternalError)?;
+
+    let envelope = WrappedSeedEnvelope {
+        ver: 1,
+        kdf: "hkdf-sha256".to_string(),
+        salt_b64: base64.encode(salt),
+        nonce_b64: base64.encode(nonce_bytes),
+        ct_b64: base64.encode(ciphertext),
+    };
+
+    serde_json::to_string(&envelope).map_err(|_| DidFfiError::InternalError)
+}
+
+pub fn unwrap_seed_with_passphrase(
+    wrapped_json: String,
+    passphrase: String,
+) -> Result<Vec<u8>, DidFfiError> {
+    let pin = passphrase.trim();
+    if pin.is_empty() {
+        return Err(DidFfiError::DecryptionFailed);
+    }
+
+    let envelope: WrappedSeedEnvelope = serde_json::from_str(wrapped_json.trim())
+        .map_err(|_| DidFfiError::InvalidPayload)?;
+
+    if envelope.ver != 1 {
+        return Err(DidFfiError::InvalidPayload);
+    }
+
+    let salt = base64.decode(&envelope.salt_b64).map_err(|_| DidFfiError::InvalidPayload)?;
+    let nonce_bytes = base64.decode(&envelope.nonce_b64).map_err(|_| DidFfiError::InvalidPayload)?;
+    let ciphertext = base64.decode(&envelope.ct_b64).map_err(|_| DidFfiError::InvalidPayload)?;
+
+    let hk = Hkdf::<Sha256>::new(Some(&salt), pin.as_bytes());
+    let mut key = Zeroizing::new([0u8; 32]);
+    hk.expand(LOCAL_GATE_HKDF_INFO, key.as_mut_slice())
+        .map_err(|_| DidFfiError::InternalError)?;
+
+    let cipher = Aes256Gcm::new_from_slice(key.as_slice())
+        .map_err(|_| DidFfiError::InternalError)?;
+    let nonce = Nonce::from_slice(&nonce_bytes);
+
+    let decrypted = cipher
+        .decrypt(
+            nonce,
+            Payload {
+                msg: &ciphertext,
+                aad: LOCAL_GATE_HKDF_INFO,
+            },
+        )
+        .map_err(|_| DidFfiError::DecryptionFailed)?;
+
+    if decrypted.len() != 32 {
+        return Err(DidFfiError::DecryptionFailed);
+    }
+
+    Ok(decrypted)
+}
+
 // ---------- Dual-Mode Mobile Pairing (1:1 iyou_home Parity) ----------
 
 static ACTIVE_MOBILE_SESSIONS: Mutex<Option<HashMap<String, Zeroizing<[u8; 32]>>>> = Mutex::new(None);
@@ -850,6 +957,24 @@ mod tests {
         .expect("complete_mobile_pairing must decrypt");
 
         assert_eq!(decrypted_seed, original_seed);
+    }
+
+    #[test]
+    fn test_wrap_unwrap_seed_round_trip() {
+        let seed = generate_root_seed();
+        let passphrase = "correct-horse-battery-staple";
+        let wrapped = wrap_seed_with_passphrase(seed.clone(), passphrase.to_string())
+            .expect("wrapping must succeed");
+
+        assert!(wrapped.contains("\"ver\":1"));
+        assert!(wrapped.contains("\"ct_b64\""));
+
+        let unwrapped = unwrap_seed_with_passphrase(wrapped.clone(), passphrase.to_string())
+            .expect("unwrapping must succeed");
+        assert_eq!(seed, unwrapped);
+
+        let failed = unwrap_seed_with_passphrase(wrapped, "wrong-passphrase".to_string());
+        assert!(matches!(failed, Err(DidFfiError::DecryptionFailed)));
     }
 }
 

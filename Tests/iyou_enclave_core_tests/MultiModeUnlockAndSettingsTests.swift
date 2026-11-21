@@ -1,0 +1,191 @@
+import Testing
+import Foundation
+@testable import iyou_enclave_core
+
+@Suite("Multi-Mode Unlock Gates, Persona Labels & Multi-Relay Tests")
+struct MultiModeUnlockAndSettingsTests {
+
+    @Test("Rust UniFFI: Passphrase wrap and unwrap round-trip restores exact 32-byte seed")
+    func testPassphraseWrapUnwrapRoundTrip() throws {
+        let bridge = LiveDidRustBridge()
+        let originalSeed = bridge.generateRootSeed()
+        let passphrase = "sovereign-vault-pin-1234"
+        
+        let wrappedJson = try bridge.wrapSeedWithPassphrase(seed: originalSeed, passphrase: passphrase)
+        #expect(wrappedJson.contains("\"ver\":1"))
+        #expect(wrappedJson.contains("\"kdf\":\"hkdf-sha256\""))
+        #expect(wrappedJson.contains("\"ct_b64\""))
+        
+        // Correct passphrase unwraps matching bytes
+        let unwrappedBytes = try bridge.unwrapSeedWithPassphrase(wrappedJson: wrappedJson, passphrase: passphrase)
+        #expect(unwrappedBytes == originalSeed)
+        
+        // Wrong passphrase must throw
+        #expect(throws: EnclaveError.self) {
+            _ = try bridge.unwrapSeedWithPassphrase(wrappedJson: wrappedJson, passphrase: "wrong-passphrase")
+        }
+    }
+
+    @Test("Rust UniFFI: Short passphrase (< 6 chars) rejected")
+    func testShortPassphraseRejected() throws {
+        let bridge = LiveDidRustBridge()
+        let seed = bridge.generateRootSeed()
+        #expect(throws: EnclaveError.self) {
+            _ = try bridge.wrapSeedWithPassphrase(seed: seed, passphrase: "12345")
+        }
+    }
+
+    @Test("EnclaveSessionManager: Multi-mode unlock gates (.passphraseOnly and .biometricPlusPassphrase)")
+    func testMultiModeUnlockGates() async throws {
+        let bridge = LiveDidRustBridge()
+        let rawSeed = bridge.generateRootSeed()
+        let buffer = SecureSeedBuffer(bytes: rawSeed)
+        let pin = "987654"
+        let wrapped = try bridge.wrapSeedWithPassphrase(seed: rawSeed, passphrase: pin)
+        
+        let seedStore = MockMultiModeSeedStore()
+        let authenticator = MockBiometricAuthenticator()
+        let sessionManager = EnclaveSessionManager(defaultGraceWindow: .fiveMinutes)
+        
+        // 1. Passphrase Only Gate
+        try await seedStore.saveSeed(buffer, mode: .passphraseOnly, wrappedJson: wrapped)
+        #expect(await seedStore.getUnlockMode() == .passphraseOnly)
+        
+        // Wrong PIN fails
+        await #expect(throws: EnclaveError.self) {
+            try await sessionManager.unlockWithPassphrase(
+                passphrase: "wrong",
+                with: seedStore,
+                authenticator: authenticator,
+                cryptoBridge: bridge
+            )
+        }
+        #expect(await sessionManager.isUnlocked() == false)
+        
+        // Correct PIN succeeds
+        try await sessionManager.unlockWithPassphrase(
+            passphrase: pin,
+            with: seedStore,
+            authenticator: authenticator,
+            cryptoBridge: bridge
+        )
+        #expect(await sessionManager.isUnlocked() == true)
+        let unlocked = try await sessionManager.getUnlockedSeed()
+        #expect(try unlocked.copyBytes() == rawSeed)
+        
+        await sessionManager.lock()
+        
+        // 2. Biometric + Passphrase Gate (2-Factor)
+        try await seedStore.saveSeed(buffer, mode: .biometricPlusPassphrase, wrappedJson: wrapped)
+        #expect(await seedStore.getUnlockMode() == .biometricPlusPassphrase)
+        
+        try await sessionManager.unlockWithPassphrase(
+            passphrase: pin,
+            with: seedStore,
+            authenticator: authenticator,
+            cryptoBridge: bridge
+        )
+        #expect(await sessionManager.isUnlocked() == true)
+        #expect(await authenticator.promptCount == 1)
+    }
+
+    @Test("PersonaCacheStore: Custom friendly labels persist; Level 0 is restricted from renaming")
+    func testPersonaCustomLabelsPersistence() async throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        let cacheFile = tempDir.appendingPathComponent("personas.json")
+        let store = PersonaCacheStore(fileUrl: cacheFile)
+        
+        let l0 = Persona(level: 0, index: 0, didKey: "did:key:z6MkRootAnchor", label: "Root Anchor (L0)")
+        let l1 = Persona(level: 1, index: 1, didKey: "did:key:z6MkPublicSigner", label: "Public Persona (L1)")
+        let l2 = Persona(level: 2, index: 2, didKey: "did:key:z6MkContextual", label: "Contextual Persona (L2)")
+        
+        try await store.saveCachedPersonas([l0, l1, l2])
+        
+        // Renaming Level 1 and Level 2+ succeeds
+        try await store.updatePersonaLabel(didKey: l1.didKey, newLabel: "Personal Workstation")
+        try await store.updatePersonaLabel(didKey: l2.didKey, newLabel: "Family & Wun")
+        
+        // Level 0 Root Anchor renaming is strictly forbidden
+        await #expect(throws: EnclaveError.self) {
+            try await store.updatePersonaLabel(didKey: l0.didKey, newLabel: "Hacked Root Anchor")
+        }
+        
+        // Reload and verify
+        let reloaded = try await store.loadCachedPersonas()
+        #expect(reloaded.first(where: { $0.didKey == l1.didKey })?.label == "Personal Workstation")
+        #expect(reloaded.first(where: { $0.didKey == l2.didKey })?.label == "Family & Wun")
+        #expect(reloaded.first(where: { $0.didKey == l0.didKey })?.label == "Root Anchor (L0)")
+    }
+
+    @Test("RelayProber & Preferences: Multi-relay sequential probing and simple mode persistence")
+    func testMultiRelayAndPreferences() async throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        let prefsFile = tempDir.appendingPathComponent("prefs.json")
+        let prefs = EnclavePreferencesStore(fileUrl: prefsFile)
+        
+        #expect(await prefs.loadSimpleMode() == false)
+        try await prefs.saveSimpleMode(true)
+        #expect(await prefs.loadSimpleMode() == true)
+        
+        let primary = URL(string: "wss://relay.iyou.me")!
+        let backup = URL(string: "wss://backup.iyou.me")!
+        try await prefs.saveRelayEndpoints([primary, backup])
+        
+        let endpoints = await prefs.loadRelayEndpoints()
+        #expect(endpoints.count == 2)
+        #expect(endpoints.first == primary)
+        
+        // Mock prober
+        let prober = DeterministicMockRelayProber(mockStatus: .connected(latencyMs: 18.0))
+        let results = await prober.probeAll(relayUrls: endpoints)
+        #expect(results.count == 2)
+        #expect(results[0].1 == .connected(latencyMs: 18.0))
+    }
+}
+
+/// Helper Mock SeedStore supporting multi-mode testing.
+actor MockMultiModeSeedStore: SeedStoreProtocol {
+    private var rawBytes: [UInt8]?
+    private var wrappedJson: String?
+    private var mode: EnclaveUnlockMode = .biometricOnly
+    nonisolated let enforcesHardwareBiometrics: Bool = false
+    
+    func saveSeed(_ seed: SecureSeedBuffer) throws {
+        rawBytes = try seed.copyBytes()
+    }
+    
+    func saveSeed(_ seed: SecureSeedBuffer, mode: EnclaveUnlockMode, wrappedJson: String?) async throws {
+        self.mode = mode
+        self.rawBytes = try seed.copyBytes()
+        self.wrappedJson = wrappedJson
+    }
+    
+    func loadSeed(promptReason: String) async throws -> SecureSeedBuffer? {
+        guard let b = rawBytes else { return nil }
+        return SecureSeedBuffer(bytes: b)
+    }
+    
+    func loadWrappedPayload(promptReason: String) async throws -> String? {
+        wrappedJson
+    }
+    
+    func deleteSeed() async throws {
+        rawBytes = nil
+        wrappedJson = nil
+        mode = .biometricOnly
+    }
+    
+    func hasSeed() async -> Bool {
+        rawBytes != nil || wrappedJson != nil
+    }
+    
+    func getUnlockMode() async -> EnclaveUnlockMode {
+        mode
+    }
+    
+    func setUnlockMode(_ mode: EnclaveUnlockMode) async throws {
+        self.mode = mode
+    }
+}

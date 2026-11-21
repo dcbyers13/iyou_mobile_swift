@@ -1,0 +1,567 @@
+import SwiftUI
+import iyou_enclave_core
+
+/// Comprehensive sovereign enclave configuration and security settings sheet.
+public struct EnclaveSettingsSheetView: View {
+    @Environment(AppEnvironment.self) private var env
+    @Environment(\.dismiss) private var dismiss
+    
+    @State private var showingDesktopPairing = false
+    @State private var outboxCount: Int = 0
+    @State private var relayProbeResults: [String: RelayStatus] = [:]
+    @State private var isProbingRelays = false
+    
+    // Passphrase Change / Mode Switch Dialog State
+    @State private var showingPinPrompt = false
+    @State private var targetUnlockMode: EnclaveUnlockMode? = nil
+    @State private var currentPinInput = ""
+    @State private var newPinInput = ""
+    @State private var confirmPinInput = ""
+    @State private var pinErrorMessage: String? = nil
+    
+    // Add Relay State
+    @State private var showingAddRelayAlert = false
+    @State private var newRelayUrlInput = "wss://"
+    
+    // Persona Editing State
+    @State private var editingPersonaDid: String? = nil
+    @State private var editingPersonaLabel = ""
+    
+    public init() {}
+    
+    public var body: some View {
+        NavigationStack {
+            ZStack {
+                EcosystemTheme.canvasBackground
+                    .ignoresSafeArea()
+                
+                ScrollView {
+                    VStack(spacing: 24) {
+                        // Section 1: Unlock Gate & Security
+                        unlockGateSection
+                        
+                        // Section 2: Personas & Accessibility
+                        personasAndAccessibilitySection
+                        
+                        // Section 3: Relay Endpoints
+                        relayEndpointsSection
+                        
+                        // Section 4: Desktop Pairing & Sync
+                        desktopPairingAndSyncSection
+                    }
+                    .padding()
+                }
+            }
+            .navigationTitle("Enclave Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbarBackground(EcosystemTheme.background, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { dismiss() }
+                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                }
+            }
+            .task {
+                await refreshData()
+            }
+            .sheet(isPresented: $showingDesktopPairing) {
+                DesktopPairingSheetView()
+                    .environment(env)
+                    .preferredColorScheme(.dark)
+            }
+            .alert("Configure Gate Passphrase", isPresented: $showingPinPrompt) {
+                if env.state.unlockMode.requiresPassphrase {
+                    SecureField("Current PIN / Passphrase", text: $currentPinInput)
+                }
+                SecureField("New PIN (min 6 characters)", text: $newPinInput)
+                SecureField("Confirm New PIN", text: $confirmPinInput)
+                Button("Apply") {
+                    applyPinAndModeChange()
+                }
+                Button("Cancel", role: .cancel) {
+                    targetUnlockMode = nil
+                }
+            } message: {
+                Text(pinErrorMessage ?? "Set a 6+ character PIN or alphanumeric passphrase to wrap the hardware root seed.")
+            }
+            .alert("Add WebSocket Relay", isPresented: $showingAddRelayAlert) {
+                TextField("wss://...", text: $newRelayUrlInput)
+                Button("Add") {
+                    if let url = URL(string: newRelayUrlInput.trimmingCharacters(in: .whitespacesAndNewlines)),
+                       url.scheme == "wss" || url.scheme == "ws" {
+                        Task {
+                            await env.handleIntent(.addRelayEndpoint(url))
+                            await probeAllRelays()
+                        }
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Enter the WebSocket URL of the ecosystem or LAN relay.")
+            }
+        }
+    }
+    
+    // MARK: - Section 1: Unlock Gate & Security
+    
+    private var unlockGateSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Image(systemName: "shield.lefthalf.filled")
+                    .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                Text("UNLOCK GATE & SECURITY")
+                    .font(.caption2)
+                    .fontWeight(.bold)
+                    .foregroundStyle(EcosystemTheme.slate300)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Unlock Gate and Security Section")
+            
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Local Authentication Mode")
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(EcosystemTheme.textPrimary)
+                
+                ForEach(EnclaveUnlockMode.allCases, id: \.self) { mode in
+                    Button {
+                        if mode == env.state.unlockMode { return }
+                        if mode.requiresPassphrase {
+                            targetUnlockMode = mode
+                            currentPinInput = ""
+                            newPinInput = ""
+                            confirmPinInput = ""
+                            pinErrorMessage = nil
+                            showingPinPrompt = true
+                        } else {
+                            Task {
+                                await env.handleIntent(.setUnlockMode(mode, currentPassphrase: nil, newPassphrase: nil))
+                            }
+                        }
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(mode.displayName)
+                                    .font(.subheadline)
+                                    .foregroundStyle(EcosystemTheme.textPrimary)
+                                Text(modeDescription(mode))
+                                    .font(.caption2)
+                                    .foregroundStyle(EcosystemTheme.textSecondary)
+                            }
+                            Spacer()
+                            if env.state.unlockMode == mode {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                            }
+                        }
+                        .padding(10)
+                        .background(EcosystemTheme.canvasBackground)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                    .accessibilityLabel("\(mode.displayName), \(env.state.unlockMode == mode ? "Selected" : "Not selected")")
+                }
+            }
+            
+            Divider().background(EcosystemTheme.cardBorder)
+            
+            // Grace Window Selector
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Biometric Grace Window")
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(EcosystemTheme.textPrimary)
+                
+                HStack(spacing: 4) {
+                    ForEach(GraceWindowDuration.allCases, id: \.self) { duration in
+                        let isSelected = duration == env.state.graceWindow
+                        Button {
+                            Task {
+                                await env.handleIntent(.setGraceWindow(duration))
+                            }
+                        } label: {
+                            Text(duration.displayName)
+                                .font(.system(size: 12, weight: isSelected ? .bold : .medium))
+                                .foregroundStyle(isSelected ? EcosystemTheme.background : EcosystemTheme.slate200)
+                                .frame(maxWidth: .infinity, minHeight: 34)
+                                .background(isSelected ? Color.white : Color.clear)
+                                .clipShape(RoundedRectangle(cornerRadius: 6))
+                        }
+                        .accessibilityLabel("\(duration.displayName) grace window")
+                    }
+                }
+                .padding(3)
+                .background(EcosystemTheme.canvasBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(EcosystemTheme.slate700.opacity(0.6), lineWidth: 1)
+                )
+            }
+        }
+        .padding()
+        .background(EcosystemTheme.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+        )
+    }
+    
+    // MARK: - Section 2: Personas & Accessibility
+    
+    private var personasAndAccessibilitySection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Image(systemName: "person.2.badge.gearshape.fill")
+                    .foregroundStyle(EcosystemTheme.enclaveAccentViolet)
+                Text("PERSONAS & ACCESSIBILITY")
+                    .font(.caption2)
+                    .fontWeight(.bold)
+                    .foregroundStyle(EcosystemTheme.slate300)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Personas and Accessibility Section")
+            
+            // Simple Mode Toggle
+            Toggle(isOn: Binding(
+                get: { env.state.isSimpleMode },
+                set: { enabled in
+                    Task {
+                        await env.handleIntent(.setSimpleMode(enabled))
+                    }
+                }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Simple Mode")
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(EcosystemTheme.textPrimary)
+                    Text("Calm interface with large scan button; hides raw DIDs and latency.")
+                        .font(.caption2)
+                        .foregroundStyle(EcosystemTheme.textSecondary)
+                }
+            }
+            .tint(EcosystemTheme.enclaveAccentBlue)
+            .accessibilityLabel("Simple Mode Toggle")
+            
+            Divider().background(EcosystemTheme.cardBorder)
+            
+            // Custom Persona Display Names
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Custom Persona Labels")
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(EcosystemTheme.textPrimary)
+                
+                ForEach(env.state.availablePersonas) { persona in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(persona.label)
+                                .font(.subheadline)
+                                .fontWeight(.medium)
+                                .foregroundStyle(EcosystemTheme.textPrimary)
+                            Text("Level \(persona.level) · \(persona.didKey.prefix(16))...")
+                                .font(.system(.caption2, design: .monospaced))
+                                .foregroundStyle(EcosystemTheme.textSecondary)
+                        }
+                        
+                        Spacer()
+                        
+                        Button {
+                            editingPersonaDid = persona.didKey
+                            editingPersonaLabel = persona.label
+                        } label: {
+                            Image(systemName: "pencil.circle.fill")
+                                .font(.title3)
+                                .foregroundStyle(EcosystemTheme.enclaveAccentViolet)
+                        }
+                        .accessibilityLabel("Edit label for \(persona.label)")
+                    }
+                    .padding(10)
+                    .background(EcosystemTheme.canvasBackground)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+                
+                if let did = editingPersonaDid {
+                    HStack {
+                        TextField("Friendly persona label...", text: $editingPersonaLabel)
+                            .textFieldStyle(.plain)
+                            .padding(8)
+                            .background(EcosystemTheme.cardBackground)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            .foregroundStyle(EcosystemTheme.textPrimary)
+                        
+                        Button("Save") {
+                            let label = editingPersonaLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if !label.isEmpty {
+                                Task {
+                                    await env.handleIntent(.updatePersonaLabel(didKey: did, newLabel: label))
+                                    editingPersonaDid = nil
+                                }
+                            }
+                        }
+                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        
+                        Button("Cancel") {
+                            editingPersonaDid = nil
+                        }
+                        .foregroundStyle(EcosystemTheme.slate300)
+                    }
+                    .padding(.top, 4)
+                }
+                
+                Text("Note: Level 0 Root Anchor remains air-gapped and non-editable.")
+                    .font(.caption2)
+                    .foregroundStyle(EcosystemTheme.textMuted)
+            }
+        }
+        .padding()
+        .background(EcosystemTheme.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+        )
+    }
+    
+    // MARK: - Section 3: Relay Endpoints
+    
+    private var relayEndpointsSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Image(systemName: "antenna.radiowaves.left.and.right")
+                    .foregroundStyle(EcosystemTheme.enclaveEmerald)
+                Text("RELAY ENDPOINTS")
+                    .font(.caption2)
+                    .fontWeight(.bold)
+                    .foregroundStyle(EcosystemTheme.slate300)
+                Spacer()
+                Button {
+                    newRelayUrlInput = "wss://"
+                    showingAddRelayAlert = true
+                } label: {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                }
+                .accessibilityLabel("Add Relay URL")
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Relay Endpoints Section")
+            
+            ForEach(env.state.relayEndpoints, id: \.self) { url in
+                let isActive = url == env.state.activeRelayUrl
+                let status = relayProbeResults[url.absoluteString] ?? (isActive ? env.state.relayStatus : .offline(reason: "Unchecked"))
+                
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(url.absoluteString)
+                                .font(.system(.footnote, design: .monospaced))
+                                .foregroundStyle(EcosystemTheme.textPrimary)
+                                .lineLimit(1)
+                            if isActive {
+                                Text("ACTIVE")
+                                    .font(.system(size: 8, weight: .bold))
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 2)
+                                    .background(EcosystemTheme.enclaveEmerald.opacity(0.2))
+                                    .foregroundStyle(EcosystemTheme.enclaveEmerald)
+                                    .clipShape(Capsule())
+                            }
+                        }
+                        
+                        Text(status.displayText)
+                            .font(.caption2)
+                            .foregroundStyle(statusColor(status))
+                    }
+                    
+                    Spacer()
+                    
+                    if !isActive {
+                        Button("Select") {
+                            Task {
+                                await env.handleIntent(.selectRelayEndpoint(url))
+                                await probeAllRelays()
+                            }
+                        }
+                        .font(.caption)
+                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        
+                        if env.state.relayEndpoints.count > 1 {
+                            Button {
+                                Task {
+                                    await env.handleIntent(.removeRelayEndpoint(url))
+                                }
+                            } label: {
+                                Image(systemName: "trash")
+                                    .font(.caption)
+                                    .foregroundStyle(EcosystemTheme.enclaveRose)
+                            }
+                            .accessibilityLabel("Remove \(url.absoluteString)")
+                        }
+                    }
+                }
+                .padding(10)
+                .background(EcosystemTheme.canvasBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+            }
+            
+            Button {
+                Task {
+                    await probeAllRelays()
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    if isProbingRelays {
+                        ProgressView().tint(EcosystemTheme.enclaveAccentBlue)
+                    } else {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                    }
+                    Text("Probe All Relays")
+                }
+                .font(.footnote)
+                .fontWeight(.medium)
+                .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+            }
+            .disabled(isProbingRelays)
+        }
+        .padding()
+        .background(EcosystemTheme.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+        )
+    }
+    
+    // MARK: - Section 4: Desktop Pairing & Sync
+    
+    private var desktopPairingAndSyncSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
+                    .foregroundStyle(EcosystemTheme.enclaveAccentViolet)
+                Text("DESKTOP PAIRING & SYNC")
+                    .font(.caption2)
+                    .fontWeight(.bold)
+                    .foregroundStyle(EcosystemTheme.slate300)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Desktop Pairing and Sync Section")
+            
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Pending Sync Outbox")
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(EcosystemTheme.textPrimary)
+                    Text("\(outboxCount) pending mutation(s) queued for iyou_home")
+                        .font(.caption2)
+                        .foregroundStyle(EcosystemTheme.textSecondary)
+                }
+                
+                Spacer()
+                
+                Text("\(outboxCount)")
+                    .font(.headline)
+                    .fontWeight(.bold)
+                    .foregroundStyle(outboxCount > 0 ? EcosystemTheme.enclaveAmber : EcosystemTheme.enclaveEmerald)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(EcosystemTheme.canvasBackground)
+                    .clipShape(Capsule())
+            }
+            .padding(10)
+            .background(EcosystemTheme.canvasBackground)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            
+            Button {
+                showingDesktopPairing = true
+            } label: {
+                HStack {
+                    Image(systemName: "desktopcomputer.and.arrow.down")
+                    Text("Pair with iyou_home Desktop")
+                        .fontWeight(.semibold)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(12)
+                .background(EcosystemTheme.enclaveAccentViolet)
+                .foregroundStyle(.white)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+            }
+            .accessibilityLabel("Pair with iyou_home Desktop")
+        }
+        .padding()
+        .background(EcosystemTheme.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+        )
+    }
+    
+    // MARK: - Helpers
+    
+    private func refreshData() async {
+        let items = await env.outboxStore.listPendingItems()
+        outboxCount = items.count
+        await probeAllRelays()
+    }
+    
+    private func probeAllRelays() async {
+        isProbingRelays = true
+        let results = await env.relayProber.probeAll(relayUrls: env.state.relayEndpoints)
+        for (url, status) in results {
+            relayProbeResults[url.absoluteString] = status
+        }
+        isProbingRelays = false
+    }
+    
+    private func applyPinAndModeChange() {
+        guard let mode = targetUnlockMode else { return }
+        let cleanNew = newPinInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanConfirm = confirmPinInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        
+        guard cleanNew.count >= 6 else {
+            pinErrorMessage = "New PIN must be at least 6 characters"
+            showingPinPrompt = true
+            return
+        }
+        guard cleanNew == cleanConfirm else {
+            pinErrorMessage = "PINs do not match"
+            showingPinPrompt = true
+            return
+        }
+        
+        Task {
+            await env.handleIntent(.setUnlockMode(
+                mode,
+                currentPassphrase: currentPinInput.isEmpty ? nil : currentPinInput,
+                newPassphrase: cleanNew
+            ))
+            targetUnlockMode = nil
+        }
+    }
+    
+    private func modeDescription(_ mode: EnclaveUnlockMode) -> String {
+        switch mode {
+        case .biometricOnly:
+            return "Touch ID / Face ID directly unlocks seed via Secure Enclave."
+        case .passphraseOnly:
+            return "Biometrics disabled. Requires local 6+ character PIN."
+        case .biometricPlusPassphrase:
+            return "2-Factor. Biometric scan required first, local PIN second."
+        }
+    }
+    
+    private func statusColor(_ status: RelayStatus) -> Color {
+        switch status {
+        case .connected: return EcosystemTheme.enclaveEmerald
+        case .degraded: return EcosystemTheme.enclaveAmber
+        case .offline: return EcosystemTheme.enclaveRose
+        }
+    }
+}
