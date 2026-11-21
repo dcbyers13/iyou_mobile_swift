@@ -5,12 +5,19 @@ public protocol EnclavePreferencesStoreProtocol: Sendable {
     func saveSimpleMode(_ enabled: Bool) async throws
     func loadRelayEndpoints() async -> [URL]
     func saveRelayEndpoints(_ endpoints: [URL]) async throws
+    func loadBackedUp() async -> Bool
+    func saveBackedUp(_ backedUp: Bool) async throws
+    func loadDependentLeafInfo() async -> (isDependent: Bool, guardianDid: String?)
+    func saveDependentLeafInfo(isDependent: Bool, guardianDid: String?) async throws
 }
 
 public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
     private let fileUrl: URL?
     private var isSimpleMode: Bool = false
     private var relayEndpoints: [URL] = [URL(string: "wss://relay.iyou.me")!]
+    private var isBackedUp: Bool = false
+    private var isDependentLeaf: Bool = false
+    private var guardianDid: String? = nil
     
     public init(fileUrl: URL? = nil) {
         if let fileUrl {
@@ -27,6 +34,9 @@ public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
                 if !parsed.isEmpty {
                     self.relayEndpoints = parsed
                 }
+                self.isBackedUp = model.isBackedUp ?? false
+                self.isDependentLeaf = model.isDependentLeaf ?? false
+                self.guardianDid = model.guardianDid
             }
         }
     }
@@ -49,6 +59,25 @@ public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
         try persist()
     }
     
+    public func loadBackedUp() -> Bool {
+        isBackedUp
+    }
+    
+    public func saveBackedUp(_ backedUp: Bool) throws {
+        isBackedUp = backedUp
+        try persist()
+    }
+    
+    public func loadDependentLeafInfo() -> (isDependent: Bool, guardianDid: String?) {
+        (isDependentLeaf, guardianDid)
+    }
+    
+    public func saveDependentLeafInfo(isDependent: Bool, guardianDid: String?) throws {
+        self.isDependentLeaf = isDependent
+        self.guardianDid = guardianDid
+        try persist()
+    }
+    
     private func persist() throws {
         guard let fileUrl else { return }
         let parentDir = fileUrl.deletingLastPathComponent()
@@ -57,7 +86,10 @@ public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
         }
         let model = PreferencesModel(
             isSimpleMode: isSimpleMode,
-            relayEndpoints: relayEndpoints.map(\.absoluteString)
+            relayEndpoints: relayEndpoints.map(\.absoluteString),
+            isBackedUp: isBackedUp,
+            isDependentLeaf: isDependentLeaf,
+            guardianDid: guardianDid
         )
         let data = try JSONEncoder().encode(model)
         try data.write(to: fileUrl, options: .atomic)
@@ -66,5 +98,8 @@ public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
     private struct PreferencesModel: Codable {
         let isSimpleMode: Bool
         let relayEndpoints: [String]
+        let isBackedUp: Bool?
+        let isDependentLeaf: Bool?
+        let guardianDid: String?
     }
 }

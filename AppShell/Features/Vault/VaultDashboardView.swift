@@ -1,18 +1,35 @@
 import SwiftUI
 import iyou_enclave_core
+#if os(iOS)
+import UIKit
+#endif
 
 public struct VaultDashboardView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.openURL) private var openURL
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     
+    // Navigation & Sheet Triggers
     @State private var isShowingScanner = false
     @State private var isShowingContacts = false
     @State private var isShowingSettings = false
     @State private var isShowingMyContactQr = false
+    @State private var isShowingBackupSheet = false
+    @State private var isBackupReminderDismissed = false
     @State private var isShowingNewPersonaAlert = false
     @State private var newPersonaLabel = ""
     @State private var isShowingUnlockPinPrompt = false
     @State private var unlockPinInput = ""
+    
+    // Tablet Split-Cockpit Selection
+    @State private var selectedTabletPane: TabletDetailPane = .myQr
+    
+    public enum TabletDetailPane: Hashable {
+        case myQr
+        case contacts
+        case settings
+        case shareCard
+    }
     
     public init() {}
     
@@ -41,6 +58,16 @@ public struct VaultDashboardView: View {
                 .environment(env)
                 .preferredColorScheme(.dark)
         }
+        .sheet(isPresented: $isShowingBackupSheet) {
+            VaultBackupMigrationSheet()
+                .environment(env)
+                .preferredColorScheme(.dark)
+        }
+        .sheet(isPresented: $isShowingSettings) {
+            EnclaveSettingsSheetView()
+                .environment(env)
+                .preferredColorScheme(.dark)
+        }
         .alert("New Contextual Persona (L2)", isPresented: $isShowingNewPersonaAlert) {
             TextField("Label (e.g. Work, Gaming)", text: $newPersonaLabel)
             Button("Create") {
@@ -49,6 +76,7 @@ public struct VaultDashboardView: View {
                     await env.handleIntent(.createContextualPersona(label: name.isEmpty ? nil : name))
                 }
             }
+            .keyboardShortcut(.defaultAction)
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Derives next sovereign persona index from root seed.")
@@ -88,11 +116,6 @@ public struct VaultDashboardView: View {
                     .preferredColorScheme(.dark)
             }
         }
-        .sheet(isPresented: $isShowingSettings) {
-            EnclaveSettingsSheetView()
-                .environment(env)
-                .preferredColorScheme(.dark)
-        }
         .alert("Unlock Enclave", isPresented: $isShowingUnlockPinPrompt) {
             SecureField("PIN / Passphrase", text: $unlockPinInput)
             Button("Unlock") {
@@ -101,13 +124,72 @@ public struct VaultDashboardView: View {
                     await env.handleIntent(.unlockWithPassphrase(pass))
                 }
             }
+            .keyboardShortcut(.defaultAction)
             Button("Cancel", role: .cancel) {}
+                .keyboardShortcut(.cancelAction)
         } message: {
             Text("Enter your local PIN or passphrase to unlock the hardware root seed.")
         }
     }
     
+    // MARK: - Root Dashboard Content
+    
     private var dashboardContent: some View {
+        Group {
+            if horizontalSizeClass == .regular {
+                tabletSplitCockpit
+            } else {
+                compactDashboardLayout
+            }
+        }
+    }
+    
+    // MARK: - Tablet Split-Cockpit Layout (Regular Width)
+    
+    private var tabletSplitCockpit: some View {
+        NavigationStack {
+            ZStack {
+                EcosystemTheme.canvasBackground
+                    .ignoresSafeArea()
+                
+                HStack(spacing: 0) {
+                    // Left Column (~380pt Sidebar)
+                    ScrollView {
+                        VStack(spacing: 18) {
+                            headerView(isTablet: true)
+                            unbackedVaultPill
+                            inboundBanners
+                            
+                            if env.state.isSimpleMode {
+                                simpleModeContent(isTablet: true)
+                            } else {
+                                powerModeLeftColumn
+                            }
+                        }
+                        .padding(.vertical)
+                    }
+                    .frame(width: 380)
+                    .background(EcosystemTheme.cardBackground.opacity(0.35))
+                    
+                    Divider()
+                        .overlay(EcosystemTheme.cardBorder)
+                    
+                    // Right Detail Workspace
+                    ZStack {
+                        EcosystemTheme.canvasBackground
+                            .ignoresSafeArea()
+                        
+                        detailWorkspace
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+        }
+    }
+    
+    // MARK: - Compact Phone Layout (Compact Width)
+    
+    private var compactDashboardLayout: some View {
         NavigationStack {
             ZStack {
                 EcosystemTheme.canvasBackground
@@ -115,202 +197,12 @@ public struct VaultDashboardView: View {
                 
                 ScrollView {
                     VStack(spacing: 20) {
-                        // Header / Lock Status & Live Relay Telemetry HUD
-                        HStack(alignment: .center, spacing: 10) {
-                            Image("EcosystemLogo")
-                                .resizable()
-                                .aspectRatio(contentMode: .fit)
-                                .frame(width: 36, height: 36)
-                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .stroke(EcosystemTheme.enclaveAccentViolet.opacity(0.35), lineWidth: 1)
-                                )
-                            
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("iyou pocket enclave")
-                                    .font(.headline)
-                                    .foregroundStyle(EcosystemTheme.textPrimary)
-                                Text(env.state.isUnlocked ? "Hardware Enclave Active" : "Hardware Enclave Locked")
-                                    .font(.caption)
-                                    .foregroundStyle(env.state.isUnlocked ? EcosystemTheme.enclaveEmerald : EcosystemTheme.enclaveRose)
-                            }
-                            
-                            Spacer()
-                            
-                            if !env.state.isSimpleMode {
-                                // Relay HUD Pill
-                                Button {
-                                    Task { await env.handleIntent(.probeRelay) }
-                                } label: {
-                                    HStack(spacing: 5) {
-                                        Circle()
-                                            .fill(relayColor)
-                                            .frame(width: 7, height: 7)
-                                        Text(env.state.relayStatus.displayText)
-                                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                            .foregroundStyle(EcosystemTheme.textSecondary)
-                                    }
-                                    .padding(.horizontal, 9)
-                                    .padding(.vertical, 5)
-                                    .background(EcosystemTheme.cardBackground)
-                                    .clipShape(Capsule())
-                                    .overlay(
-                                        Capsule().stroke(EcosystemTheme.cardBorder, lineWidth: 1)
-                                    )
-                                }
-                            }
-                            
-                            // Lock / Unlock Action
-                            Button {
-                                if env.state.isUnlocked {
-                                    Task { await env.handleIntent(.lockNow) }
-                                } else {
-                                    if env.state.unlockMode.requiresPassphrase {
-                                        unlockPinInput = ""
-                                        isShowingUnlockPinPrompt = true
-                                    } else {
-                                        Task { await env.handleIntent(.unlockEnclave) }
-                                    }
-                                }
-                            } label: {
-                                Image(systemName: env.state.isUnlocked ? "lock.open.fill" : "lock.fill")
-                                    .font(.title3)
-                                    .foregroundStyle(env.state.isUnlocked ? EcosystemTheme.enclaveEmerald : EcosystemTheme.enclaveRose)
-                                    .padding(8)
-                                    .background(EcosystemTheme.cardBackground)
-                                    .clipShape(Circle())
-                            }
-                            .accessibilityLabel(env.state.isUnlocked ? "Lock Enclave" : "Unlock Enclave")
-                            
-                            // Corner Settings Gear Button
-                            Button {
-                                isShowingSettings = true
-                            } label: {
-                                Image(systemName: "gearshape.fill")
-                                    .font(.title3)
-                                    .foregroundStyle(EcosystemTheme.slate300)
-                                    .padding(8)
-                                    .background(EcosystemTheme.cardBackground)
-                                    .clipShape(Circle())
-                            }
-                            .accessibilityLabel("Enclave Settings")
-                        }
-                        .padding(.horizontal)
-                        
-                        // Inbound Contact Proposal Confirmation Banner
-                        if let proposal = env.state.pendingContactProposal {
-                            VStack(spacing: 12) {
-                                HStack(spacing: 12) {
-                                    Image(systemName: "person.badge.plus")
-                                        .font(.title2)
-                                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text("Add \(proposal.name) as Level 1 Peer?")
-                                            .font(.subheadline)
-                                            .fontWeight(.bold)
-                                            .foregroundStyle(EcosystemTheme.textPrimary)
-                                        Text(proposal.did)
-                                            .font(.system(.caption2, design: .monospaced))
-                                            .foregroundStyle(EcosystemTheme.textSecondary)
-                                            .lineLimit(1)
-                                    }
-                                    Spacer()
-                                }
-                                
-                                HStack(spacing: 8) {
-                                    Button {
-                                        Task {
-                                            await env.handleIntent(.confirmAddContact(proposal))
-                                        }
-                                    } label: {
-                                        Text("Add Peer")
-                                            .font(.caption)
-                                            .fontWeight(.semibold)
-                                            .padding(.horizontal, 16)
-                                            .padding(.vertical, 8)
-                                            .background(EcosystemTheme.enclaveAccentBlue)
-                                            .foregroundStyle(.white)
-                                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                                    }
-                                    
-                                    Button("Dismiss") {
-                                        Task {
-                                            await env.handleIntent(.dismissContactProposal)
-                                        }
-                                    }
-                                    .font(.caption)
-                                    .foregroundStyle(EcosystemTheme.textSecondary)
-                                    .padding(.horizontal, 12)
-                                }
-                            }
-                            .padding()
-                            .background(EcosystemTheme.cardBackground)
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .stroke(EcosystemTheme.enclaveAccentBlue, lineWidth: 1)
-                            )
-                            .padding(.horizontal)
-                        }
-
-                        // Inbound Disclosure Card Banner
-                        if let cardJson = env.state.pendingDisclosureCard {
-                            VStack(spacing: 12) {
-                                HStack(spacing: 12) {
-                                    Image(systemName: "person.text.rectangle")
-                                        .font(.title2)
-                                        .foregroundStyle(EcosystemTheme.enclaveAccentViolet)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text("Project Zero Disclosure Card Scanned")
-                                            .font(.subheadline)
-                                            .fontWeight(.bold)
-                                            .foregroundStyle(EcosystemTheme.textPrimary)
-                                        Text("W3C Attestation available to import into your contacts.")
-                                            .font(.caption2)
-                                            .foregroundStyle(EcosystemTheme.textSecondary)
-                                    }
-                                    Spacer()
-                                }
-                                
-                                HStack(spacing: 8) {
-                                    Button {
-                                        Task {
-                                            await env.handleIntent(.claimDisclosureCard(cardJson: cardJson))
-                                        }
-                                    } label: {
-                                        Text("Claim Credential")
-                                            .font(.caption)
-                                            .fontWeight(.semibold)
-                                            .padding(.horizontal, 16)
-                                            .padding(.vertical, 8)
-                                            .background(EcosystemTheme.enclaveAccentViolet)
-                                            .foregroundStyle(.white)
-                                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                                    }
-                                    
-                                    Button("Dismiss") {
-                                        Task {
-                                            await env.handleIntent(.dismissDisclosureCard)
-                                        }
-                                    }
-                                    .font(.caption)
-                                    .foregroundStyle(EcosystemTheme.textSecondary)
-                                    .padding(.horizontal, 12)
-                                }
-                            }
-                            .padding()
-                            .background(EcosystemTheme.cardBackground)
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .stroke(EcosystemTheme.enclaveAccentViolet, lineWidth: 1)
-                            )
-                            .padding(.horizontal)
-                        }
+                        headerView(isTablet: false)
+                        unbackedVaultPill
+                        inboundBanners
                         
                         if env.state.isSimpleMode {
-                            simpleModeContent
+                            simpleModeContent(isTablet: false)
                         } else {
                             powerModeContent
                         }
@@ -321,7 +213,699 @@ public struct VaultDashboardView: View {
         }
     }
     
-    private var simpleModeContent: some View {
+    // MARK: - Right Detail Workspace for Tablet
+    
+    @ViewBuilder
+    private var detailWorkspace: some View {
+        switch selectedTabletPane {
+        case .myQr:
+            TabletMyContactQrPane()
+                .environment(env)
+        case .contacts:
+            ContactsListView()
+                .environment(env)
+        case .settings:
+            EnclaveSettingsSheetView()
+                .environment(env)
+        case .shareCard:
+            ShareIdentityCardSheet()
+                .environment(env)
+        }
+    }
+    
+    // MARK: - Left Column (Power Mode) for Tablet
+    
+    private var powerModeLeftColumn: some View {
+        VStack(spacing: 16) {
+            challengeSuccessBanner
+            activeSignerCard
+            personaSelectorSection
+            graceWindowSection
+            actionButtonsSection(isTablet: true)
+            statusAndErrorSection
+        }
+    }
+    
+    // MARK: - Power Mode for Compact Phone
+    
+    private var powerModeContent: some View {
+        VStack(spacing: 18) {
+            challengeSuccessBanner
+            activeSignerCard
+            personaSelectorSection
+            graceWindowSection
+            actionButtonsSection(isTablet: false)
+            statusAndErrorSection
+        }
+    }
+    
+    // MARK: - Header & Telemetry HUD
+    
+    private func headerView(isTablet: Bool) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            Image("EcosystemLogo")
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 36, height: 36)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .stroke(EcosystemTheme.enclaveAccentViolet.opacity(0.35), lineWidth: 1)
+                )
+            
+            VStack(alignment: .leading, spacing: 4) {
+                Text("iyou pocket enclave")
+                    .font(.headline)
+                    .foregroundStyle(EcosystemTheme.textPrimary)
+                Text(env.state.isUnlocked ? "Hardware Enclave Active" : "Hardware Enclave Locked")
+                    .font(.caption)
+                    .foregroundStyle(env.state.isUnlocked ? EcosystemTheme.enclaveEmerald : EcosystemTheme.enclaveRose)
+            }
+            
+            Spacer()
+            
+            if !env.state.isSimpleMode {
+                // Relay HUD Pill
+                Button {
+                    Task { await env.handleIntent(.probeRelay) }
+                } label: {
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(relayColor)
+                            .frame(width: 7, height: 7)
+                        Text(env.state.relayStatus.displayText)
+                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(EcosystemTheme.textSecondary)
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(EcosystemTheme.cardBackground)
+                    .clipShape(Capsule())
+                    .overlay(
+                        Capsule().stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                    )
+                }
+                .accessibilityLabel("Relay Status: \(env.state.relayStatus.displayText)")
+                .accessibilityHint("Tap to probe relay telemetry endpoint")
+            }
+            
+            // Lock / Unlock Action
+            Button {
+                if env.state.isUnlocked {
+                    Task { await env.handleIntent(.lockNow) }
+                } else {
+                    if env.state.unlockMode.requiresPassphrase {
+                        unlockPinInput = ""
+                        isShowingUnlockPinPrompt = true
+                    } else {
+                        Task { await env.handleIntent(.unlockEnclave) }
+                    }
+                }
+            } label: {
+                Image(systemName: env.state.isUnlocked ? "lock.open.fill" : "lock.fill")
+                    .font(.title3)
+                    .foregroundStyle(env.state.isUnlocked ? EcosystemTheme.enclaveEmerald : EcosystemTheme.enclaveRose)
+                    .padding(8)
+                    .background(EcosystemTheme.cardBackground)
+                    .clipShape(Circle())
+            }
+            .accessibilityLabel(env.state.isUnlocked ? "Lock Sovereign Enclave" : "Unlock Sovereign Enclave")
+            .accessibilityHint(env.state.isUnlocked ? "Locks the hardware enclave and purges volatile seed from memory." : "Authenticates with biometrics or PIN to unlock hardware seed.")
+            .accessibilityValue(env.state.isUnlocked ? "Unlocked" : "Locked")
+            
+            // Settings Gear Button
+            Button {
+                if isTablet {
+                    selectedTabletPane = .settings
+                } else {
+                    isShowingSettings = true
+                }
+            } label: {
+                Image(systemName: "gearshape.fill")
+                    .font(.title3)
+                    .foregroundStyle(EcosystemTheme.slate300)
+                    .padding(8)
+                    .background(EcosystemTheme.cardBackground)
+                    .clipShape(Circle())
+            }
+            .accessibilityLabel("Enclave Settings")
+            .accessibilityHint("Opens configuration, backup, unlock modes, and relay preferences.")
+        }
+        .padding(.horizontal)
+    }
+    
+    // MARK: - Unbacked Vault Gentle Reminder Pill
+    
+    @ViewBuilder
+    private var unbackedVaultPill: some View {
+        if !env.state.isBackedUp && !isBackupReminderDismissed && env.state.isUnlocked && !env.state.isDependentLeaf {
+            HStack(alignment: .center, spacing: 12) {
+                Image(systemName: "exclamationmark.shield.fill")
+                    .font(.title3)
+                    .foregroundStyle(EcosystemTheme.enclaveAmber)
+                
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Vault Not Backed Up")
+                        .font(.subheadline)
+                        .fontWeight(.bold)
+                        .foregroundStyle(EcosystemTheme.textPrimary)
+                    Text("Export an encrypted .iyoubackup or pair with iyou_home.")
+                        .font(.caption2)
+                        .foregroundStyle(EcosystemTheme.textSecondary)
+                }
+                
+                Spacer()
+                
+                Button {
+                    isShowingBackupSheet = true
+                } label: {
+                    Text("Back Up")
+                        .font(.caption2)
+                        .fontWeight(.bold)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(EcosystemTheme.enclaveAmber)
+                        .foregroundStyle(.black)
+                        .clipShape(Capsule())
+                }
+                
+                Button {
+                    isBackupReminderDismissed = true
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(EcosystemTheme.textSecondary)
+                        .padding(4)
+                }
+                .accessibilityLabel("Dismiss backup reminder")
+            }
+            .padding(10)
+            .background(EcosystemTheme.enclaveAmber.opacity(0.12))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(EcosystemTheme.enclaveAmber.opacity(0.35), lineWidth: 1)
+            )
+            .padding(.horizontal)
+        }
+    }
+    
+    // MARK: - Inbound Banners
+    
+    @ViewBuilder
+    private var inboundBanners: some View {
+        // 1. Inbound Contact Proposal
+        if let proposal = env.state.pendingContactProposal {
+            VStack(spacing: 12) {
+                HStack(spacing: 12) {
+                    Image(systemName: "person.badge.plus")
+                        .font(.title2)
+                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Add \(proposal.name) as Level 1 Peer?")
+                            .font(.subheadline)
+                            .fontWeight(.bold)
+                            .foregroundStyle(EcosystemTheme.textPrimary)
+                        Text(proposal.did)
+                            .font(.system(.caption2, design: .monospaced))
+                            .foregroundStyle(EcosystemTheme.textSecondary)
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                }
+                
+                HStack(spacing: 8) {
+                    Button {
+                        Task {
+                            await env.handleIntent(.confirmAddContact(proposal))
+                        }
+                    } label: {
+                        Text("Add Peer")
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .background(EcosystemTheme.enclaveAccentBlue)
+                            .foregroundStyle(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    
+                    Button("Dismiss") {
+                        Task {
+                            await env.handleIntent(.dismissContactProposal)
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(EcosystemTheme.textSecondary)
+                    .padding(.horizontal, 12)
+                }
+            }
+            .padding()
+            .background(EcosystemTheme.cardBackground)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(EcosystemTheme.enclaveAccentBlue, lineWidth: 1)
+            )
+            .padding(.horizontal)
+        }
+
+        // 2. Inbound Disclosure Card Banner
+        if let cardJson = env.state.pendingDisclosureCard {
+            VStack(spacing: 12) {
+                HStack(spacing: 12) {
+                    Image(systemName: "person.text.rectangle")
+                        .font(.title2)
+                        .foregroundStyle(EcosystemTheme.enclaveAccentViolet)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Project Zero Disclosure Card Scanned")
+                            .font(.subheadline)
+                            .fontWeight(.bold)
+                            .foregroundStyle(EcosystemTheme.textPrimary)
+                        Text("W3C Attestation available to import into contacts.")
+                            .font(.caption2)
+                            .foregroundStyle(EcosystemTheme.textSecondary)
+                    }
+                    Spacer()
+                }
+                
+                HStack(spacing: 8) {
+                    Button {
+                        Task {
+                            await env.handleIntent(.claimDisclosureCard(cardJson: cardJson))
+                        }
+                    } label: {
+                        Text("Claim Credential")
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .background(EcosystemTheme.enclaveAccentViolet)
+                            .foregroundStyle(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    
+                    Button("Dismiss") {
+                        Task {
+                            await env.handleIntent(.dismissDisclosureCard)
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(EcosystemTheme.textSecondary)
+                    .padding(.horizontal, 12)
+                }
+            }
+            .padding()
+            .background(EcosystemTheme.cardBackground)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(EcosystemTheme.enclaveAccentViolet, lineWidth: 1)
+            )
+            .padding(.horizontal)
+        }
+        
+        // 3. Inbound Delegated Leaf Proposal Banner
+        if let proposal = env.state.pendingDependentProposal {
+            VStack(spacing: 12) {
+                HStack(spacing: 12) {
+                    Image(systemName: "person.crop.square.filled.and.at.rectangle")
+                        .font(.title2)
+                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Import Delegated Leaf Enclave?")
+                            .font(.subheadline)
+                            .fontWeight(.bold)
+                            .foregroundStyle(EcosystemTheme.textPrimary)
+                        Text("Delegated leaf for \(proposal.petname) with guardian \(proposal.guardianDid.prefix(16))...")
+                            .font(.caption2)
+                            .foregroundStyle(EcosystemTheme.textSecondary)
+                    }
+                    Spacer()
+                }
+                
+                HStack(spacing: 8) {
+                    Button {
+                        Task {
+                            await env.handleIntent(.importDependentBundle(proposal))
+                        }
+                    } label: {
+                        Text("Import Leaf")
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .background(EcosystemTheme.enclaveAccentBlue)
+                            .foregroundStyle(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    
+                    Button("Dismiss") {
+                        Task {
+                            await env.handleIntent(.dismissDependentProposal)
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(EcosystemTheme.textSecondary)
+                    .padding(.horizontal, 12)
+                }
+            }
+            .padding()
+            .background(EcosystemTheme.cardBackground)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(EcosystemTheme.enclaveAccentBlue, lineWidth: 1)
+            )
+            .padding(.horizontal)
+        }
+    }
+    
+    // MARK: - Challenge Success Banner
+    
+    @ViewBuilder
+    private var challengeSuccessBanner: some View {
+        if case .challengeSuccess(let nextUrl) = env.state.status {
+            VStack(spacing: 12) {
+                HStack {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.title2)
+                        .foregroundStyle(EcosystemTheme.enclaveEmerald)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Sovereign Tier Promoted")
+                            .font(.subheadline)
+                            .fontWeight(.bold)
+                            .foregroundStyle(EcosystemTheme.textPrimary)
+                        Text("Out-of-band presentation successfully verified.")
+                            .font(.caption2)
+                            .foregroundStyle(EcosystemTheme.textSecondary)
+                    }
+                    Spacer()
+                }
+                
+                HStack(spacing: 8) {
+                    if let nextUrl {
+                        Button {
+                            openURL(nextUrl)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "arrow.up.right.square")
+                                Text("Open \(nextUrl.host ?? "Service")")
+                            }
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(EcosystemTheme.enclaveEmerald)
+                            .foregroundStyle(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                        }
+                    }
+                    
+                    Button("Dismiss") {
+                        Task {
+                            await env.handleIntent(.dismissChallengeSuccess)
+                        }
+                    }
+                    .font(.caption)
+                    .fontWeight(.medium)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(EcosystemTheme.cardBackground)
+                    .foregroundStyle(EcosystemTheme.textPrimary)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+            }
+            .padding()
+            .background(EcosystemTheme.cardBackground)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(EcosystemTheme.enclaveEmerald.opacity(0.6), lineWidth: 1)
+            )
+            .padding(.horizontal)
+        }
+    }
+    
+    // MARK: - Active Signer Card
+    
+    private var activeSignerCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("ACTIVE SIGNER (LEVEL \(env.state.activePersona.level))")
+                    .font(.caption2)
+                    .fontWeight(.bold)
+                    .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                Spacer()
+                Text(env.state.activePersona.label)
+                    .font(.caption2)
+                    .foregroundStyle(EcosystemTheme.textSecondary)
+            }
+            
+            Text(env.state.activePersona.didKey)
+                .font(.system(.footnote, design: .monospaced))
+                .foregroundStyle(EcosystemTheme.textPrimary)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+            
+            if env.state.isDependentLeaf {
+                HStack(spacing: 6) {
+                    Image(systemName: "shield.lefthalf.filled")
+                        .font(.caption2)
+                        .foregroundStyle(EcosystemTheme.enclaveAmber)
+                    Text("Delegated Leaf Enclave · Guardian: \(env.state.guardianDid.map { $0.prefix(16) + "..." } ?? "Active")")
+                        .font(.caption2)
+                        .foregroundStyle(EcosystemTheme.enclaveAmber)
+                }
+                .padding(.top, 2)
+            }
+        }
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(EcosystemTheme.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+        )
+        .padding(.horizontal)
+    }
+    
+    // MARK: - Persona Selector
+    
+    private var personaSelectorSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("PERSONA SELECTOR")
+                .font(.caption2)
+                .fontWeight(.bold)
+                .foregroundStyle(EcosystemTheme.textMuted)
+                .padding(.horizontal)
+            
+            ForEach(env.state.availablePersonas) { persona in
+                Button {
+                    Task {
+                        await env.handleIntent(.selectPersona(persona))
+                    }
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(persona.label)
+                                .font(.subheadline)
+                                .foregroundStyle(EcosystemTheme.textPrimary)
+                            Text(persona.didKey.prefix(22) + "...")
+                                .font(.caption2)
+                                .foregroundStyle(EcosystemTheme.textMuted)
+                        }
+                        Spacer()
+                        if persona == env.state.activePersona {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        }
+                    }
+                    .padding()
+                    .background(EcosystemTheme.cardBackground)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+                .padding(.horizontal)
+                .accessibilityLabel("\(persona.label), Level \(persona.level) Persona")
+                .accessibilityHint(persona == env.state.activePersona ? "Active signing persona." : "Double tap to select this persona as active signer.")
+                .accessibilityValue(persona == env.state.activePersona ? "Active Signer" : "Inactive")
+            }
+            
+            // "+ New Contextual Persona (L2)" Button (hidden if dependent leaf)
+            if !env.state.isDependentLeaf {
+                Button {
+                    newPersonaLabel = ""
+                    isShowingNewPersonaAlert = true
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "plus.circle.fill")
+                        Text("+ New Contextual Persona (L2)")
+                            .font(.subheadline)
+                            .fontWeight(.semibold)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(12)
+                    .background(EcosystemTheme.cardBackground)
+                    .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(EcosystemTheme.enclaveAccentBlue.opacity(0.4), lineWidth: 1)
+                    )
+                }
+                .padding(.horizontal)
+            }
+        }
+    }
+    
+    // MARK: - Grace Window Selector
+    
+    private var graceWindowSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("BIOMETRIC GRACE WINDOW")
+                .font(.caption2)
+                .fontWeight(.bold)
+                .foregroundStyle(EcosystemTheme.textMuted)
+                .padding(.horizontal)
+            
+            GraceWindowSelectorView(
+                selected: env.state.graceWindow,
+                onSelect: { newWindow in
+                    Task {
+                        await env.handleIntent(.setGraceWindow(newWindow))
+                    }
+                }
+            )
+            .padding(.horizontal)
+        }
+    }
+    
+    // MARK: - Action Buttons Section
+    
+    private func actionButtonsSection(isTablet: Bool) -> some View {
+        VStack(spacing: 10) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    scanQrButton
+                    myQrButton(isTablet: isTablet)
+                    contactsButton(isTablet: isTablet)
+                }
+                
+                VStack(spacing: 8) {
+                    scanQrButton
+                    myQrButton(isTablet: isTablet)
+                    contactsButton(isTablet: isTablet)
+                }
+            }
+            
+            Button {
+                Task {
+                    await env.handleIntent(.purgeMemory)
+                }
+            } label: {
+                Label("Panic Lock", systemImage: "bolt.shield.fill")
+                    .frame(maxWidth: .infinity)
+                    .padding(12)
+                    .background(EcosystemTheme.enclaveRose.opacity(0.15))
+                    .foregroundStyle(EcosystemTheme.enclaveRose)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10)
+                            .stroke(EcosystemTheme.enclaveRose.opacity(0.4), lineWidth: 1)
+                    )
+            }
+            .accessibilityLabel("Panic Lock Enclave")
+            .accessibilityHint("Immediately purges all volatile keys and locks the hardware session.")
+        }
+        .padding(.horizontal)
+    }
+    
+    private var scanQrButton: some View {
+        Button {
+            isShowingScanner = true
+        } label: {
+            Label("Scan QR", systemImage: "qrcode.viewfinder")
+                .frame(maxWidth: .infinity)
+                .padding()
+                .background(EcosystemTheme.enclaveAccentBlue)
+                .foregroundStyle(.white)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
+        .accessibilityLabel("Scan Out-of-Band QR Code")
+        .accessibilityHint("Opens camera viewfinder to scan authentication or pairing QR codes.")
+    }
+    
+    private func myQrButton(isTablet: Bool) -> some View {
+        Button {
+            if isTablet {
+                selectedTabletPane = .myQr
+            } else {
+                isShowingMyContactQr = true
+            }
+        } label: {
+            Label("My QR", systemImage: "qrcode")
+                .frame(maxWidth: .infinity)
+                .padding()
+                .background(EcosystemTheme.cardBackground)
+                .foregroundStyle(EcosystemTheme.textPrimary)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                )
+        }
+        .accessibilityLabel("My Public Contact QR")
+        .accessibilityHint("Shows your Level 1 or 2 public contact QR card for peers to scan.")
+    }
+    
+    private func contactsButton(isTablet: Bool) -> some View {
+        Button {
+            if isTablet {
+                selectedTabletPane = .contacts
+            } else {
+                isShowingContacts = true
+            }
+        } label: {
+            Label("Contacts", systemImage: "person.2.fill")
+                .frame(maxWidth: .infinity)
+                .padding()
+                .background(EcosystemTheme.cardBackground)
+                .foregroundStyle(EcosystemTheme.textPrimary)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                )
+        }
+        .accessibilityLabel("Peer Contacts")
+        .accessibilityHint("Opens contacts list and identity cards.")
+    }
+    
+    // MARK: - Status & Error
+    
+    @ViewBuilder
+    private var statusAndErrorSection: some View {
+        if let msg = env.state.statusMessage {
+            Text(msg)
+                .font(.footnote)
+                .foregroundStyle(EcosystemTheme.enclaveEmerald)
+                .padding(.horizontal)
+        }
+        if let err = env.state.error {
+            Text(err.description)
+                .font(.footnote)
+                .foregroundStyle(EcosystemTheme.enclaveRose)
+                .padding(.horizontal)
+        }
+    }
+    
+    // MARK: - Simple Mode Content
+    
+    private func simpleModeContent(isTablet: Bool) -> some View {
         VStack(spacing: 24) {
             Spacer().frame(height: 12)
             
@@ -351,51 +935,93 @@ public struct VaultDashboardView: View {
             .padding(.horizontal)
             
             // Action Bar: Scan QR + My QR
-            HStack(spacing: 12) {
-                Button {
-                    isShowingScanner = true
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "qrcode.viewfinder")
-                            .font(.title3)
-                        Text("Scan QR")
-                            .font(.headline)
-                            .fontWeight(.bold)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    Button {
+                        isShowingScanner = true
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "qrcode.viewfinder")
+                                .font(.title3)
+                            Text("Scan QR")
+                                .font(.headline)
+                                .fontWeight(.bold)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                        .background(EcosystemTheme.enclaveAccentBlue)
+                        .foregroundStyle(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 16)
-                    .background(EcosystemTheme.enclaveAccentBlue)
-                    .foregroundStyle(.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    
+                    Button {
+                        if isTablet {
+                            selectedTabletPane = .myQr
+                        } else {
+                            isShowingMyContactQr = true
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "qrcode")
+                                .font(.title3)
+                            Text("My QR")
+                                .font(.headline)
+                                .fontWeight(.bold)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                        .background(EcosystemTheme.cardBackground)
+                        .foregroundStyle(EcosystemTheme.textPrimary)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14)
+                                .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                        )
+                    }
                 }
                 
-                Button {
-                    isShowingMyContactQr = true
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "qrcode")
-                            .font(.title3)
-                        Text("My QR")
-                            .font(.headline)
-                            .fontWeight(.bold)
+                VStack(spacing: 10) {
+                    Button {
+                        isShowingScanner = true
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "qrcode.viewfinder")
+                            Text("Scan QR")
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(EcosystemTheme.enclaveAccentBlue)
+                        .foregroundStyle(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 16)
-                    .background(EcosystemTheme.cardBackground)
-                    .foregroundStyle(EcosystemTheme.textPrimary)
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14)
-                            .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
-                    )
+                    Button {
+                        if isTablet {
+                            selectedTabletPane = .myQr
+                        } else {
+                            isShowingMyContactQr = true
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "qrcode")
+                            Text("My QR")
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(EcosystemTheme.cardBackground)
+                        .foregroundStyle(EcosystemTheme.textPrimary)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
                 }
             }
             .padding(.horizontal)
-            .accessibilityLabel("Scan QR or Share My Contact QR")
             
             // Quick Peer Contacts Link
             Button {
-                isShowingContacts = true
+                if isTablet {
+                    selectedTabletPane = .contacts
+                } else {
+                    isShowingContacts = true
+                }
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "person.2.fill")
@@ -407,274 +1033,11 @@ public struct VaultDashboardView: View {
             }
             .accessibilityLabel("Open Peer Contacts")
             
-            // Status message / error if any
-            if let msg = env.state.statusMessage {
-                Text(msg)
-                    .font(.footnote)
-                    .foregroundStyle(EcosystemTheme.enclaveEmerald)
-                    .padding(.horizontal)
-            }
-            if let err = env.state.error {
-                Text(err.description)
-                    .font(.footnote)
-                    .foregroundStyle(EcosystemTheme.enclaveRose)
-                    .padding(.horizontal)
-            }
+            statusAndErrorSection
         }
     }
     
-    @ViewBuilder
-    private var powerModeContent: some View {
-        Group {
-            // Challenge Success Banner (if active)
-                        if case .challengeSuccess(let nextUrl) = env.state.status {
-                            VStack(spacing: 12) {
-                                HStack {
-                                    Image(systemName: "checkmark.seal.fill")
-                                        .font(.title2)
-                                        .foregroundStyle(EcosystemTheme.enclaveEmerald)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text("Sovereign Tier Promoted")
-                                            .font(.subheadline)
-                                            .fontWeight(.bold)
-                                            .foregroundStyle(EcosystemTheme.textPrimary)
-                                        Text("Out-of-band presentation successfully verified.")
-                                            .font(.caption2)
-                                            .foregroundStyle(EcosystemTheme.textSecondary)
-                                    }
-                                    Spacer()
-                                }
-                                
-                                HStack(spacing: 8) {
-                                    if let nextUrl {
-                                        Button {
-                                            openURL(nextUrl)
-                                        } label: {
-                                            HStack(spacing: 4) {
-                                                Image(systemName: "arrow.up.right.square")
-                                                Text("Open \(nextUrl.host ?? "Service")")
-                                            }
-                                            .font(.caption)
-                                            .fontWeight(.semibold)
-                                            .padding(.horizontal, 12)
-                                            .padding(.vertical, 8)
-                                            .background(EcosystemTheme.enclaveEmerald)
-                                            .foregroundStyle(.white)
-                                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                                        }
-                                    }
-                                    
-                                    Button("Dismiss") {
-                                        Task {
-                                            await env.handleIntent(.dismissChallengeSuccess)
-                                        }
-                                    }
-                                    .font(.caption)
-                                    .fontWeight(.medium)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 8)
-                                    .background(EcosystemTheme.cardBackground)
-                                    .foregroundStyle(EcosystemTheme.textPrimary)
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                                }
-                            }
-                            .padding()
-                            .background(EcosystemTheme.cardBackground)
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .stroke(EcosystemTheme.enclaveEmerald.opacity(0.6), lineWidth: 1)
-                            )
-                            .padding(.horizontal)
-                        }
-                        
-                        // Active Signer Persona Card
-                        VStack(alignment: .leading, spacing: 12) {
-                            HStack {
-                                Text("ACTIVE SIGNER (LEVEL \(env.state.activePersona.level))")
-                                    .font(.caption2)
-                                    .fontWeight(.bold)
-                                    .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
-                                Spacer()
-                                Text(env.state.activePersona.label)
-                                    .font(.caption2)
-                                    .foregroundStyle(EcosystemTheme.textSecondary)
-                            }
-                            
-                            Text(env.state.activePersona.didKey)
-                                .font(.system(.footnote, design: .monospaced))
-                                .foregroundStyle(EcosystemTheme.textPrimary)
-                                .lineLimit(2)
-                                .minimumScaleFactor(0.8)
-                        }
-                        .padding()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(EcosystemTheme.cardBackground)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 12)
-                                .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
-                        )
-                        .padding(.horizontal)
-                        
-                        // Persona Selector (Strictly Level 1 & Level 2+; Level 0 excluded)
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("PERSONA SELECTOR")
-                                .font(.caption2)
-                                .fontWeight(.bold)
-                                .foregroundStyle(EcosystemTheme.textMuted)
-                                .padding(.horizontal)
-                            
-                            ForEach(env.state.availablePersonas) { persona in
-                                Button {
-                                    Task {
-                                        await env.handleIntent(.selectPersona(persona))
-                                    }
-                                } label: {
-                                    HStack {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(persona.label)
-                                                .font(.subheadline)
-                                                .foregroundStyle(EcosystemTheme.textPrimary)
-                                            Text(persona.didKey.prefix(22) + "...")
-                                                .font(.caption2)
-                                                .foregroundStyle(EcosystemTheme.textMuted)
-                                        }
-                                        Spacer()
-                                        if persona == env.state.activePersona {
-                                            Image(systemName: "checkmark.circle.fill")
-                                                .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
-                                        }
-                                    }
-                                    .padding()
-                                    .background(EcosystemTheme.cardBackground)
-                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                                }
-                                .padding(.horizontal)
-                            }
-                            
-                            // "+ New Contextual Persona (L2)" Button
-                            Button {
-                                newPersonaLabel = ""
-                                isShowingNewPersonaAlert = true
-                            } label: {
-                                HStack(spacing: 8) {
-                                    Image(systemName: "plus.circle.fill")
-                                    Text("+ New Contextual Persona (L2)")
-                                        .font(.subheadline)
-                                        .fontWeight(.semibold)
-                                }
-                                .frame(maxWidth: .infinity)
-                                .padding(12)
-                                .background(EcosystemTheme.cardBackground)
-                                .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 8)
-                                        .stroke(EcosystemTheme.enclaveAccentBlue.opacity(0.4), lineWidth: 1)
-                                )
-                            }
-                            .padding(.horizontal)
-                        }
-                        
-                        // Biometric Grace Window Selector
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("BIOMETRIC GRACE WINDOW")
-                                .font(.caption2)
-                                .fontWeight(.bold)
-                                .foregroundStyle(EcosystemTheme.textMuted)
-                                .padding(.horizontal)
-                            
-                            GraceWindowSelectorView(
-                                selected: env.state.graceWindow,
-                                onSelect: { newWindow in
-                                    Task {
-                                        await env.handleIntent(.setGraceWindow(newWindow))
-                                    }
-                                }
-                            )
-                            .padding(.horizontal)
-                        }
-                        
-                        // Actions Section
-                        VStack(spacing: 10) {
-                            HStack(spacing: 10) {
-                                Button {
-                                    isShowingScanner = true
-                                } label: {
-                                    Label("Scan QR", systemImage: "qrcode.viewfinder")
-                                        .frame(maxWidth: .infinity)
-                                        .padding()
-                                        .background(EcosystemTheme.enclaveAccentBlue)
-                                        .foregroundStyle(.white)
-                                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                                }
-                                
-                                Button {
-                                    isShowingMyContactQr = true
-                                } label: {
-                                    Label("My QR", systemImage: "qrcode")
-                                        .frame(maxWidth: .infinity)
-                                        .padding()
-                                        .background(EcosystemTheme.cardBackground)
-                                        .foregroundStyle(EcosystemTheme.textPrimary)
-                                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 10)
-                                                .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
-                                        )
-                                }
-                                
-                                Button {
-                                    isShowingContacts = true
-                                } label: {
-                                    Label("Contacts", systemImage: "person.2.fill")
-                                        .frame(maxWidth: .infinity)
-                                        .padding()
-                                        .background(EcosystemTheme.cardBackground)
-                                        .foregroundStyle(EcosystemTheme.textPrimary)
-                                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 10)
-                                                .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
-                                        )
-                                }
-                            }
-                            
-                            Button {
-                                Task {
-                                    await env.handleIntent(.purgeMemory)
-                                }
-                            } label: {
-                                Label("Panic Lock", systemImage: "bolt.shield.fill")
-                                    .frame(maxWidth: .infinity)
-                                    .padding(12)
-                                    .background(EcosystemTheme.enclaveRose.opacity(0.15))
-                                    .foregroundStyle(EcosystemTheme.enclaveRose)
-                                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 10)
-                                            .stroke(EcosystemTheme.enclaveRose.opacity(0.4), lineWidth: 1)
-                                    )
-                            }
-                        }
-                        .padding(.horizontal)
-                        
-                        // Status & Errors
-                        if let msg = env.state.statusMessage {
-                            Text(msg)
-                                .font(.footnote)
-                                .foregroundStyle(EcosystemTheme.enclaveEmerald)
-                                .padding(.horizontal)
-                        }
-                        if let err = env.state.error {
-                            Text(err.description)
-                                .font(.footnote)
-                                .foregroundStyle(EcosystemTheme.enclaveRose)
-                                .padding(.horizontal)
-                        }
-        }
-    }
+    // MARK: - Booting View
     
     private var bootingSplashView: some View {
         ZStack {
@@ -718,45 +1081,244 @@ public struct VaultDashboardView: View {
     }
 }
 
-/// Custom high-contrast biometric grace window segmented pill selector.
+// MARK: - Tablet My Contact QR Detail Pane
+
+private struct TabletMyContactQrPane: View {
+    @Environment(AppEnvironment.self) private var env
+    @State private var selectedPersonaDid: String = ""
+    @State private var hasCopied: Bool = false
+    @State private var hasCopiedDid: Bool = false
+    
+    private var shareablePersonas: [Persona] {
+        env.state.availablePersonas.filter { !$0.isRootAnchor }
+    }
+    
+    private var activeSelectedPersona: Persona {
+        shareablePersonas.first { $0.didKey == selectedPersonaDid }
+            ?? shareablePersonas.first { $0.isPublicPersona }
+            ?? shareablePersonas.first
+            ?? env.state.activePersona
+    }
+    
+    private var contactUri: String {
+        let p = activeSelectedPersona
+        let didEncoded = p.didKey.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? p.didKey
+        let nameEncoded = p.label.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? p.label
+        return "iyoucontact://add?did=\(didEncoded)&name=\(nameEncoded)&level=\(p.level)&ver=1"
+    }
+    
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 24) {
+                // Header
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("My Public Contact QR")
+                            .font(.title2)
+                            .fontWeight(.bold)
+                            .foregroundStyle(EcosystemTheme.textPrimary)
+                        Text("Share your Level 1 public address or Level 2 contextual identity.")
+                            .font(.subheadline)
+                            .foregroundStyle(EcosystemTheme.textSecondary)
+                    }
+                    Spacer()
+                }
+                .padding(.horizontal)
+                .padding(.top, 16)
+                
+                // Persona Switcher (if multiple personas available)
+                if shareablePersonas.count > 1 {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(shareablePersonas) { persona in
+                                let isSelected = persona.didKey == activeSelectedPersona.didKey
+                                Button {
+                                    selectedPersonaDid = persona.didKey
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Circle()
+                                            .fill(persona.level == 1 ? EcosystemTheme.enclaveAccentBlue : EcosystemTheme.enclaveAccentViolet)
+                                            .frame(width: 8, height: 8)
+                                        Text(persona.label)
+                                            .font(.caption)
+                                            .fontWeight(isSelected ? .bold : .medium)
+                                    }
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 8)
+                                    .background(isSelected ? EcosystemTheme.cardBackground : Color.clear)
+                                    .foregroundStyle(isSelected ? EcosystemTheme.textPrimary : EcosystemTheme.textSecondary)
+                                    .clipShape(Capsule())
+                                    .overlay(
+                                        Capsule()
+                                            .stroke(isSelected ? EcosystemTheme.enclaveAccentBlue : EcosystemTheme.cardBorder, lineWidth: 1)
+                                    )
+                                }
+                            }
+                        }
+                        .padding(.horizontal)
+                    }
+                }
+                
+                // Main QR Card
+                HStack(alignment: .center, spacing: 32) {
+                    QRCodeView(content: contactUri, size: 220)
+                        .shadow(color: EcosystemTheme.enclaveAccentBlue.opacity(0.2), radius: 16, x: 0, y: 6)
+                    
+                    VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(activeSelectedPersona.label)
+                                .font(.title3)
+                                .fontWeight(.bold)
+                                .foregroundStyle(EcosystemTheme.textPrimary)
+                            
+                            Text("Level \(activeSelectedPersona.level) · Public Peer Anchor")
+                                .font(.subheadline)
+                                .foregroundStyle(EcosystemTheme.slate300)
+                        }
+                        
+                        Button {
+                            #if os(iOS)
+                            UIPasteboard.general.string = contactUri
+                            let feedback = UINotificationFeedbackGenerator()
+                            feedback.notificationOccurred(.success)
+                            #endif
+                            hasCopied = true
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                                hasCopied = false
+                            }
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: hasCopied ? "checkmark" : "doc.on.doc")
+                                Text(hasCopied ? "Link Copied!" : "Copy Contact Link")
+                                    .fontWeight(.semibold)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                            .background(hasCopied ? EcosystemTheme.enclaveEmerald : EcosystemTheme.enclaveAccentBlue)
+                            .foregroundStyle(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                    }
+                }
+                .padding(24)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(EcosystemTheme.cardBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16)
+                        .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                )
+                .padding(.horizontal)
+                
+                // Active Signer Inspector
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("IDENTITY KEY INSPECTOR")
+                        .font(.caption2)
+                        .fontWeight(.bold)
+                        .foregroundStyle(EcosystemTheme.textMuted)
+                    
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("DID Multicodec (ed25519-pub 0xed01)")
+                            .font(.caption2)
+                            .foregroundStyle(EcosystemTheme.textSecondary)
+                        
+                        HStack {
+                            Text(activeSelectedPersona.didKey)
+                                .font(.system(.footnote, design: .monospaced))
+                                .foregroundStyle(EcosystemTheme.textPrimary)
+                                .lineLimit(1)
+                            Spacer()
+                            Button {
+                                #if os(iOS)
+                                UIPasteboard.general.string = activeSelectedPersona.didKey
+                                #endif
+                                hasCopiedDid = true
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                                    hasCopiedDid = false
+                                }
+                            } label: {
+                                Image(systemName: hasCopiedDid ? "checkmark" : "doc.on.doc")
+                                    .font(.caption)
+                                    .foregroundStyle(hasCopiedDid ? EcosystemTheme.enclaveEmerald : EcosystemTheme.enclaveAccentBlue)
+                            }
+                        }
+                    }
+                    .padding(12)
+                    .background(EcosystemTheme.background)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    
+                    Text("Level 0 Root Anchor is permanently air-gapped. Peers communicate directly with your Level 1 public identity.")
+                        .font(.caption2)
+                        .foregroundStyle(EcosystemTheme.textMuted)
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(EcosystemTheme.cardBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16)
+                        .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                )
+                .padding(.horizontal)
+            }
+            .padding(.bottom, 24)
+        }
+    }
+}
+
+// MARK: - Biometric Grace Window Segmented Selector
+
 private struct GraceWindowSelectorView: View {
     let selected: GraceWindowDuration
     let onSelect: (GraceWindowDuration) -> Void
     @Namespace private var animation
     
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(GraceWindowDuration.allCases, id: \.self) { duration in
-                let isSelected = duration == selected
-                Button {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                        onSelect(duration)
-                    }
-                } label: {
-                    ZStack {
-                        if isSelected {
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(Color.white)
-                                .matchedGeometryEffect(id: "selectedGracePill", in: animation)
-                                .shadow(color: Color.black.opacity(0.18), radius: 2, x: 0, y: 1)
-                        }
-                        
-                        Text(duration.displayName)
-                            .font(.system(size: 13, weight: isSelected ? .bold : .medium))
-                            .foregroundStyle(isSelected ? EcosystemTheme.background : EcosystemTheme.slate200)
-                            .frame(maxWidth: .infinity, minHeight: 38)
-                            .contentShape(Rectangle())
-                    }
-                }
-                .buttonStyle(.plain)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 4) {
+                buttonsContent
+            }
+            VStack(spacing: 4) {
+                buttonsContent
             }
         }
         .padding(4)
-        .background(EcosystemTheme.cardBackground) // #111827
+        .background(EcosystemTheme.cardBackground)
         .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .stroke(EcosystemTheme.slate700.opacity(0.6), lineWidth: 1) // slate-700/60
+                .stroke(EcosystemTheme.slate700.opacity(0.6), lineWidth: 1)
         )
+    }
+    
+    @ViewBuilder
+    private var buttonsContent: some View {
+        ForEach(GraceWindowDuration.allCases, id: \.self) { duration in
+            let isSelected = duration == selected
+            Button {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                    onSelect(duration)
+                }
+            } label: {
+                ZStack {
+                    if isSelected {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Color.white)
+                            .matchedGeometryEffect(id: "selectedGracePill", in: animation)
+                            .shadow(color: Color.black.opacity(0.18), radius: 2, x: 0, y: 1)
+                    }
+                    
+                    Text(duration.displayName)
+                        .font(.system(size: 13, weight: isSelected ? .bold : .medium))
+                        .foregroundStyle(isSelected ? EcosystemTheme.background : EcosystemTheme.slate200)
+                        .frame(maxWidth: .infinity, minHeight: 38)
+                        .contentShape(Rectangle())
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Biometric Grace Window \(duration.displayName)")
+            .accessibilityHint("Sets the time enclave remains unlocked before zeroizing seed memory.")
+            .accessibilityValue(isSelected ? "Selected" : "Not selected")
+        }
     }
 }

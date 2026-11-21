@@ -69,6 +69,7 @@ public struct EnclaveSettingsSheetView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
                         .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        .keyboardShortcut(.cancelAction)
                 }
             }
             .task {

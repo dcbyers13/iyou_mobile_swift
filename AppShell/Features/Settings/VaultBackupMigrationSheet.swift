@@ -66,6 +66,7 @@ public struct VaultBackupMigrationSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }
                         .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        .keyboardShortcut(.cancelAction)
                 }
             }
         }
@@ -296,6 +297,7 @@ public struct VaultBackupMigrationSheet: View {
                     passphrase: exportPassphrase
                 )
                 self.encryptedBackupString = encrypted
+                await env.handleIntent(.markVaultBackedUp)
             } catch {
                 self.exportError = "Export failed: \(error.localizedDescription)"
             }
@@ -314,6 +316,7 @@ public struct VaultBackupMigrationSheet: View {
                     passphrase: importPassphrase
                 )
                 try await env.store.importManifest(manifest)
+                await env.handleIntent(.markVaultBackedUp)
                 self.importSuccess = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                     dismiss()

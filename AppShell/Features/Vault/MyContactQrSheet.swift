@@ -148,6 +148,7 @@ public struct MyContactQrSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
                         .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        .keyboardShortcut(.cancelAction)
                 }
             }
             .onAppear {

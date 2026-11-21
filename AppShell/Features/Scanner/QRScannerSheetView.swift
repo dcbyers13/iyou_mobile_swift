@@ -15,6 +15,7 @@ public struct QRScannerSheetView: View {
     @State private var hasScanned: Bool = false
     @State private var cameraPermission: AVAuthorizationStatus = .notDetermined
     @State private var isCameraAvailable: Bool = false
+    @State private var cameraPosition: AVCaptureDevice.Position = .back
     
     public init(onScanned: ((String) -> Void)? = nil) {
         self.onScanned = onScanned
@@ -30,7 +31,7 @@ public struct QRScannerSheetView: View {
                     // Camera Viewfinder or Simulator Fallback
                     if isCameraAvailable && cameraPermission == .authorized {
                         ZStack {
-                            CameraPreviewContainer(onCodeScanned: handleScannedString)
+                            CameraPreviewContainer(position: cameraPosition, onCodeScanned: handleScannedString)
                                 .clipShape(RoundedRectangle(cornerRadius: 16))
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 16)
@@ -46,6 +47,9 @@ public struct QRScannerSheetView: View {
                                         style: StrokeStyle(lineWidth: 3, dash: [16, 8])
                                     )
                                     .frame(width: 220, height: 220)
+                                    .accessibilityElement(children: .ignore)
+                                    .accessibilityLabel("QR Viewfinder")
+                                    .accessibilityHint("Align QR code within this area to scan automatically")
                                 Spacer()
                                 Text("Align iyouauth:// or airlock QR within frame")
                                     .font(.caption2)
@@ -180,6 +184,26 @@ public struct QRScannerSheetView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }
                         .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        .keyboardShortcut(.cancelAction)
+                }
+                
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        cameraPosition = (cameraPosition == .back) ? .front : .back
+                    } label: {
+                        Image(systemName: "camera.rotate.fill")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(EcosystemTheme.textPrimary)
+                            .padding(8)
+                            .background(EcosystemTheme.cardBackground)
+                            .clipShape(Circle())
+                            .overlay(
+                                Circle().stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                            )
+                    }
+                    .accessibilityLabel("Flip Camera")
+                    .accessibilityHint("Switches between rear and front facing camera for QR scanning")
+                    .disabled(!isCameraAvailable)
                 }
             }
             .onAppear {
@@ -235,16 +259,20 @@ public struct QRScannerSheetView: View {
 #if os(iOS)
 /// UIViewRepresentable wrapping AVCaptureSession and AVCaptureMetadataOutput.
 private struct CameraPreviewContainer: UIViewRepresentable {
+    let position: AVCaptureDevice.Position
     let onCodeScanned: (String) -> Void
     
     func makeUIView(context: Context) -> CameraPreviewView {
         let view = CameraPreviewView()
         view.onCodeScanned = onCodeScanned
+        view.setCameraPosition(position)
         view.startSession()
         return view
     }
     
-    func updateUIView(_ uiView: CameraPreviewView, context: Context) {}
+    func updateUIView(_ uiView: CameraPreviewView, context: Context) {
+        uiView.setCameraPosition(position)
+    }
     
     static func dismantleUIView(_ uiView: CameraPreviewView, coordinator: ()) {
         uiView.stopSession()
@@ -255,11 +283,15 @@ private struct CameraPreviewContainer: UIViewRepresentable {
 private final class CaptureSessionController: @unchecked Sendable {
     let session = AVCaptureSession()
     private let sessionQueue = DispatchQueue(label: "me.iyou.mobile.camera.session", qos: .userInitiated)
+    private var currentPosition: AVCaptureDevice.Position = .back
+    private var currentInput: AVCaptureDeviceInput?
     
     func configure(delegate: AVCaptureMetadataOutputObjectsDelegate, delegateQueue: DispatchQueue) {
         sessionQueue.async { [weak self] in
             guard let self else { return }
-            guard let device = AVCaptureDevice.default(for: .video),
+            let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: self.currentPosition)
+                ?? AVCaptureDevice.default(for: .video)
+            guard let device,
                   let input = try? AVCaptureDeviceInput(device: device) else {
                 return
             }
@@ -267,6 +299,7 @@ private final class CaptureSessionController: @unchecked Sendable {
             self.session.beginConfiguration()
             if self.session.canAddInput(input) {
                 self.session.addInput(input)
+                self.currentInput = input
             }
             
             let metadataOutput = AVCaptureMetadataOutput()
@@ -274,6 +307,31 @@ private final class CaptureSessionController: @unchecked Sendable {
                 self.session.addOutput(metadataOutput)
                 metadataOutput.setMetadataObjectsDelegate(delegate, queue: delegateQueue)
                 metadataOutput.metadataObjectTypes = [.qr]
+            }
+            self.session.commitConfiguration()
+        }
+    }
+    
+    func setCameraPosition(_ position: AVCaptureDevice.Position) {
+        sessionQueue.async { [weak self] in
+            guard let self, self.currentPosition != position else { return }
+            let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position)
+                ?? AVCaptureDevice.default(for: .video)
+            guard let device,
+                  let newInput = try? AVCaptureDeviceInput(device: device) else {
+                return
+            }
+            
+            self.session.beginConfiguration()
+            if let currentInput = self.currentInput {
+                self.session.removeInput(currentInput)
+            }
+            if self.session.canAddInput(newInput) {
+                self.session.addInput(newInput)
+                self.currentInput = newInput
+                self.currentPosition = position
+            } else if let currentInput = self.currentInput {
+                self.session.addInput(currentInput)
             }
             self.session.commitConfiguration()
         }
@@ -321,6 +379,10 @@ private final class CameraPreviewView: UIView, AVCaptureMetadataOutputObjectsDel
         )
     }
     
+    func setCameraPosition(_ position: AVCaptureDevice.Position) {
+        sessionController.setCameraPosition(position)
+    }
+    
     override func layoutSubviews() {
         super.layoutSubviews()
         previewLayer?.frame = bounds
@@ -351,6 +413,7 @@ private final class CameraPreviewView: UIView, AVCaptureMetadataOutputObjectsDel
 }
 #else
 private struct CameraPreviewContainer: View {
+    let position: Any? = nil
     let onCodeScanned: (String) -> Void
     var body: some View {
         Color.black

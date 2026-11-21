@@ -62,6 +62,10 @@ public struct EnclaveViewState: Sendable, Equatable {
     public var activeRelayUrl: URL
     public var pendingContactProposal: InboundContactProposal?
     public var pendingDisclosureCard: String?
+    public var isBackedUp: Bool
+    public var isDependentLeaf: Bool
+    public var guardianDid: String?
+    public var pendingDependentProposal: DependentProvisioningBundle?
     
     public init(
         status: EnclaveStatus = .booting,
@@ -80,7 +84,11 @@ public struct EnclaveViewState: Sendable, Equatable {
         relayEndpoints: [URL] = [URL(string: "wss://relay.iyou.me")!],
         activeRelayUrl: URL = URL(string: "wss://relay.iyou.me")!,
         pendingContactProposal: InboundContactProposal? = nil,
-        pendingDisclosureCard: String? = nil
+        pendingDisclosureCard: String? = nil,
+        isBackedUp: Bool = false,
+        isDependentLeaf: Bool = false,
+        guardianDid: String? = nil,
+        pendingDependentProposal: DependentProvisioningBundle? = nil
     ) {
         if isUnlocked && status == .locked {
             self.status = .unlocked(expiresAt: nil)
@@ -102,6 +110,10 @@ public struct EnclaveViewState: Sendable, Equatable {
         self.activeRelayUrl = activeRelayUrl
         self.pendingContactProposal = pendingContactProposal
         self.pendingDisclosureCard = pendingDisclosureCard
+        self.isBackedUp = isBackedUp
+        self.isDependentLeaf = isDependentLeaf
+        self.guardianDid = guardianDid
+        self.pendingDependentProposal = pendingDependentProposal
     }
 }
 
@@ -123,6 +135,9 @@ public enum EnclaveIntent: Sendable, Equatable {
     case dismissContactProposal
     case claimDisclosureCard(cardJson: String)
     case dismissDisclosureCard
+    case importDependentBundle(DependentProvisioningBundle)
+    case dismissDependentProposal
+    case markVaultBackedUp
     case setSimpleMode(Bool)
     case addRelayEndpoint(URL)
     case removeRelayEndpoint(URL)

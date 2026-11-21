@@ -83,6 +83,7 @@ public struct ContactsListView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
                         .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        .keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .primaryAction) {
                     HStack(spacing: 16) {

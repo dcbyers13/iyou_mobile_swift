@@ -13,7 +13,9 @@
 		0F3AF4A427D0A561B75C63A8 /* EnclaveSessionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5B4F24113F5E834869FBA56 /* EnclaveSessionManager.swift */; };
 		11FC1945726BAE408E23582B /* iyou_enclave_core.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 317FC0F681DCC06ABFF7622B /* iyou_enclave_core.framework */; };
 		15E064E4D18B8E629DE8DFBC /* DidRust.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 38119CD90520E7AFA2418143 /* DidRust.xcframework */; };
+		16B1A4CB8CA896B0BC56DB7A /* DependentProvisioningBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79CD06626DEE728F58B61556 /* DependentProvisioningBundle.swift */; };
 		16F5CE262D9D2996A624D67F /* IdpVerifyClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8409A2B9A2585FB6F9B9B98 /* IdpVerifyClient.swift */; };
+		1F0E2A7F8E7349CC2602F82E /* DependentLeafAndCockpitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B9E7281D9F1DE29BA71DE95 /* DependentLeafAndCockpitTests.swift */; };
 		23A7149508152933AD6027F2 /* V2ManifestAndDisclosureCardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70356B524067F31B4D6530CB /* V2ManifestAndDisclosureCardTests.swift */; };
 		291CC4AE03200CC2958E808D /* EnclaveOnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D7B00220FD040C53EB2C037 /* EnclaveOnboardingView.swift */; };
 		2FAF879DC019A82A0E49D478 /* VaultDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABA76371EFB7BDCBBC0CF308 /* VaultDashboardView.swift */; };
@@ -138,6 +140,7 @@
 		50B39ACEDC113D38F4329717 /* DesktopPairingSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopPairingSheetView.swift; sourceTree = "<group>"; };
 		5511C9AA151C4E8CA06B6672 /* EnclaveMVI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnclaveMVI.swift; sourceTree = "<group>"; };
 		5671E7FF0BA76CD60C914F49 /* iyou_mobile_app.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = iyou_mobile_app.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5B9E7281D9F1DE29BA71DE95 /* DependentLeafAndCockpitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DependentLeafAndCockpitTests.swift; sourceTree = "<group>"; };
 		5BDDE2F4487D84B629865469 /* SeedStoreProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeedStoreProtocol.swift; sourceTree = "<group>"; };
 		5C15DD6CCEA76F4AE32695F6 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		5E9C47C8AD2EBB86998F4CAB /* ContactsListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsListView.swift; sourceTree = "<group>"; };
@@ -149,6 +152,7 @@
 		70356B524067F31B4D6530CB /* V2ManifestAndDisclosureCardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = V2ManifestAndDisclosureCardTests.swift; sourceTree = "<group>"; };
 		72B17C9F3C1AB016BC60D60F /* EnclaveError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnclaveError.swift; sourceTree = "<group>"; };
 		788BC43CAE309D9142FE22A6 /* iyou_mobile_swift.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = iyou_mobile_swift.entitlements; sourceTree = "<group>"; };
+		79CD06626DEE728F58B61556 /* DependentProvisioningBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DependentProvisioningBundle.swift; sourceTree = "<group>"; };
 		7C34C12EDFF7E64036661D7F /* EnclaveSessionManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnclaveSessionManagerTests.swift; sourceTree = "<group>"; };
 		8313848DBB8BFB6C406EDF4B /* Milestone3HandshakeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Milestone3HandshakeTests.swift; sourceTree = "<group>"; };
 		88BB08EB00576D6A5509E19E /* iyou_mobile_app.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iyou_mobile_app.swift; sourceTree = "<group>"; };
@@ -350,6 +354,7 @@
 			children = (
 				32252BB948CF187282D172A5 /* ColdBootHydrationTests.swift */,
 				95ABB415097F6F7729A06175 /* DeepLinkRouterTests.swift */,
+				5B9E7281D9F1DE29BA71DE95 /* DependentLeafAndCockpitTests.swift */,
 				A4CF293F96ABB259287AE299 /* DualModePairingTests.swift */,
 				7C34C12EDFF7E64036661D7F /* EnclaveSessionManagerTests.swift */,
 				6AF888C56633D32044686676 /* LiveDidRustParityTests.swift */,
@@ -492,6 +497,7 @@
 			children = (
 				90797A6C50F61B46E1B80613 /* AirlockInvite.swift */,
 				A1784EB5BFE5E40B106ADDA8 /* AuthChallenge.swift */,
+				79CD06626DEE728F58B61556 /* DependentProvisioningBundle.swift */,
 				72B17C9F3C1AB016BC60D60F /* EnclaveError.swift */,
 				A1CDC8E8137F6DD1C0B706B0 /* EnclaveUnlockMode.swift */,
 				EA8C1752EAD5DD223D3CBC92 /* PeerContact.swift */,
@@ -627,6 +633,7 @@
 			files = (
 				68A45E82C856DD3189B3C33F /* ColdBootHydrationTests.swift in Sources */,
 				8B39FA14C2A06813C9E0021F /* DeepLinkRouterTests.swift in Sources */,
+				1F0E2A7F8E7349CC2602F82E /* DependentLeafAndCockpitTests.swift in Sources */,
 				C412BACE045A2252EBA42332 /* DualModePairingTests.swift in Sources */,
 				55079891B988D5175ABB743A /* EnclaveSessionManagerTests.swift in Sources */,
 				3B4681F67F23DC8358511E83 /* LiveDidRustParityTests.swift in Sources */,
@@ -671,6 +678,7 @@
 				B066CB4ED9458BD00E0624CF /* BiometricAuthenticator.swift in Sources */,
 				8BCEF3A7F84A16BA0EFA8A97 /* ContactStore.swift in Sources */,
 				45FD9C099AE8BE991C43191F /* DeepLinkRouter.swift in Sources */,
+				16B1A4CB8CA896B0BC56DB7A /* DependentProvisioningBundle.swift in Sources */,
 				97B491B4DAA46D9B9E52E096 /* DidRustBridge.swift in Sources */,
 				CC5247D0FD77098237BD62FA /* EnclaveError.swift in Sources */,
 				A2A04C86BA40325D021A27A4 /* EnclaveMVI.swift in Sources */,

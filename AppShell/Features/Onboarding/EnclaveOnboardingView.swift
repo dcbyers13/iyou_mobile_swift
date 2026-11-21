@@ -4,6 +4,7 @@ import iyou_enclave_core
 /// First-boot onboarding view presented when no hardware seed exists in the iOS Keychain.
 public struct EnclaveOnboardingView: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var isCreating = false
     @State private var showingPairingSheet = false
     @State private var showingScanner = false
@@ -16,113 +17,10 @@ public struct EnclaveOnboardingView: View {
                 EcosystemTheme.canvasBackground
                     .ignoresSafeArea()
                 
-                VStack(spacing: 32) {
-                    Spacer()
-                    
-                    // Ecosystem Brand Logo Mark
-                    Image("EcosystemLogo")
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: 88, height: 88)
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                .stroke(EcosystemTheme.enclaveAccentViolet.opacity(0.4), lineWidth: 1.5)
-                        )
-                        .shadow(color: EcosystemTheme.enclaveAccentViolet.opacity(0.25), radius: 16, x: 0, y: 8)
-                    
-                    // Title & Description
-                    VStack(spacing: 8) {
-                        Text("iyou pocket enclave")
-                            .font(.title2)
-                            .fontWeight(.bold)
-                            .foregroundStyle(EcosystemTheme.textPrimary)
-                        
-                        Text("Sovereign hardware-backed identity companion & out-of-band authenticator.")
-                            .font(.footnote)
-                            .multilineTextAlignment(.center)
-                            .foregroundStyle(EcosystemTheme.textSecondary)
-                            .padding(.horizontal, 32)
-                    }
-                    
-                    // Architectural Highlights
-                    VStack(spacing: 14) {
-                        FeatureRow(
-                            icon: "key.fill",
-                            title: "Hardware Key Custody",
-                            description: "32-byte Ed25519 root seed sealed in iOS Keychain with biometrics."
-                        )
-                        FeatureRow(
-                            icon: "person.crop.circle.badge.checkmark",
-                            title: "Project Zero Personas",
-                            description: "Root Anchor (L0) air-gapped; Public Persona (L1) signs OOB challenges."
-                        )
-                        FeatureRow(
-                            icon: "cpu.fill",
-                            title: "Zero Custom Crypto",
-                            description: "Upstream did_rust engine executes canonical W3C presentation signing."
-                        )
-                    }
-                    .padding()
-                    .background(EcosystemTheme.cardBackground)
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16)
-                            .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
-                    )
-                    .padding(.horizontal)
-                    
-                    Spacer()
-                    
-                    // Action Buttons
-                    VStack(spacing: 12) {
-                        Button {
-                            isCreating = true
-                            Task {
-                                await env.handleIntent(.createNewEnclave)
-                                isCreating = false
-                            }
-                        } label: {
-                            HStack {
-                                if isCreating {
-                                    ProgressView()
-                                        .tint(.white)
-                                        .padding(.trailing, 4)
-                                } else {
-                                    Image(systemName: "sparkles")
-                                }
-                                Text("Create Sovereign Enclave")
-                                    .fontWeight(.semibold)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(EcosystemTheme.enclaveAccentBlue)
-                            .foregroundStyle(.white)
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                        }
-                        .disabled(isCreating)
-                        
-                        Button {
-                            showingPairingSheet = true
-                        } label: {
-                            HStack {
-                                Image(systemName: "qrcode.viewfinder")
-                                Text("Pair with iyou_home Desktop")
-                                    .fontWeight(.semibold)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(EcosystemTheme.cardBackground)
-                            .foregroundStyle(EcosystemTheme.textPrimary)
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
-                            )
-                        }
-                    }
-                    .padding(.horizontal)
-                    .padding(.bottom, 16)
+                if horizontalSizeClass == .regular {
+                    tabletSplitLayout
+                } else {
+                    compactLayout
                 }
             }
             .sheet(isPresented: $showingPairingSheet) {
@@ -145,6 +43,206 @@ public struct EnclaveOnboardingView: View {
                         .environment(env)
                         .preferredColorScheme(.dark)
                 }
+            }
+        }
+    }
+    
+    private var compactLayout: some View {
+        VStack(spacing: 32) {
+            Spacer()
+            
+            // Ecosystem Brand Logo Mark
+            Image("EcosystemLogo")
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: 88, height: 88)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .stroke(EcosystemTheme.enclaveAccentViolet.opacity(0.4), lineWidth: 1.5)
+                )
+                .shadow(color: EcosystemTheme.enclaveAccentViolet.opacity(0.25), radius: 16, x: 0, y: 8)
+            
+            // Title & Description
+            VStack(spacing: 8) {
+                Text("iyou pocket enclave")
+                    .font(.title2)
+                    .fontWeight(.bold)
+                    .foregroundStyle(EcosystemTheme.textPrimary)
+                
+                Text("Sovereign hardware-backed identity companion & out-of-band authenticator.")
+                    .font(.footnote)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(EcosystemTheme.textSecondary)
+                    .padding(.horizontal, 32)
+            }
+            
+            // Architectural Highlights
+            VStack(spacing: 14) {
+                FeatureRow(
+                    icon: "key.fill",
+                    title: "Hardware Key Custody",
+                    description: "32-byte Ed25519 root seed sealed in iOS Keychain with biometrics."
+                )
+                FeatureRow(
+                    icon: "person.crop.circle.badge.checkmark",
+                    title: "Project Zero Personas",
+                    description: "Root Anchor (L0) air-gapped; Public Persona (L1) signs OOB challenges."
+                )
+                FeatureRow(
+                    icon: "cpu.fill",
+                    title: "Zero Custom Crypto",
+                    description: "Upstream did_rust engine executes canonical W3C presentation signing."
+                )
+            }
+            .padding()
+            .background(EcosystemTheme.cardBackground)
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16)
+                    .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+            )
+            .padding(.horizontal)
+            
+            Spacer()
+            
+            // Action Buttons
+            actionButtons
+                .padding(.horizontal)
+                .padding(.bottom, 16)
+        }
+    }
+    
+    private var tabletSplitLayout: some View {
+        HStack(spacing: 40) {
+            VStack(alignment: .leading, spacing: 24) {
+                HStack(spacing: 16) {
+                    Image("EcosystemLogo")
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: 64, height: 64)
+                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .stroke(EcosystemTheme.enclaveAccentViolet.opacity(0.4), lineWidth: 1.5)
+                        )
+                    
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("iyou pocket enclave")
+                            .font(.title)
+                            .fontWeight(.bold)
+                            .foregroundStyle(EcosystemTheme.textPrimary)
+                        Text("Sovereign hardware identity companion")
+                            .font(.subheadline)
+                            .foregroundStyle(EcosystemTheme.textSecondary)
+                    }
+                }
+                
+                VStack(spacing: 16) {
+                    FeatureRow(
+                        icon: "key.fill",
+                        title: "Hardware Key Custody",
+                        description: "32-byte Ed25519 root seed sealed in iOS Keychain with biometrics."
+                    )
+                    FeatureRow(
+                        icon: "person.crop.circle.badge.checkmark",
+                        title: "Project Zero Personas",
+                        description: "Root Anchor (L0) air-gapped; Public Persona (L1) signs OOB challenges."
+                    )
+                    FeatureRow(
+                        icon: "cpu.fill",
+                        title: "Zero Custom Crypto",
+                        description: "Upstream did_rust engine executes canonical W3C presentation signing."
+                    )
+                }
+                .padding()
+                .background(EcosystemTheme.cardBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16)
+                        .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                )
+            }
+            .frame(maxWidth: 420)
+            
+            VStack(spacing: 20) {
+                Spacer()
+                
+                Text("Get Started")
+                    .font(.title2)
+                    .fontWeight(.bold)
+                    .foregroundStyle(EcosystemTheme.textPrimary)
+                
+                Text("Create a new sovereign vault locally on this device, or link your existing identity from iyou_home.")
+                    .font(.footnote)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(EcosystemTheme.textSecondary)
+                    .padding(.horizontal, 24)
+                
+                actionButtons
+                    .frame(maxWidth: 360)
+                
+                Spacer()
+            }
+            .padding()
+            .background(EcosystemTheme.cardBackground.opacity(0.5))
+            .clipShape(RoundedRectangle(cornerRadius: 20))
+            .overlay(
+                RoundedRectangle(cornerRadius: 20)
+                    .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+            )
+            .frame(maxWidth: 400)
+        }
+        .padding(32)
+        .frame(maxWidth: 900)
+    }
+    
+    private var actionButtons: some View {
+        VStack(spacing: 14) {
+            Button {
+                isCreating = true
+                Task {
+                    await env.handleIntent(.createNewEnclave)
+                    isCreating = false
+                }
+            } label: {
+                HStack {
+                    if isCreating {
+                        ProgressView()
+                            .tint(.white)
+                            .padding(.trailing, 4)
+                    } else {
+                        Image(systemName: "sparkles")
+                    }
+                    Text("Create Sovereign Enclave")
+                        .fontWeight(.semibold)
+                }
+                .frame(maxWidth: .infinity)
+                .padding()
+                .background(EcosystemTheme.enclaveAccentBlue)
+                .foregroundStyle(.white)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
+            .keyboardShortcut(.defaultAction)
+            .disabled(isCreating)
+            
+            Button {
+                showingPairingSheet = true
+            } label: {
+                HStack {
+                    Image(systemName: "qrcode.viewfinder")
+                    Text("Pair with iyou_home Desktop")
+                        .fontWeight(.semibold)
+                }
+                .frame(maxWidth: .infinity)
+                .padding()
+                .background(EcosystemTheme.cardBackground)
+                .foregroundStyle(EcosystemTheme.textPrimary)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                )
             }
         }
     }
@@ -237,10 +335,12 @@ private struct DesktopPairingInfoSheet: View {
                             .foregroundStyle(.white)
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                         }
+                        .keyboardShortcut(.defaultAction)
                         
                         Button("Dismiss") {
                             dismiss()
                         }
+                        .keyboardShortcut(.cancelAction)
                         .fontWeight(.semibold)
                         .frame(maxWidth: .infinity)
                         .padding()

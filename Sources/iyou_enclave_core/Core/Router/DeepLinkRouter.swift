@@ -81,6 +81,7 @@ public enum ParsedRoute: Sendable, Equatable {
     case pairingFrame3(SealedPairingPayload)
     case contactAdd(InboundContactProposal)
     case disclosureCard(cardJson: String)
+    case dependentBundle(DependentProvisioningBundle)
     case unrecognized(URL)
 }
 
@@ -218,6 +219,27 @@ public struct DeepLinkRouter: Sendable {
         if components.scheme == "iyoucard" || (components.host == "iyou.me" && components.path.contains("card")) {
             if let cardParam = components.queryItems?.first(where: { $0.name == "card" || $0.name == "data" })?.value {
                 return .disclosureCard(cardJson: cardParam)
+            }
+        }
+        
+        // 6. Dependent Leaf Provisioning Bundle:
+        // iyouhome://dependent?bundle=... or iyoudependent://import?bundle=... or https://iyou.me/dependent?bundle=...
+        if (components.scheme == "iyouhome" && (components.host == "dependent" || components.path.contains("dependent"))) ||
+           components.scheme == "iyoudependent" ||
+           (components.host == "iyou.me" && components.path.contains("dependent")) {
+            if let bundleParam = components.queryItems?.first(where: { $0.name == "bundle" || $0.name == "data" })?.value {
+                let jsonString: String
+                if let decodedData = Data(base64Encoded: bundleParam),
+                   let utf8 = String(data: decodedData, encoding: .utf8),
+                   utf8.contains("dependent_id") {
+                    jsonString = utf8
+                } else {
+                    jsonString = bundleParam
+                }
+                if let data = jsonString.data(using: .utf8),
+                   let bundle = try? JSONDecoder().decode(DependentProvisioningBundle.self, from: data) {
+                    return .dependentBundle(bundle)
+                }
             }
         }
         

@@ -202,6 +202,7 @@ public actor EnclaveStore {
             }
             
         case .selectPersona(let persona):
+            guard !internalState.isDependentLeaf else { return }
             guard !persona.isRootAnchor else {
                 internalState.error = .rootAnchorRestricted
                 return
@@ -242,8 +243,21 @@ public actor EnclaveStore {
                     internalState.pendingDisclosureCard = cardJson
                     internalState.statusMessage = "Project Zero Disclosure Card Scanned"
                     internalState.error = nil
+                case .dependentBundle(let bundle):
+                    internalState.pendingDependentProposal = bundle
+                    internalState.statusMessage = "Delegated Leaf Bundle Scanned"
+                    internalState.error = nil
                 case .unrecognized(let url):
-                    internalState.error = .invalidChallengeUri("Unrecognized route: \(url.absoluteString)")
+                    let rawString = url.absoluteString
+                    if (rawString.hasPrefix("{") || rawString.contains("dependent_id")),
+                       let data = rawString.removingPercentEncoding?.data(using: .utf8) ?? rawString.data(using: .utf8),
+                       let bundle = try? JSONDecoder().decode(DependentProvisioningBundle.self, from: data) {
+                        internalState.pendingDependentProposal = bundle
+                        internalState.statusMessage = "Delegated Leaf Bundle Scanned"
+                        internalState.error = nil
+                    } else {
+                        internalState.error = .invalidChallengeUri("Unrecognized route: \(url.absoluteString)")
+                    }
                 }
             } catch let error as EnclaveError {
                 internalState.error = error
@@ -296,6 +310,10 @@ public actor EnclaveStore {
             internalState.statusMessage = "Volatile Seed Purged"
 
         case .createContextualPersona(let label):
+            guard !internalState.isDependentLeaf else {
+                internalState.error = .rootAnchorRestricted
+                return
+            }
             do {
                 let seed = try await sessionManager.getUnlockedSeed()
                 let maxIndex = internalState.availablePersonas.map(\.index).max() ?? 1
@@ -400,6 +418,31 @@ public actor EnclaveStore {
 
         case .dismissDisclosureCard:
             internalState.pendingDisclosureCard = nil
+
+        case .importDependentBundle(let bundle):
+            let leafPersona = Persona(
+                level: 2,
+                index: 1,
+                didKey: bundle.did,
+                label: bundle.petname
+            )
+            internalState.isDependentLeaf = true
+            internalState.guardianDid = bundle.guardianDid
+            internalState.availablePersonas = [leafPersona]
+            internalState.activePersona = leafPersona
+            internalState.pendingDependentProposal = nil
+            internalState.status = .unlocked(expiresAt: nil)
+            internalState.statusMessage = "Delegated Leaf Provisioned"
+            internalState.error = nil
+            try? await preferencesStore.saveDependentLeafInfo(isDependent: true, guardianDid: bundle.guardianDid)
+            try? await personaCacheStore.saveCachedPersonas([leafPersona])
+
+        case .dismissDependentProposal:
+            internalState.pendingDependentProposal = nil
+
+        case .markVaultBackedUp:
+            internalState.isBackedUp = true
+            try? await preferencesStore.saveBackedUp(true)
         }
     }
     
@@ -408,13 +451,30 @@ public actor EnclaveStore {
         let isSimple = await preferencesStore.loadSimpleMode()
         let endpoints = await preferencesStore.loadRelayEndpoints()
         let activeRelay = endpoints.first ?? relayUrl
+        let backedUp = await preferencesStore.loadBackedUp()
+        let (isDependent, guardianDid) = await preferencesStore.loadDependentLeafInfo()
         
         internalState.unlockMode = unlockMode
         internalState.isSimpleMode = isSimple
         internalState.relayEndpoints = endpoints
         internalState.activeRelayUrl = activeRelay
+        internalState.isBackedUp = backedUp
+        internalState.isDependentLeaf = isDependent
+        internalState.guardianDid = guardianDid
         
         internalState.relayStatus = await relayProber.probe(relayUrl: activeRelay)
+        
+        if isDependent {
+            if let cached = try? await personaCacheStore.loadCachedPersonas(), !cached.isEmpty {
+                internalState.availablePersonas = cached
+                internalState.activePersona = cached.first!
+                internalState.status = .unlocked(expiresAt: nil)
+            } else {
+                internalState.status = .uninitialized
+            }
+            return
+        }
+        
         let hasSeed = await seedStore.hasStoredSeed()
         if !hasSeed {
             internalState.status = .uninitialized
@@ -472,6 +532,11 @@ public actor EnclaveStore {
         let buffer = SecureSeedBuffer(bytes: rawSeed)
         try await sessionManager.storeSeed(buffer, to: seedStore)
         try await loadPersonas(seed: buffer)
+        internalState.isBackedUp = false
+        internalState.isDependentLeaf = false
+        internalState.guardianDid = nil
+        try? await preferencesStore.saveBackedUp(false)
+        try? await preferencesStore.saveDependentLeafInfo(isDependent: false, guardianDid: nil)
         internalState.status = .unlocked(expiresAt: Date().addingTimeInterval(internalState.graceWindow.seconds))
         internalState.statusMessage = "Sovereign Enclave Created"
         internalState.error = nil
@@ -521,6 +586,11 @@ public actor EnclaveStore {
         }
 
         try await loadPersonas(seed: buffer)
+        internalState.isBackedUp = true
+        internalState.isDependentLeaf = false
+        internalState.guardianDid = nil
+        try? await preferencesStore.saveBackedUp(true)
+        try? await preferencesStore.saveDependentLeafInfo(isDependent: false, guardianDid: nil)
         internalState.status = .unlocked(expiresAt: Date().addingTimeInterval(internalState.graceWindow.seconds))
         internalState.statusMessage = "Paired Vault Manifest V2 Hydrated"
         internalState.error = nil

@@ -293,6 +293,7 @@ public struct DesktopPairingSheetView: View {
                                 .foregroundStyle(.white)
                                 .clipShape(RoundedRectangle(cornerRadius: 12))
                             }
+                            .keyboardShortcut(.defaultAction)
                             .disabled(isActionDisabled || isProcessing)
                             
                             if !showOfflineCard {
@@ -349,6 +350,7 @@ public struct DesktopPairingSheetView: View {
                         }
                     }
                     .foregroundStyle(EcosystemTheme.enclaveAccentViolet)
+                    .keyboardShortcut(.cancelAction)
                 }
             }
             .sheet(isPresented: $isShowingScanner) {
