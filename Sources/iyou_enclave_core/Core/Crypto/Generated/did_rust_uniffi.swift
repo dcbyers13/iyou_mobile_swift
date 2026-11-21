@@ -758,6 +758,170 @@ public func FfiConverterTypeMobilePairingSessionFfi_lower(_ value: MobilePairing
 }
 
 
+public struct PairedVaultManifestFfi {
+    public var rootSeed: Data
+    public var personas: [PairingManifestPersonaFfi]
+    public var contactsJson: [String]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(rootSeed: Data, personas: [PairingManifestPersonaFfi], contactsJson: [String]) {
+        self.rootSeed = rootSeed
+        self.personas = personas
+        self.contactsJson = contactsJson
+    }
+}
+
+
+
+extension PairedVaultManifestFfi: Equatable, Hashable {
+    public static func ==(lhs: PairedVaultManifestFfi, rhs: PairedVaultManifestFfi) -> Bool {
+        if lhs.rootSeed != rhs.rootSeed {
+            return false
+        }
+        if lhs.personas != rhs.personas {
+            return false
+        }
+        if lhs.contactsJson != rhs.contactsJson {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(rootSeed)
+        hasher.combine(personas)
+        hasher.combine(contactsJson)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePairedVaultManifestFfi: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PairedVaultManifestFfi {
+        return
+            try PairedVaultManifestFfi(
+                rootSeed: FfiConverterData.read(from: &buf), 
+                personas: FfiConverterSequenceTypePairingManifestPersonaFfi.read(from: &buf), 
+                contactsJson: FfiConverterSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PairedVaultManifestFfi, into buf: inout [UInt8]) {
+        FfiConverterData.write(value.rootSeed, into: &buf)
+        FfiConverterSequenceTypePairingManifestPersonaFfi.write(value.personas, into: &buf)
+        FfiConverterSequenceString.write(value.contactsJson, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePairedVaultManifestFfi_lift(_ buf: RustBuffer) throws -> PairedVaultManifestFfi {
+    return try FfiConverterTypePairedVaultManifestFfi.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePairedVaultManifestFfi_lower(_ value: PairedVaultManifestFfi) -> RustBuffer {
+    return FfiConverterTypePairedVaultManifestFfi.lower(value)
+}
+
+
+public struct PairingManifestPersonaFfi {
+    public var profileId: String
+    public var name: String
+    public var level: UInt32
+    public var derivationIndex: UInt32
+    public var active: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(profileId: String, name: String, level: UInt32, derivationIndex: UInt32, active: Bool) {
+        self.profileId = profileId
+        self.name = name
+        self.level = level
+        self.derivationIndex = derivationIndex
+        self.active = active
+    }
+}
+
+
+
+extension PairingManifestPersonaFfi: Equatable, Hashable {
+    public static func ==(lhs: PairingManifestPersonaFfi, rhs: PairingManifestPersonaFfi) -> Bool {
+        if lhs.profileId != rhs.profileId {
+            return false
+        }
+        if lhs.name != rhs.name {
+            return false
+        }
+        if lhs.level != rhs.level {
+            return false
+        }
+        if lhs.derivationIndex != rhs.derivationIndex {
+            return false
+        }
+        if lhs.active != rhs.active {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(profileId)
+        hasher.combine(name)
+        hasher.combine(level)
+        hasher.combine(derivationIndex)
+        hasher.combine(active)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePairingManifestPersonaFfi: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PairingManifestPersonaFfi {
+        return
+            try PairingManifestPersonaFfi(
+                profileId: FfiConverterString.read(from: &buf), 
+                name: FfiConverterString.read(from: &buf), 
+                level: FfiConverterUInt32.read(from: &buf), 
+                derivationIndex: FfiConverterUInt32.read(from: &buf), 
+                active: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PairingManifestPersonaFfi, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.profileId, into: &buf)
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterUInt32.write(value.level, into: &buf)
+        FfiConverterUInt32.write(value.derivationIndex, into: &buf)
+        FfiConverterBool.write(value.active, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePairingManifestPersonaFfi_lift(_ buf: RustBuffer) throws -> PairingManifestPersonaFfi {
+    return try FfiConverterTypePairingManifestPersonaFfi.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePairingManifestPersonaFfi_lower(_ value: PairingManifestPersonaFfi) -> RustBuffer {
+    return FfiConverterTypePairingManifestPersonaFfi.lower(value)
+}
+
+
 public struct SealedEnvelopeFfi {
     public var frameId: String
     public var deviceDid: String
@@ -837,6 +1001,104 @@ public func FfiConverterTypeSealedEnvelopeFfi_lift(_ buf: RustBuffer) throws -> 
 #endif
 public func FfiConverterTypeSealedEnvelopeFfi_lower(_ value: SealedEnvelopeFfi) -> RustBuffer {
     return FfiConverterTypeSealedEnvelopeFfi.lower(value)
+}
+
+
+public struct VerifiedDisclosureCardFfi {
+    public var issuerDid: String
+    public var trustTier: String
+    public var disclosedAliases: [String]
+    public var recipientDid: String
+    public var issuedAtEpoch: Int64
+    public var isValid: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(issuerDid: String, trustTier: String, disclosedAliases: [String], recipientDid: String, issuedAtEpoch: Int64, isValid: Bool) {
+        self.issuerDid = issuerDid
+        self.trustTier = trustTier
+        self.disclosedAliases = disclosedAliases
+        self.recipientDid = recipientDid
+        self.issuedAtEpoch = issuedAtEpoch
+        self.isValid = isValid
+    }
+}
+
+
+
+extension VerifiedDisclosureCardFfi: Equatable, Hashable {
+    public static func ==(lhs: VerifiedDisclosureCardFfi, rhs: VerifiedDisclosureCardFfi) -> Bool {
+        if lhs.issuerDid != rhs.issuerDid {
+            return false
+        }
+        if lhs.trustTier != rhs.trustTier {
+            return false
+        }
+        if lhs.disclosedAliases != rhs.disclosedAliases {
+            return false
+        }
+        if lhs.recipientDid != rhs.recipientDid {
+            return false
+        }
+        if lhs.issuedAtEpoch != rhs.issuedAtEpoch {
+            return false
+        }
+        if lhs.isValid != rhs.isValid {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(issuerDid)
+        hasher.combine(trustTier)
+        hasher.combine(disclosedAliases)
+        hasher.combine(recipientDid)
+        hasher.combine(issuedAtEpoch)
+        hasher.combine(isValid)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeVerifiedDisclosureCardFfi: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> VerifiedDisclosureCardFfi {
+        return
+            try VerifiedDisclosureCardFfi(
+                issuerDid: FfiConverterString.read(from: &buf), 
+                trustTier: FfiConverterString.read(from: &buf), 
+                disclosedAliases: FfiConverterSequenceString.read(from: &buf), 
+                recipientDid: FfiConverterString.read(from: &buf), 
+                issuedAtEpoch: FfiConverterInt64.read(from: &buf), 
+                isValid: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: VerifiedDisclosureCardFfi, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.issuerDid, into: &buf)
+        FfiConverterString.write(value.trustTier, into: &buf)
+        FfiConverterSequenceString.write(value.disclosedAliases, into: &buf)
+        FfiConverterString.write(value.recipientDid, into: &buf)
+        FfiConverterInt64.write(value.issuedAtEpoch, into: &buf)
+        FfiConverterBool.write(value.isValid, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeVerifiedDisclosureCardFfi_lift(_ buf: RustBuffer) throws -> VerifiedDisclosureCardFfi {
+    return try FfiConverterTypeVerifiedDisclosureCardFfi.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeVerifiedDisclosureCardFfi_lower(_ value: VerifiedDisclosureCardFfi) -> RustBuffer {
+    return FfiConverterTypeVerifiedDisclosureCardFfi.lower(value)
 }
 
 
@@ -957,6 +1219,105 @@ extension DidFfiError: Foundation.LocalizedError {
         String(reflecting: self)
     }
 }
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
+    typealias SwiftType = String?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterString.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterString.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceUInt32: FfiConverterRustBuffer {
+    typealias SwiftType = [UInt32]
+
+    public static func write(_ value: [UInt32], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterUInt32.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [UInt32] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [UInt32]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterUInt32.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
+    typealias SwiftType = [String]
+
+    public static func write(_ value: [String], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterString.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [String] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [String]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterString.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypePairingManifestPersonaFfi: FfiConverterRustBuffer {
+    typealias SwiftType = [PairingManifestPersonaFfi]
+
+    public static func write(_ value: [PairingManifestPersonaFfi], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypePairingManifestPersonaFfi.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PairingManifestPersonaFfi] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [PairingManifestPersonaFfi]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypePairingManifestPersonaFfi.read(from: &buf))
+        }
+        return seq
+    }
+}
 public func beginMobilePairing(frameId: String, deviceDid: String, deviceName: String, verificationCode: String)throws  -> MobilePairingSessionFfi {
     return try  FfiConverterTypeMobilePairingSessionFfi.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
     uniffi_did_rust_uniffi_fn_func_begin_mobile_pairing(
@@ -978,8 +1339,8 @@ public func buildPairingRelayEvent(frameId: String, mobileX25519PubHex: String, 
     )
 })
 }
-public func completeMobilePairing(sessionId: String, desktopX25519PubHex: String, desktopNonceHex: String, deviceDid: String, sealedPayload: String)throws  -> Data {
-    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
+public func completeMobilePairing(sessionId: String, desktopX25519PubHex: String, desktopNonceHex: String, deviceDid: String, sealedPayload: String)throws  -> PairedVaultManifestFfi {
+    return try  FfiConverterTypePairedVaultManifestFfi.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
     uniffi_did_rust_uniffi_fn_func_complete_mobile_pairing(
         FfiConverterString.lower(sessionId),
         FfiConverterString.lower(desktopX25519PubHex),
@@ -1013,6 +1374,16 @@ public func encryptPairingPayload(seed: Data, passphraseOrPin: String)throws  ->
     )
 })
 }
+public func exportVaultBackup(rootSeed: Data, personasJson: String, contactsJson: String, passphrase: String)throws  -> String {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
+    uniffi_did_rust_uniffi_fn_func_export_vault_backup(
+        FfiConverterData.lower(rootSeed),
+        FfiConverterString.lower(personasJson),
+        FfiConverterString.lower(contactsJson),
+        FfiConverterString.lower(passphrase),$0
+    )
+})
+}
 public func extractSealedEnvelopeFromRelayEvent(eventJson: String)throws  -> SealedEnvelopeFfi {
     return try  FfiConverterTypeSealedEnvelopeFfi.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
     uniffi_did_rust_uniffi_fn_func_extract_sealed_envelope_from_relay_event(
@@ -1026,10 +1397,28 @@ public func generateRootSeed() -> Data {
     )
 })
 }
+public func importVaultBackup(backupPayload: String, passphrase: String)throws  -> PairedVaultManifestFfi {
+    return try  FfiConverterTypePairedVaultManifestFfi.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
+    uniffi_did_rust_uniffi_fn_func_import_vault_backup(
+        FfiConverterString.lower(backupPayload),
+        FfiConverterString.lower(passphrase),$0
+    )
+})
+}
 public func parseAirlockInvite(inviteToken: String)throws  -> AirlockInviteFfi {
     return try  FfiConverterTypeAirlockInviteFfi.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
     uniffi_did_rust_uniffi_fn_func_parse_airlock_invite(
         FfiConverterString.lower(inviteToken),$0
+    )
+})
+}
+public func signDisclosureCard(rootSeed: Data, trustTier: String, disclosedIndices: [UInt32], recipientDid: String?)throws  -> String {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
+    uniffi_did_rust_uniffi_fn_func_sign_disclosure_card(
+        FfiConverterData.lower(rootSeed),
+        FfiConverterString.lower(trustTier),
+        FfiConverterSequenceUInt32.lower(disclosedIndices),
+        FfiConverterOptionString.lower(recipientDid),$0
     )
 })
 }
@@ -1048,6 +1437,13 @@ public func unwrapSeedWithPassphrase(wrappedJson: String, passphrase: String)thr
     uniffi_did_rust_uniffi_fn_func_unwrap_seed_with_passphrase(
         FfiConverterString.lower(wrappedJson),
         FfiConverterString.lower(passphrase),$0
+    )
+})
+}
+public func verifyDisclosureCard(cardJson: String)throws  -> VerifiedDisclosureCardFfi {
+    return try  FfiConverterTypeVerifiedDisclosureCardFfi.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
+    uniffi_did_rust_uniffi_fn_func_verify_disclosure_card(
+        FfiConverterString.lower(cardJson),$0
     )
 })
 }
@@ -1088,7 +1484,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_did_rust_uniffi_checksum_func_build_pairing_relay_event() != 55244) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_did_rust_uniffi_checksum_func_complete_mobile_pairing() != 14234) {
+    if (uniffi_did_rust_uniffi_checksum_func_complete_mobile_pairing() != 15058) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_did_rust_uniffi_checksum_func_decrypt_pairing_payload() != 31607) {
@@ -1100,19 +1496,31 @@ private let initializationResult: InitializationResult = {
     if (uniffi_did_rust_uniffi_checksum_func_encrypt_pairing_payload() != 1889) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_did_rust_uniffi_checksum_func_export_vault_backup() != 22283) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_did_rust_uniffi_checksum_func_extract_sealed_envelope_from_relay_event() != 64680) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_did_rust_uniffi_checksum_func_generate_root_seed() != 4786) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_did_rust_uniffi_checksum_func_import_vault_backup() != 36030) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_did_rust_uniffi_checksum_func_parse_airlock_invite() != 34833) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_did_rust_uniffi_checksum_func_sign_disclosure_card() != 21777) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_did_rust_uniffi_checksum_func_sign_oob_challenge_vp() != 40921) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_did_rust_uniffi_checksum_func_unwrap_seed_with_passphrase() != 4729) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_did_rust_uniffi_checksum_func_verify_disclosure_card() != 61458) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_did_rust_uniffi_checksum_func_verify_presentation() != 22547) {

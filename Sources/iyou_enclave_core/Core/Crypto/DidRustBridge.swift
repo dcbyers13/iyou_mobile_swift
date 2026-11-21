@@ -38,7 +38,24 @@ public protocol DidRustBridgeProtocol: Sendable {
         desktopNonceHex: String,
         deviceDid: String,
         sealedPayload: String
-    ) throws -> [UInt8]
+    ) throws -> PairedVaultManifestFfi
+    func signDisclosureCard(
+        rootSeed: SecureSeedBuffer,
+        trustTier: String,
+        disclosedIndices: [UInt32],
+        recipientDid: String?
+    ) throws -> String
+    func verifyDisclosureCard(cardJson: String) throws -> VerifiedDisclosureCardFfi
+    func exportVaultBackup(
+        rootSeed: SecureSeedBuffer,
+        personasJson: String,
+        contactsJson: String,
+        passphrase: String
+    ) throws -> String
+    func importVaultBackup(
+        backupPayload: String,
+        passphrase: String
+    ) throws -> PairedVaultManifestFfi
     func wrapSeedWithPassphrase(seed: [UInt8], passphrase: String) throws -> String
     func unwrapSeedWithPassphrase(wrappedJson: String, passphrase: String) throws -> [UInt8]
 }
@@ -187,8 +204,69 @@ public final class DeterministicMockDidRustBridge: DidRustBridgeProtocol {
         desktopNonceHex: String,
         deviceDid: String,
         sealedPayload: String
-    ) throws -> [UInt8] {
-        return generateRootSeed()
+    ) throws -> PairedVaultManifestFfi {
+        return PairedVaultManifestFfi(
+            rootSeed: Data(generateRootSeed()),
+            personas: [],
+            contactsJson: []
+        )
+    }
+
+    public func signDisclosureCard(
+        rootSeed: SecureSeedBuffer,
+        trustTier: String,
+        disclosedIndices: [UInt32],
+        recipientDid: String?
+    ) throws -> String {
+        guard rootSeed.isValid else { throw EnclaveError.sessionLocked }
+        let issuerDid = "did:key:z6MkMockIssuer\(trustTier)"
+        let aliases = disclosedIndices.map { "did:key:z6MkMockAlias\($0)" }
+        let card = [
+            "id": "urn:uuid:\(UUID().uuidString)",
+            "issuer": issuerDid,
+            "trustTier": trustTier,
+            "disclosedAliases": aliases,
+            "recipientDid": recipientDid ?? "",
+            "proof": ["proofValue": String(repeating: "0", count: 64)]
+        ] as [String: Any]
+        let data = try JSONSerialization.data(withJSONObject: card)
+        return String(data: data, encoding: .utf8) ?? "{}"
+    }
+
+    public func verifyDisclosureCard(cardJson: String) throws -> VerifiedDisclosureCardFfi {
+        return VerifiedDisclosureCardFfi(
+            issuerDid: "did:key:z6MkMockIssuer",
+            trustTier: "Level0",
+            disclosedAliases: ["did:key:z6MkMockAlias1", "did:key:z6MkMockAlias2"],
+            recipientDid: "",
+            issuedAtEpoch: Int64(Date().timeIntervalSince1970),
+            isValid: true
+        )
+    }
+
+    public func exportVaultBackup(
+        rootSeed: SecureSeedBuffer,
+        personasJson: String,
+        contactsJson: String,
+        passphrase: String
+    ) throws -> String {
+        guard rootSeed.isValid else { throw EnclaveError.sessionLocked }
+        guard passphrase.count >= 6 else { throw EnclaveError.cryptoBridgeFailed("PIN/Passphrase must be at least 6 characters") }
+        let seedBytes = try rootSeed.copyBytes()
+        let b64 = Data(seedBytes).base64EncodedString()
+        return "{\"format\":\"iyoubackup\",\"ver\":1,\"kdf\":\"mock\",\"salt_b64\":\"bW9jaw==\",\"nonce_b64\":\"bW9jaw==\",\"ct_b64\":\"\(b64)\"}"
+    }
+
+    public func importVaultBackup(
+        backupPayload: String,
+        passphrase: String
+    ) throws -> PairedVaultManifestFfi {
+        guard !passphrase.isEmpty else { throw EnclaveError.pairingDecryptionFailed("Passphrase required") }
+        return PairedVaultManifestFfi(
+            rootSeed: Data(generateRootSeed()),
+            personas: [],
+            contactsJson: []
+        )
     }
 
     public func wrapSeedWithPassphrase(seed: [UInt8], passphrase: String) throws -> String {

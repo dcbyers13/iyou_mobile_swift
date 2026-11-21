@@ -8,6 +8,7 @@ public struct ContactsListView: View {
     @State private var contacts: [PeerContact] = []
     @State private var searchQuery: String = ""
     @State private var isShowingAddSheet: Bool = false
+    @State private var isShowingShareCardSheet: Bool = false
     @State private var isShowingExportAlert: Bool = false
     @State private var exportedJsonString: String = ""
     
@@ -55,7 +56,12 @@ public struct ContactsListView: View {
                     } else {
                         List {
                             ForEach(filteredContacts) { contact in
-                                ContactRowView(contact: contact)
+                                ContactRowView(contact: contact, onRevoke: {
+                                    Task {
+                                        try? await env.contactStore.revokeContact(peerId: contact.peerId)
+                                        await loadContacts()
+                                    }
+                                })
                                     .listRowBackground(EcosystemTheme.cardBackground)
                                     .listRowSeparatorTint(EcosystemTheme.cardBorder)
                             }
@@ -81,6 +87,14 @@ public struct ContactsListView: View {
                 ToolbarItem(placement: .primaryAction) {
                     HStack(spacing: 16) {
                         Button {
+                            onShareIdentityCardTapped()
+                        } label: {
+                            Image(systemName: "person.text.rectangle")
+                        }
+                        .foregroundStyle(EcosystemTheme.enclaveAccentViolet)
+                        .accessibilityLabel("Share Identity Card")
+
+                        Button {
                             exportContacts()
                         } label: {
                             Image(systemName: "square.and.arrow.up")
@@ -98,6 +112,11 @@ public struct ContactsListView: View {
             }
             .task {
                 await loadContacts()
+            }
+            .sheet(isPresented: $isShowingShareCardSheet) {
+                ShareIdentityCardSheet()
+                    .environment(env)
+                    .preferredColorScheme(.dark)
             }
             .sheet(isPresented: $isShowingAddSheet) {
                 AddContactSheet(onContactAdded: {
@@ -148,10 +167,22 @@ public struct ContactsListView: View {
             }
         }
     }
+    
+    private func onShareIdentityCardTapped() {
+        Task {
+            if !env.state.isUnlocked {
+                await env.handleIntent(.unlockEnclave)
+            }
+            if env.state.isUnlocked {
+                isShowingShareCardSheet = true
+            }
+        }
+    }
 }
 
 private struct ContactRowView: View {
     let contact: PeerContact
+    var onRevoke: (() -> Void)? = nil
     
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -163,14 +194,24 @@ private struct ContactRowView: View {
                 
                 Spacer()
                 
-                // Trust Tier Badge
-                Text(contact.trustLevel.badge)
-                    .font(.system(size: 9, weight: .bold))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(trustBadgeColor.opacity(0.2))
-                    .foregroundStyle(trustBadgeColor)
-                    .clipShape(Capsule())
+                if contact.isRevoked {
+                    Text("Revoked")
+                        .font(.system(size: 9, weight: .bold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(EcosystemTheme.enclaveRose.opacity(0.2))
+                        .foregroundStyle(EcosystemTheme.enclaveRose)
+                        .clipShape(Capsule())
+                } else {
+                    // Trust Tier Badge
+                    Text(contact.trustLevel.badge)
+                        .font(.system(size: 9, weight: .bold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(trustBadgeColor.opacity(0.2))
+                        .foregroundStyle(trustBadgeColor)
+                        .clipShape(Capsule())
+                }
                 
                 if contact.isMutual {
                     Image(systemName: "arrow.left.arrow.right.circle.fill")
@@ -183,8 +224,23 @@ private struct ContactRowView: View {
                 .font(.system(.caption2, design: .monospaced))
                 .foregroundStyle(EcosystemTheme.textSecondary)
                 .lineLimit(1)
+            
+            // Subtle caption noting offline trust anchor
+            Text("Level 0 is an offline trust anchor while messaging routes to Level 1.")
+                .font(.system(size: 9))
+                .foregroundStyle(EcosystemTheme.textMuted)
+                .padding(.top, 1)
         }
         .padding(.vertical, 4)
+        .contextMenu {
+            if !contact.isRevoked {
+                Button(role: .destructive) {
+                    onRevoke?()
+                } label: {
+                    Label("Revoke Trust", systemImage: "xmark.shield")
+                }
+            }
+        }
     }
     
     private var trustBadgeColor: Color {

@@ -5,6 +5,7 @@ public protocol ContactStoreProtocol: Sendable {
     func listContacts() async -> [PeerContact]
     func addContact(_ contact: PeerContact) async throws
     func removeContact(peerId: String) async throws
+    func revokeContact(peerId: String) async throws
     func mutualContacts() async -> [PeerContact]
     func contact(for peerId: String) async -> PeerContact?
     func importContactsJson(_ data: Data) async throws -> Int
@@ -57,6 +58,15 @@ public actor ContactStore: ContactStoreProtocol {
         let norm = peerId.trimmingCharacters(in: .whitespacesAndNewlines)
         contacts.removeAll { $0.peerId == norm }
         try persist()
+    }
+    
+    public func revokeContact(peerId: String) throws {
+        let norm = peerId.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let idx = contacts.firstIndex(where: { $0.peerId == norm }) {
+            contacts[idx].revokedAt = Int64(Date().timeIntervalSince1970)
+            contacts[idx].updatedAt = Int64(Date().timeIntervalSince1970)
+            try persist()
+        }
     }
     
     public func importContactsJson(_ data: Data) throws -> Int {

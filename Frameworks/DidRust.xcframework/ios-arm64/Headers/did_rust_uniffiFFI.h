@@ -281,6 +281,11 @@ RustBuffer uniffi_did_rust_uniffi_fn_func_derive_persona(RustBuffer root_seed, u
 RustBuffer uniffi_did_rust_uniffi_fn_func_encrypt_pairing_payload(RustBuffer seed, RustBuffer passphrase_or_pin, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_EXPORT_VAULT_BACKUP
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_EXPORT_VAULT_BACKUP
+RustBuffer uniffi_did_rust_uniffi_fn_func_export_vault_backup(RustBuffer root_seed, RustBuffer personas_json, RustBuffer contacts_json, RustBuffer passphrase, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_EXTRACT_SEALED_ENVELOPE_FROM_RELAY_EVENT
 #define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_EXTRACT_SEALED_ENVELOPE_FROM_RELAY_EVENT
 RustBuffer uniffi_did_rust_uniffi_fn_func_extract_sealed_envelope_from_relay_event(RustBuffer event_json, RustCallStatus *_Nonnull out_status
@@ -292,9 +297,19 @@ RustBuffer uniffi_did_rust_uniffi_fn_func_generate_root_seed(RustCallStatus *_No
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_IMPORT_VAULT_BACKUP
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_IMPORT_VAULT_BACKUP
+RustBuffer uniffi_did_rust_uniffi_fn_func_import_vault_backup(RustBuffer backup_payload, RustBuffer passphrase, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_PARSE_AIRLOCK_INVITE
 #define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_PARSE_AIRLOCK_INVITE
 RustBuffer uniffi_did_rust_uniffi_fn_func_parse_airlock_invite(RustBuffer invite_token, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_SIGN_DISCLOSURE_CARD
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_SIGN_DISCLOSURE_CARD
+RustBuffer uniffi_did_rust_uniffi_fn_func_sign_disclosure_card(RustBuffer root_seed, RustBuffer trust_tier, RustBuffer disclosed_indices, RustBuffer recipient_did, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_SIGN_OOB_CHALLENGE_VP
@@ -305,6 +320,11 @@ RustBuffer uniffi_did_rust_uniffi_fn_func_sign_oob_challenge_vp(RustBuffer root_
 #ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_UNWRAP_SEED_WITH_PASSPHRASE
 #define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_UNWRAP_SEED_WITH_PASSPHRASE
 RustBuffer uniffi_did_rust_uniffi_fn_func_unwrap_seed_with_passphrase(RustBuffer wrapped_json, RustBuffer passphrase, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_VERIFY_DISCLOSURE_CARD
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_VERIFY_DISCLOSURE_CARD
+RustBuffer uniffi_did_rust_uniffi_fn_func_verify_disclosure_card(RustBuffer card_json, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_VERIFY_PRESENTATION
@@ -633,6 +653,12 @@ uint16_t uniffi_did_rust_uniffi_checksum_func_encrypt_pairing_payload(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_EXPORT_VAULT_BACKUP
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_EXPORT_VAULT_BACKUP
+uint16_t uniffi_did_rust_uniffi_checksum_func_export_vault_backup(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_EXTRACT_SEALED_ENVELOPE_FROM_RELAY_EVENT
 #define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_EXTRACT_SEALED_ENVELOPE_FROM_RELAY_EVENT
 uint16_t uniffi_did_rust_uniffi_checksum_func_extract_sealed_envelope_from_relay_event(void
@@ -645,9 +671,21 @@ uint16_t uniffi_did_rust_uniffi_checksum_func_generate_root_seed(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_IMPORT_VAULT_BACKUP
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_IMPORT_VAULT_BACKUP
+uint16_t uniffi_did_rust_uniffi_checksum_func_import_vault_backup(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_PARSE_AIRLOCK_INVITE
 #define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_PARSE_AIRLOCK_INVITE
 uint16_t uniffi_did_rust_uniffi_checksum_func_parse_airlock_invite(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_SIGN_DISCLOSURE_CARD
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_SIGN_DISCLOSURE_CARD
+uint16_t uniffi_did_rust_uniffi_checksum_func_sign_disclosure_card(void
     
 );
 #endif
@@ -660,6 +698,12 @@ uint16_t uniffi_did_rust_uniffi_checksum_func_sign_oob_challenge_vp(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_UNWRAP_SEED_WITH_PASSPHRASE
 #define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_UNWRAP_SEED_WITH_PASSPHRASE
 uint16_t uniffi_did_rust_uniffi_checksum_func_unwrap_seed_with_passphrase(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_VERIFY_DISCLOSURE_CARD
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_VERIFY_DISCLOSURE_CARD
+uint16_t uniffi_did_rust_uniffi_checksum_func_verify_disclosure_card(void
     
 );
 #endif

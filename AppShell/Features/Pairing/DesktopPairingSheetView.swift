@@ -478,7 +478,7 @@ public struct DesktopPairingSheetView: View {
             
             let sealedJson = "{\"frame_id\":\"\(sealedEnvelope.frameId)\",\"device_did\":\"\(sealedEnvelope.deviceDid)\",\"iv_b64\":\"\(sealedEnvelope.ivB64)\",\"ciphertext_b64\":\"\(sealedEnvelope.ciphertextB64)\"}"
             
-            let decryptedBytes = try env.cryptoBridge.completeMobilePairing(
+            let manifest = try env.cryptoBridge.completeMobilePairing(
                 sessionId: session.sessionId,
                 desktopX25519PubHex: frame.desktopX25519Hex,
                 desktopNonceHex: frame.nonceHex,
@@ -486,7 +486,7 @@ public struct DesktopPairingSheetView: View {
                 sealedPayload: sealedJson
             )
             
-            await sealDecryptedSeed(bytes: decryptedBytes)
+            await sealDecryptedManifest(manifest)
         } catch {
             isProcessing = false
             statusMessage = nil
@@ -517,14 +517,14 @@ public struct DesktopPairingSheetView: View {
                     ? env.state.activePersona.didKey
                     : "did:key:z6MkuMobileCompanion"
                 
-                let decryptedBytes = try env.cryptoBridge.completeMobilePairing(
+                let manifest = try env.cryptoBridge.completeMobilePairing(
                     sessionId: session.sessionId,
                     desktopX25519PubHex: frame.desktopX25519Hex,
                     desktopNonceHex: frame.nonceHex,
                     deviceDid: tempDid,
                     sealedPayload: sealedPayload.trimmingCharacters(in: .whitespacesAndNewlines)
                 )
-                await sealDecryptedSeed(bytes: decryptedBytes)
+                await sealDecryptedManifest(manifest)
             } catch {
                 isProcessing = false
                 statusMessage = nil
@@ -541,6 +541,21 @@ public struct DesktopPairingSheetView: View {
             isProcessing = false
             statusMessage = nil
             localError = error.localizedDescription
+        }
+    }
+    
+    private func sealDecryptedManifest(_ manifest: PairedVaultManifestFfi) async {
+        statusMessage = "Sealing into Hardware Keychain & hydrating manifest..."
+        do {
+            try await env.store.importManifest(manifest)
+            env.state = await env.store.getState()
+            isProcessing = false
+            statusMessage = nil
+            dismiss()
+        } catch {
+            isProcessing = false
+            statusMessage = nil
+            localError = "Failed to import manifest: \(error.localizedDescription)"
         }
     }
     

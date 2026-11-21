@@ -48,6 +48,34 @@ pub struct SealedEnvelopeFfi {
     pub ciphertext_b64: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PairingManifestPersonaFfi {
+    pub profile_id: String,
+    pub name: String,
+    pub level: u32,
+    pub derivation_index: u32,
+    pub active: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PairedVaultManifestFfi {
+    pub root_seed: Vec<u8>,
+    pub personas: Vec<PairingManifestPersonaFfi>,
+    pub contacts_json: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VerifiedDisclosureCardFfi {
+    pub issuer_did: String,
+    pub trust_tier: String,
+    pub disclosed_aliases: Vec<String>,
+    pub recipient_did: String,
+    pub issued_at_epoch: i64,
+    pub is_valid: bool,
+}
+
+pub const BACKUP_HKDF_INFO: &[u8] = b"iyou-mobile/backup-vault/v1";
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum DidFfiError {
     InvalidSeedLength,
@@ -440,6 +468,15 @@ pub fn decrypt_pairing_payload(
         .map_err(|_| DidFfiError::DecryptionFailed)?;
 
     if decrypted.len() != 32 {
+        if let Ok(manifest_val) = serde_json::from_slice::<Value>(&decrypted) {
+            if let Some(seed_hex) = manifest_val.get("root_seed_hex").and_then(|v| v.as_str()) {
+                if let Ok(seed_bytes) = hex::decode(seed_hex) {
+                    if seed_bytes.len() == 32 {
+                        return Ok(seed_bytes);
+                    }
+                }
+            }
+        }
         return Err(DidFfiError::InvalidSeedLength);
     }
 
@@ -824,7 +861,7 @@ pub fn complete_mobile_pairing(
     desktop_nonce_hex: String,
     device_did: String,
     sealed_payload: String,
-) -> Result<Vec<u8>, DidFfiError> {
+) -> Result<PairedVaultManifestFfi, DidFfiError> {
     let secret_bytes = consume_mobile_session(session_id.trim())
         .ok_or(DidFfiError::DecryptionFailed)?;
     let secret = StaticSecret::from(*secret_bytes);
@@ -875,11 +912,430 @@ pub fn complete_mobile_pairing(
         )
         .map_err(|_| DidFfiError::DecryptionFailed)?;
 
+    // Detect whether decrypted plaintext is a PairingManifestV2 JSON or legacy raw 32-byte seed
+    if let Ok(manifest_val) = serde_json::from_slice::<Value>(&decrypted) {
+        if manifest_val.get("ver").and_then(|v| v.as_u64()) == Some(2) || manifest_val.get("root_seed_hex").is_some() {
+            let seed_hex = manifest_val
+                .get("root_seed_hex")
+                .and_then(|v| v.as_str())
+                .ok_or(DidFfiError::InvalidPayload)?;
+            let seed_bytes = hex::decode(seed_hex).map_err(|_| DidFfiError::InvalidPayload)?;
+            if seed_bytes.len() != 32 {
+                return Err(DidFfiError::InvalidSeedLength);
+            }
+
+            let mut personas = Vec::new();
+            if let Some(arr) = manifest_val.get("personas").and_then(|v| v.as_array()) {
+                for item in arr {
+                    let profile_id = item.get("profile_id").or_else(|| item.get("id")).and_then(|v| v.as_str()).unwrap_or("").to_string();
+                    let name = item.get("name").or_else(|| item.get("label")).or_else(|| item.get("profile_name")).and_then(|v| v.as_str()).unwrap_or("").to_string();
+                    let level = item.get("level").and_then(|v| v.as_u64()).unwrap_or(2) as u32;
+                    let derivation_index = item.get("derivation_index").or_else(|| item.get("index")).and_then(|v| v.as_u64()).unwrap_or(2) as u32;
+                    let active = item.get("active").and_then(|v| v.as_bool()).unwrap_or(false);
+                    personas.push(PairingManifestPersonaFfi {
+                        profile_id,
+                        name,
+                        level,
+                        derivation_index,
+                        active,
+                    });
+                }
+            }
+
+            let mut contacts_json = Vec::new();
+            if let Some(arr) = manifest_val.get("contacts").and_then(|v| v.as_array()) {
+                for item in arr {
+                    if let Ok(s) = serde_json::to_string(item) {
+                        contacts_json.push(s);
+                    }
+                }
+            }
+
+            return Ok(PairedVaultManifestFfi {
+                root_seed: seed_bytes,
+                personas,
+                contacts_json,
+            });
+        }
+    }
+
     if decrypted.len() != 32 {
         return Err(DidFfiError::InvalidSeedLength);
     }
 
-    Ok(decrypted)
+    Ok(PairedVaultManifestFfi {
+        root_seed: decrypted,
+        personas: Vec::new(),
+        contacts_json: Vec::new(),
+    })
+}
+
+pub fn sign_disclosure_card(
+    root_seed: Vec<u8>,
+    trust_tier: String,
+    disclosed_indices: Vec<u32>,
+    recipient_did: Option<String>,
+) -> Result<String, DidFfiError> {
+    let root_seed = Zeroizing::new(root_seed);
+    if root_seed.len() != 32 {
+        return Err(DidFfiError::InvalidSeedLength);
+    }
+    let mut seed_arr = Zeroizing::new([0u8; 32]);
+    seed_arr.copy_from_slice(&root_seed);
+
+    let norm_tier = trust_tier.trim();
+    let signing_index = match norm_tier {
+        "Level0" => 0u32,
+        "Level0_5" => 1u32,
+        _ => return Err(DidFfiError::InvalidPayload),
+    };
+
+    // Derive the signing key and issuer DID
+    let (issuer_did, priv_bytes) = did_rust::crypto::derive_ed25519_did(&seed_arr, signing_index)
+        .map_err(|_| DidFfiError::DerivationFailed)?;
+    let priv_bytes = Zeroizing::new(priv_bytes);
+    let signing_key = SigningKey::from_bytes(&priv_bytes);
+
+    // Derive the disclosed personas (aliases)
+    let mut disclosed_aliases = Vec::new();
+    for &idx in &disclosed_indices {
+        if norm_tier == "Level0_5" && idx == 0 {
+            // Level 0.5 must NEVER disclose Level 0
+            continue;
+        }
+        let (alias_did, _) = did_rust::crypto::derive_ed25519_did(&seed_arr, idx)
+            .map_err(|_| DidFfiError::DerivationFailed)?;
+        disclosed_aliases.push(alias_did);
+    }
+
+    let now_epoch = chrono::Utc::now().timestamp();
+    let now_str = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let card_id = format!("urn:uuid:{}", uuid::Uuid::new_v4());
+
+    let recipient = recipient_did.as_deref().unwrap_or("").trim().to_string();
+
+    let mut payload_map = serde_json::Map::new();
+    payload_map.insert(
+        "@context".to_string(),
+        json!(["https://www.w3.org/2018/credentials/v1"]),
+    );
+    payload_map.insert("id".to_string(), json!(card_id));
+    payload_map.insert(
+        "type".to_string(),
+        json!(["VerifiableCredential", "ProjectZeroDisclosureCard"]),
+    );
+    payload_map.insert("issuer".to_string(), json!(issuer_did));
+    payload_map.insert("issuanceDate".to_string(), json!(now_str));
+    payload_map.insert("issuedAtEpoch".to_string(), json!(now_epoch));
+    payload_map.insert("trustTier".to_string(), json!(norm_tier));
+
+    let mut subject_map = serde_json::Map::new();
+    subject_map.insert("id".to_string(), json!(issuer_did));
+    subject_map.insert("disclosedAliases".to_string(), json!(disclosed_aliases));
+    if !recipient.is_empty() {
+        subject_map.insert("recipientDid".to_string(), json!(recipient));
+    }
+    payload_map.insert("credentialSubject".to_string(), Value::Object(subject_map));
+
+    let payload_val = Value::Object(payload_map);
+    let canonical_bytes = did_rust::canonical::canonicalize_json(&payload_val)
+        .map_err(|_| DidFfiError::SigningFailed)?;
+
+    let signature = signing_key.sign(&canonical_bytes);
+    let sig_hex = hex::encode(signature.to_bytes());
+
+    let proof = json!({
+        "type": "Ed25519Signature2020",
+        "created": now_str,
+        "verificationMethod": format!("{}#{}", issuer_did, issuer_did),
+        "proofPurpose": "assertionMethod",
+        "proofValue": sig_hex,
+    });
+
+    let mut full_card = payload_val;
+    full_card
+        .as_object_mut()
+        .ok_or(DidFfiError::InternalError)?
+        .insert("proof".to_string(), proof);
+
+    serde_json::to_string(&full_card).map_err(|_| DidFfiError::InternalError)
+}
+
+pub fn verify_disclosure_card(card_json: String) -> Result<VerifiedDisclosureCardFfi, DidFfiError> {
+    let trimmed = card_json.trim();
+    let raw_json = if let Some(q_idx) = trimmed.find('?') {
+        let query = &trimmed[q_idx + 1..];
+        let mut card_str = String::new();
+        for pair in query.split('&') {
+            if let Some((k, v)) = pair.split_once('=') {
+                if k == "card" || k == "data" {
+                    if let Ok(decoded) = percent_decode(v) {
+                        card_str = decoded;
+                    } else {
+                        card_str = v.to_string();
+                    }
+                }
+            }
+        }
+        if card_str.is_empty() {
+            trimmed.to_string()
+        } else {
+            card_str
+        }
+    } else {
+        trimmed.to_string()
+    };
+
+    let card_val: Value = serde_json::from_str(&raw_json).map_err(|_| DidFfiError::InvalidPayload)?;
+    let obj = card_val.as_object().ok_or(DidFfiError::InvalidPayload)?;
+
+    let issuer = obj
+        .get("issuer")
+        .and_then(|v| v.as_str())
+        .ok_or(DidFfiError::InvalidPayload)?;
+
+    let trust_tier = obj
+        .get("trustTier")
+        .or_else(|| obj.get("trust_tier"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("Level1")
+        .to_string();
+
+    let issued_at_epoch = obj
+        .get("issuedAtEpoch")
+        .or_else(|| obj.get("issued_at_epoch"))
+        .and_then(|v| v.as_i64())
+        .unwrap_or_else(|| chrono::Utc::now().timestamp());
+
+    let subject = obj
+        .get("credentialSubject")
+        .and_then(|v| v.as_object())
+        .ok_or(DidFfiError::InvalidPayload)?;
+
+    let mut disclosed_aliases = Vec::new();
+    if let Some(arr) = subject
+        .get("disclosedAliases")
+        .or_else(|| subject.get("disclosed_aliases"))
+        .and_then(|v| v.as_array())
+    {
+        for item in arr {
+            if let Some(s) = item.as_str() {
+                disclosed_aliases.push(s.to_string());
+            }
+        }
+    }
+
+    let recipient_did = subject
+        .get("recipientDid")
+        .or_else(|| subject.get("recipient_did"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+
+    let proof = obj
+        .get("proof")
+        .and_then(|v| v.as_object())
+        .ok_or(DidFfiError::InvalidPayload)?;
+
+    let proof_value = proof
+        .get("proofValue")
+        .or_else(|| proof.get("signatureValue"))
+        .and_then(|v| v.as_str())
+        .ok_or(DidFfiError::InvalidPayload)?;
+
+    if !issuer.starts_with("did:key:z") {
+        return Err(DidFfiError::InvalidPayload);
+    }
+    let b58 = &issuer[9..];
+    let decoded = bs58::decode(b58)
+        .into_vec()
+        .map_err(|_| DidFfiError::InvalidPayload)?;
+    if decoded.len() != 34 || decoded[0] != 0xed || decoded[1] != 0x01 {
+        return Err(DidFfiError::InvalidPayload);
+    }
+    let mut pk_bytes = [0u8; 32];
+    pk_bytes.copy_from_slice(&decoded[2..34]);
+    let verifying_key = VerifyingKey::from_bytes(&pk_bytes)
+        .map_err(|_| DidFfiError::VerificationFailed)?;
+
+    let sig_bytes = hex::decode(proof_value).map_err(|_| DidFfiError::VerificationFailed)?;
+    if sig_bytes.len() != 64 {
+        return Err(DidFfiError::VerificationFailed);
+    }
+    let mut sig_arr = [0u8; 64];
+    sig_arr.copy_from_slice(&sig_bytes);
+    let signature = Signature::from_bytes(&sig_arr);
+
+    // Canonicalize payload without proof
+    let mut payload_map = serde_json::Map::new();
+    for (k, v) in obj.iter() {
+        if k != "proof" {
+            payload_map.insert(k.clone(), v.clone());
+        }
+    }
+    let canonical_bytes = did_rust::canonical::canonicalize_json(&Value::Object(payload_map))
+        .map_err(|_| DidFfiError::VerificationFailed)?;
+
+    verifying_key
+        .verify(&canonical_bytes, &signature)
+        .map_err(|_| DidFfiError::VerificationFailed)?;
+
+    Ok(VerifiedDisclosureCardFfi {
+        issuer_did: issuer.to_string(),
+        trust_tier,
+        disclosed_aliases,
+        recipient_did,
+        issued_at_epoch,
+        is_valid: true,
+    })
+}
+
+pub fn export_vault_backup(
+    root_seed: Vec<u8>,
+    personas_json: String,
+    contacts_json: String,
+    passphrase: String,
+) -> Result<String, DidFfiError> {
+    let root_seed = Zeroizing::new(root_seed);
+    if root_seed.len() != 32 {
+        return Err(DidFfiError::InvalidSeedLength);
+    }
+    let pin = passphrase.trim();
+    if pin.len() < 6 {
+        return Err(DidFfiError::InvalidPayload);
+    }
+
+    let personas_val: Value = serde_json::from_str(personas_json.trim()).unwrap_or(json!([]));
+    let contacts_val: Value = serde_json::from_str(contacts_json.trim()).unwrap_or(json!([]));
+
+    let manifest = json!({
+        "ver": 2,
+        "type": "iyou-vault-backup/v1",
+        "root_seed_hex": hex::encode(&*root_seed),
+        "personas": personas_val,
+        "contacts": contacts_val,
+        "exported_at": chrono::Utc::now().timestamp(),
+    });
+
+    let manifest_bytes = serde_json::to_vec(&manifest).map_err(|_| DidFfiError::InternalError)?;
+
+    let mut salt = [0u8; 16];
+    rand::rngs::OsRng.fill_bytes(&mut salt);
+
+    let hk = Hkdf::<Sha256>::new(Some(&salt), pin.as_bytes());
+    let mut key = Zeroizing::new([0u8; 32]);
+    hk.expand(BACKUP_HKDF_INFO, key.as_mut_slice())
+        .map_err(|_| DidFfiError::InternalError)?;
+
+    let mut nonce_bytes = [0u8; 12];
+    rand::rngs::OsRng.fill_bytes(&mut nonce_bytes);
+
+    let cipher = Aes256Gcm::new_from_slice(key.as_slice())
+        .map_err(|_| DidFfiError::InternalError)?;
+    let nonce = Nonce::from_slice(&nonce_bytes);
+
+    let ciphertext = cipher
+        .encrypt(
+            nonce,
+            Payload {
+                msg: &manifest_bytes,
+                aad: BACKUP_HKDF_INFO,
+            },
+        )
+        .map_err(|_| DidFfiError::InternalError)?;
+
+    let envelope = json!({
+        "format": "iyoubackup",
+        "ver": 1,
+        "kdf": "hkdf-sha256",
+        "salt_b64": base64.encode(salt),
+        "nonce_b64": base64.encode(nonce_bytes),
+        "ct_b64": base64.encode(ciphertext),
+    });
+
+    serde_json::to_string(&envelope).map_err(|_| DidFfiError::InternalError)
+}
+
+pub fn import_vault_backup(
+    backup_payload: String,
+    passphrase: String,
+) -> Result<PairedVaultManifestFfi, DidFfiError> {
+    let pin = passphrase.trim();
+    if pin.is_empty() {
+        return Err(DidFfiError::DecryptionFailed);
+    }
+
+    let envelope: Value = serde_json::from_str(backup_payload.trim())
+        .map_err(|_| DidFfiError::InvalidPayload)?;
+
+    let salt_str = envelope.get("salt_b64").and_then(|v| v.as_str()).ok_or(DidFfiError::InvalidPayload)?;
+    let nonce_str = envelope.get("nonce_b64").and_then(|v| v.as_str()).ok_or(DidFfiError::InvalidPayload)?;
+    let ct_str = envelope.get("ct_b64").and_then(|v| v.as_str()).ok_or(DidFfiError::InvalidPayload)?;
+
+    let salt = base64.decode(salt_str).map_err(|_| DidFfiError::InvalidPayload)?;
+    let nonce_bytes = base64.decode(nonce_str).map_err(|_| DidFfiError::InvalidPayload)?;
+    let ciphertext = base64.decode(ct_str).map_err(|_| DidFfiError::InvalidPayload)?;
+
+    let hk = Hkdf::<Sha256>::new(Some(&salt), pin.as_bytes());
+    let mut key = Zeroizing::new([0u8; 32]);
+    hk.expand(BACKUP_HKDF_INFO, key.as_mut_slice())
+        .map_err(|_| DidFfiError::InternalError)?;
+
+    let cipher = Aes256Gcm::new_from_slice(key.as_slice())
+        .map_err(|_| DidFfiError::InternalError)?;
+    let nonce = Nonce::from_slice(&nonce_bytes);
+
+    let decrypted = cipher
+        .decrypt(
+            nonce,
+            Payload {
+                msg: &ciphertext,
+                aad: BACKUP_HKDF_INFO,
+            },
+        )
+        .map_err(|_| DidFfiError::DecryptionFailed)?;
+
+    let manifest_val: Value = serde_json::from_slice(&decrypted)
+        .map_err(|_| DidFfiError::InvalidPayload)?;
+
+    let seed_hex = manifest_val.get("root_seed_hex").and_then(|v| v.as_str()).ok_or(DidFfiError::InvalidPayload)?;
+    let seed_bytes = hex::decode(seed_hex).map_err(|_| DidFfiError::InvalidPayload)?;
+    if seed_bytes.len() != 32 {
+        return Err(DidFfiError::InvalidSeedLength);
+    }
+
+    let mut personas = Vec::new();
+    if let Some(arr) = manifest_val.get("personas").and_then(|v| v.as_array()) {
+        for item in arr {
+            let profile_id = item.get("profile_id").or_else(|| item.get("id")).and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let name = item.get("name").or_else(|| item.get("label")).and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let level = item.get("level").and_then(|v| v.as_u64()).unwrap_or(2) as u32;
+            let derivation_index = item.get("derivation_index").or_else(|| item.get("index")).and_then(|v| v.as_u64()).unwrap_or(2) as u32;
+            let active = item.get("active").and_then(|v| v.as_bool()).unwrap_or(false);
+            personas.push(PairingManifestPersonaFfi {
+                profile_id,
+                name,
+                level,
+                derivation_index,
+                active,
+            });
+        }
+    }
+
+    let mut contacts_json = Vec::new();
+    if let Some(arr) = manifest_val.get("contacts").and_then(|v| v.as_array()) {
+        for item in arr {
+            if let Ok(s) = serde_json::to_string(item) {
+                contacts_json.push(s);
+            }
+        }
+    }
+
+    Ok(PairedVaultManifestFfi {
+        root_seed: seed_bytes,
+        personas,
+        contacts_json,
+    })
 }
 
 #[cfg(test)]
@@ -947,7 +1403,7 @@ mod tests {
         );
 
         // 4. Mobile completes pairing
-        let decrypted_seed = complete_mobile_pairing(
+        let manifest = complete_mobile_pairing(
             session.session_id,
             desktop_pub_hex,
             nonce_hex,
@@ -956,7 +1412,67 @@ mod tests {
         )
         .expect("complete_mobile_pairing must decrypt");
 
-        assert_eq!(decrypted_seed, original_seed);
+        assert_eq!(manifest.root_seed, original_seed);
+    }
+
+    #[test]
+    fn test_disclosure_card_level0_and_level0_5() {
+        let seed = generate_root_seed();
+        // Level 0: Root Anchor signing binding L1 and L2
+        let card_l0 = sign_disclosure_card(
+            seed.clone(),
+            "Level0".to_string(),
+            vec![1, 2],
+            Some("did:key:z6MkRecipient".to_string()),
+        )
+        .expect("sign_disclosure_card Level0 must succeed");
+
+        let verified_l0 = verify_disclosure_card(card_l0).expect("verification must succeed");
+        assert_eq!(verified_l0.trust_tier, "Level0");
+        assert_eq!(verified_l0.disclosed_aliases.len(), 2);
+        assert_eq!(verified_l0.recipient_did, "did:key:z6MkRecipient");
+        assert!(verified_l0.is_valid);
+
+        // Level 0.5: Trusted Alliance (L1 Public Persona signing binding L2+)
+        let card_l0_5 = sign_disclosure_card(
+            seed.clone(),
+            "Level0_5".to_string(),
+            vec![2, 3],
+            None,
+        )
+        .expect("sign_disclosure_card Level0_5 must succeed");
+
+        let verified_l0_5 = verify_disclosure_card(card_l0_5).expect("verification must succeed");
+        assert_eq!(verified_l0_5.trust_tier, "Level0_5");
+        assert_eq!(verified_l0_5.disclosed_aliases.len(), 2);
+        assert!(verified_l0_5.is_valid);
+    }
+
+    #[test]
+    fn test_vault_backup_round_trip() {
+        let seed = generate_root_seed();
+        let personas_json = r#"[{"id":"p1","label":"Main","level":1,"derivation_index":1,"active":true}]"#;
+        let contacts_json = r#"[{"peer_id":"did:key:z6MkPeer","display_name":"Alice","trust_level":"Level1"}]"#;
+        let passphrase = "backup-pin-secure-passphrase";
+
+        let encrypted = export_vault_backup(
+            seed.clone(),
+            personas_json.to_string(),
+            contacts_json.to_string(),
+            passphrase.to_string(),
+        )
+        .expect("export must succeed");
+
+        assert!(encrypted.contains("\"format\":\"iyoubackup\""));
+
+        let restored = import_vault_backup(encrypted.clone(), passphrase.to_string())
+            .expect("import must succeed");
+        assert_eq!(restored.root_seed, seed);
+        assert_eq!(restored.personas.len(), 1);
+        assert_eq!(restored.contacts_json.len(), 1);
+
+        let wrong_pw = import_vault_backup(encrypted, "wrong-passphrase".to_string());
+        assert!(matches!(wrong_pw, Err(DidFfiError::DecryptionFailed)));
     }
 
     #[test]

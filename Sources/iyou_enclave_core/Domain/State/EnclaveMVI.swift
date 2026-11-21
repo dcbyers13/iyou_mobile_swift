@@ -60,6 +60,8 @@ public struct EnclaveViewState: Sendable, Equatable {
     public var isSimpleMode: Bool
     public var relayEndpoints: [URL]
     public var activeRelayUrl: URL
+    public var pendingContactProposal: InboundContactProposal?
+    public var pendingDisclosureCard: String?
     
     public init(
         status: EnclaveStatus = .booting,
@@ -76,7 +78,9 @@ public struct EnclaveViewState: Sendable, Equatable {
         unlockMode: EnclaveUnlockMode = .biometricOnly,
         isSimpleMode: Bool = false,
         relayEndpoints: [URL] = [URL(string: "wss://relay.iyou.me")!],
-        activeRelayUrl: URL = URL(string: "wss://relay.iyou.me")!
+        activeRelayUrl: URL = URL(string: "wss://relay.iyou.me")!,
+        pendingContactProposal: InboundContactProposal? = nil,
+        pendingDisclosureCard: String? = nil
     ) {
         if isUnlocked && status == .locked {
             self.status = .unlocked(expiresAt: nil)
@@ -96,6 +100,8 @@ public struct EnclaveViewState: Sendable, Equatable {
         self.isSimpleMode = isSimpleMode
         self.relayEndpoints = relayEndpoints
         self.activeRelayUrl = activeRelayUrl
+        self.pendingContactProposal = pendingContactProposal
+        self.pendingDisclosureCard = pendingDisclosureCard
     }
 }
 
@@ -112,6 +118,11 @@ public enum EnclaveIntent: Sendable, Equatable {
     case unlockWithPassphrase(String)
     case setUnlockMode(EnclaveUnlockMode, currentPassphrase: String?, newPassphrase: String?)
     case updatePersonaLabel(didKey: String, newLabel: String)
+    case createContextualPersona(label: String?)
+    case confirmAddContact(InboundContactProposal)
+    case dismissContactProposal
+    case claimDisclosureCard(cardJson: String)
+    case dismissDisclosureCard
     case setSimpleMode(Bool)
     case addRelayEndpoint(URL)
     case removeRelayEndpoint(URL)

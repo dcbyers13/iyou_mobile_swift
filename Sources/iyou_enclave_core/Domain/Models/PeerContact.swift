@@ -25,8 +25,14 @@ public struct PeerContact: Identifiable, Sendable, Equatable, Codable {
     public var attestationReceipt: String?
     public var badge: String?
     public var isMutual: Bool
+    public var nostrPubkeyHex: String?
+    public var revokedAt: Int64?
     public var createdAt: Int64
     public var updatedAt: Int64
+    
+    public var isRevoked: Bool {
+        revokedAt != nil
+    }
     
     enum CodingKeys: String, CodingKey {
         case peerId = "peer_id"
@@ -36,6 +42,8 @@ public struct PeerContact: Identifiable, Sendable, Equatable, Codable {
         case attestationReceipt = "attestation_receipt"
         case badge
         case isMutual = "is_mutual"
+        case nostrPubkeyHex = "nostr_pubkey_hex"
+        case revokedAt = "revoked_at"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
     }
@@ -48,6 +56,8 @@ public struct PeerContact: Identifiable, Sendable, Equatable, Codable {
         attestationReceipt: String? = nil,
         badge: String? = nil,
         isMutual: Bool = false,
+        nostrPubkeyHex: String? = nil,
+        revokedAt: Int64? = nil,
         createdAt: Int64 = Int64(Date().timeIntervalSince1970),
         updatedAt: Int64 = Int64(Date().timeIntervalSince1970)
     ) {
@@ -58,6 +68,8 @@ public struct PeerContact: Identifiable, Sendable, Equatable, Codable {
         self.attestationReceipt = attestationReceipt
         self.badge = badge
         self.isMutual = isMutual
+        self.nostrPubkeyHex = nostrPubkeyHex
+        self.revokedAt = revokedAt
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }

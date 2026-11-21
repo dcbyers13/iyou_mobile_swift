@@ -50,13 +50,21 @@ struct Milestone3HandshakeTests {
         let authenticator = MockBiometricAuthenticator()
         let cryptoBridge = LiveDidRustBridge()
         let sessionManager = EnclaveSessionManager(defaultGraceWindow: .fiveMinutes)
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        let personaCacheStore = PersonaCacheStore(fileUrl: tempDir.appendingPathComponent("personas.json"))
+        let contactStore = ContactStore(fileUrl: tempDir.appendingPathComponent("contacts.json"))
+        let outboxStore = HomeSyncOutboxStore(fileUrl: tempDir.appendingPathComponent("outbox.json"))
         
         let store = EnclaveStore(
             sessionManager: sessionManager,
             seedStore: seedStore,
             authenticator: authenticator,
             cryptoBridge: cryptoBridge,
-            idpClient: idpClient
+            idpClient: idpClient,
+            contactStore: contactStore,
+            personaCacheStore: personaCacheStore,
+            homeSyncOutboxStore: outboxStore
         )
         return (store, seedStore, authenticator, cryptoBridge, idpClient)
     }

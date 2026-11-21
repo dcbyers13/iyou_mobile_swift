@@ -17,6 +17,7 @@ public actor EnclaveStore {
     public nonisolated let personaCacheStore: PersonaCacheStoreProtocol
     public nonisolated let relayProber: RelayProberProtocol
     public nonisolated let preferencesStore: EnclavePreferencesStoreProtocol
+    public nonisolated let homeSyncOutboxStore: HomeSyncOutboxStoreProtocol
     public nonisolated let relayUrl: URL
     
     public init(
@@ -30,6 +31,7 @@ public actor EnclaveStore {
         personaCacheStore: PersonaCacheStoreProtocol = PersonaCacheStore(),
         relayProber: RelayProberProtocol = LiveRelayProber(),
         preferencesStore: EnclavePreferencesStoreProtocol = EnclavePreferencesStore(),
+        homeSyncOutboxStore: HomeSyncOutboxStoreProtocol = HomeSyncOutboxStore(),
         relayUrl: URL = URL(string: "wss://relay.iyou.me")!
     ) {
         self.sessionManager = sessionManager
@@ -42,6 +44,7 @@ public actor EnclaveStore {
         self.personaCacheStore = personaCacheStore
         self.relayProber = relayProber
         self.preferencesStore = preferencesStore
+        self.homeSyncOutboxStore = homeSyncOutboxStore
         self.relayUrl = relayUrl
         
         self.signChallengeUseCase = SignChallengeUseCase(
@@ -231,6 +234,14 @@ public actor EnclaveStore {
                     internalState.pendingPairingUri = sealed.rawUri
                     internalState.statusMessage = "Sealed Pairing Envelope Scanned"
                     internalState.error = nil
+                case .contactAdd(let proposal):
+                    internalState.pendingContactProposal = proposal
+                    internalState.statusMessage = "Public Contact QR Scanned"
+                    internalState.error = nil
+                case .disclosureCard(let cardJson):
+                    internalState.pendingDisclosureCard = cardJson
+                    internalState.statusMessage = "Project Zero Disclosure Card Scanned"
+                    internalState.error = nil
                 case .unrecognized(let url):
                     internalState.error = .invalidChallengeUri("Unrecognized route: \(url.absoluteString)")
                 }
@@ -283,6 +294,112 @@ public actor EnclaveStore {
             await sessionManager.onBackground()
             internalState.status = .locked
             internalState.statusMessage = "Volatile Seed Purged"
+
+        case .createContextualPersona(let label):
+            do {
+                let seed = try await sessionManager.getUnlockedSeed()
+                let maxIndex = internalState.availablePersonas.map(\.index).max() ?? 1
+                let nextIndex = max(maxIndex + 1, 2)
+                let derived = try cryptoBridge.derivePersona(rootSeed: seed, index: nextIndex)
+                let customLabel = label?.trimmingCharacters(in: .whitespacesAndNewlines)
+                let finalLabel = (customLabel != nil && !customLabel!.isEmpty) ? customLabel! : "Contextual Persona (L\(nextIndex))"
+                let newPersona = Persona(level: derived.level, index: derived.index, didKey: derived.didKey, label: finalLabel)
+                
+                internalState.availablePersonas.append(newPersona)
+                try await personaCacheStore.saveCachedPersonas(internalState.availablePersonas)
+                
+                // Enqueue sync item for iyou_home
+                let syncPayload = """
+                {"derivation_index":\(newPersona.index),"label":"\(newPersona.label)","did":"\(newPersona.didKey)","level":\(newPersona.level)}
+                """
+                let syncItem = PendingSyncItem(
+                    kind: .personaUpdate,
+                    payloadJson: syncPayload
+                )
+                try? await homeSyncOutboxStore.enqueueItem(syncItem)
+                
+                internalState.statusMessage = "Created \(finalLabel)"
+                internalState.error = nil
+            } catch let error as EnclaveError {
+                internalState.error = error
+            } catch {
+                internalState.error = .cryptoBridgeFailed(error.localizedDescription)
+            }
+
+        case .confirmAddContact(let proposal):
+            do {
+                let newContact = PeerContact(
+                    peerId: proposal.did,
+                    displayName: proposal.name,
+                    trustLevel: .level1,
+                    disclosedAliases: [],
+                    attestationReceipt: nil,
+                    badge: nil,
+                    isMutual: false,
+                    nostrPubkeyHex: proposal.nostrPubkeyHex,
+                    revokedAt: nil
+                )
+                try await contactStore.addContact(newContact)
+                
+                let syncPayload = """
+                {"peer_id":"\(newContact.peerId)","display_name":"\(newContact.displayName)","trust_level":"Level1","nostr_pubkey_hex":"\(proposal.nostrPubkeyHex ?? "")"}
+                """
+                let syncItem = PendingSyncItem(
+                    kind: .contactUpsert,
+                    payloadJson: syncPayload
+                )
+                try? await homeSyncOutboxStore.enqueueItem(syncItem)
+                
+                internalState.pendingContactProposal = nil
+                internalState.statusMessage = "Added \(proposal.name) as Level 1 Peer"
+                internalState.error = nil
+            } catch let error as EnclaveError {
+                internalState.error = error
+            } catch {
+                internalState.error = .cryptoBridgeFailed(error.localizedDescription)
+            }
+
+        case .dismissContactProposal:
+            internalState.pendingContactProposal = nil
+
+        case .claimDisclosureCard(let cardJson):
+            do {
+                let verified = try cryptoBridge.verifyDisclosureCard(cardJson: cardJson)
+                let trustLevel: PeerTrustLevel = verified.trustTier == "Level0" ? .level0 : .level0_5
+                let newContact = PeerContact(
+                    peerId: verified.issuerDid,
+                    displayName: "\(verified.trustTier) Peer",
+                    trustLevel: trustLevel,
+                    disclosedAliases: verified.disclosedAliases,
+                    attestationReceipt: cardJson,
+                    badge: verified.trustTier,
+                    isMutual: false,
+                    nostrPubkeyHex: nil,
+                    revokedAt: nil
+                )
+                try await contactStore.addContact(newContact)
+                
+                let aliasesStr = verified.disclosedAliases.joined(separator: "\",\"")
+                let syncPayload = """
+                {"peer_id":"\(newContact.peerId)","trust_level":"\(verified.trustTier)","disclosed_aliases":["\(aliasesStr)"]}
+                """
+                let syncItem = PendingSyncItem(
+                    kind: .contactUpsert,
+                    payloadJson: syncPayload
+                )
+                try? await homeSyncOutboxStore.enqueueItem(syncItem)
+                
+                internalState.pendingDisclosureCard = nil
+                internalState.statusMessage = "Claimed \(verified.trustTier) Identity Card"
+                internalState.error = nil
+            } catch let error as EnclaveError {
+                internalState.error = error
+            } catch {
+                internalState.error = .cryptoBridgeFailed(error.localizedDescription)
+            }
+
+        case .dismissDisclosureCard:
+            internalState.pendingDisclosureCard = nil
         }
     }
     
@@ -371,25 +488,75 @@ public actor EnclaveStore {
         internalState.statusMessage = "Seed Imported Successfully"
         internalState.error = nil
     }
+
+    public func importManifest(_ manifest: PairedVaultManifestFfi) async throws {
+        let seedBytes = Array(manifest.rootSeed)
+        guard seedBytes.count == 32 else {
+            throw EnclaveError.cryptoBridgeFailed("Invalid seed length: 32 bytes required")
+        }
+        let buffer = SecureSeedBuffer(bytes: seedBytes)
+        try await sessionManager.storeSeed(buffer, to: seedStore)
+
+        // Hydrate personas from manifest
+        if !manifest.personas.isEmpty {
+            var personasToCache: [Persona] = []
+            for p in manifest.personas {
+                guard p.derivationIndex > 0 else { continue } // Strictly exclude Level 0
+                if let derived = try? cryptoBridge.derivePersona(rootSeed: buffer, index: p.derivationIndex) {
+                    let label = !p.name.isEmpty ? p.name : derived.label
+                    personasToCache.append(Persona(level: derived.level, index: derived.index, didKey: derived.didKey, label: label))
+                }
+            }
+            if !personasToCache.isEmpty {
+                try? await personaCacheStore.saveCachedPersonas(personasToCache)
+            }
+        }
+
+        // Hydrate contacts from manifest
+        for cJson in manifest.contactsJson {
+            if let data = cJson.data(using: .utf8),
+               let contact = try? JSONDecoder().decode(PeerContact.self, from: data) {
+                try? await contactStore.addContact(contact)
+            }
+        }
+
+        try await loadPersonas(seed: buffer)
+        internalState.status = .unlocked(expiresAt: Date().addingTimeInterval(internalState.graceWindow.seconds))
+        internalState.statusMessage = "Paired Vault Manifest V2 Hydrated"
+        internalState.error = nil
+    }
     
     private func loadPersonas(seed: SecureSeedBuffer) async throws {
         let cached = (try? await personaCacheStore.loadCachedPersonas()) ?? []
-        // Enforce Level 0 exclusion from available personas:
         // Level 1: Public Persona (default signer for iyouauth://sign)
         let l1Base = try cryptoBridge.derivePersona(rootSeed: seed, index: 1)
-        // Level 2: Contextual Persona (iyou_chat / iyou_poly)
-        let l2Base = try cryptoBridge.derivePersona(rootSeed: seed, index: 2)
-        
-        let l1Label = cached.first(where: { $0.didKey == l1Base.didKey })?.label ?? l1Base.label
-        let l2Label = cached.first(where: { $0.didKey == l2Base.didKey })?.label ?? l2Base.label
-        
+        let customL1 = cached.first(where: { $0.didKey == l1Base.didKey || $0.index == 1 })
+        let l1Label: String = customL1?.label ?? l1Base.label
         let l1 = Persona(level: l1Base.level, index: l1Base.index, didKey: l1Base.didKey, label: l1Label)
-        let l2 = Persona(level: l2Base.level, index: l2Base.index, didKey: l2Base.didKey, label: l2Label)
         
-        let personas = [l1, l2]
+        var personas: [Persona] = [l1]
+        
+        // Find all cached personas with index >= 2 (strictly excluding Level 0 index 0)
+        let extraCached = cached.filter { $0.index >= 2 }
+        if !extraCached.isEmpty {
+            for cp in extraCached {
+                if let derived = try? cryptoBridge.derivePersona(rootSeed: seed, index: cp.index) {
+                    personas.append(Persona(level: derived.level, index: derived.index, didKey: derived.didKey, label: cp.label))
+                }
+            }
+        } else {
+            // Default baseline: Level 2 Contextual Persona
+            let l2Base = try cryptoBridge.derivePersona(rootSeed: seed, index: 2)
+            let l2 = Persona(level: l2Base.level, index: l2Base.index, didKey: l2Base.didKey, label: l2Base.label)
+            personas.append(l2)
+        }
+        
+        // Ensure personas are sorted by index ascending
+        personas.sort { $0.index < $1.index }
+        
         internalState.availablePersonas = personas
-        if internalState.activePersona.didKey == l2.didKey {
-            internalState.activePersona = l2
+        if let current = personas.first(where: { $0.didKey == internalState.activePersona.didKey }) {
+            internalState.activePersona = current
         } else {
             internalState.activePersona = l1
         }

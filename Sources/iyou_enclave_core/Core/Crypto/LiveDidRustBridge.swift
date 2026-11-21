@@ -5,6 +5,9 @@ extension AirlockInviteFfi: @unchecked Sendable {}
 extension DidFfiError: @unchecked Sendable {}
 extension MobilePairingSessionFfi: @unchecked Sendable {}
 extension SealedEnvelopeFfi: @unchecked Sendable {}
+extension PairingManifestPersonaFfi: @unchecked Sendable {}
+extension PairedVaultManifestFfi: @unchecked Sendable {}
+extension VerifiedDisclosureCardFfi: @unchecked Sendable {}
 
 /// Production cryptographic bridge backed by `did_rust` via UniFFI (`SEC-003`).
 /// Pinned upstream commit: `1a7034a0965d53eeced6d1b1ff384de587ac9e0c`.
@@ -217,18 +220,87 @@ public final class LiveDidRustBridge: DidRustBridgeProtocol, @unchecked Sendable
         desktopNonceHex: String,
         deviceDid: String,
         sealedPayload: String
-    ) throws -> [UInt8] {
+    ) throws -> PairedVaultManifestFfi {
         do {
-            let data = try iyou_enclave_core.completeMobilePairing(
+            return try iyou_enclave_core.completeMobilePairing(
                 sessionId: sessionId,
                 desktopX25519PubHex: desktopX25519PubHex,
                 desktopNonceHex: desktopNonceHex,
                 deviceDid: deviceDid,
                 sealedPayload: sealedPayload
             )
-            return Array(data)
         } catch {
             throw EnclaveError.pairingDecryptionFailed(error.localizedDescription)
+        }
+    }
+
+    public func signDisclosureCard(
+        rootSeed: SecureSeedBuffer,
+        trustTier: String,
+        disclosedIndices: [UInt32],
+        recipientDid: String?
+    ) throws -> String {
+        guard rootSeed.isValid else { throw EnclaveError.sessionLocked }
+        let seedBytes = try rootSeed.copyBytes()
+        do {
+            return try iyou_enclave_core.signDisclosureCard(
+                rootSeed: Data(seedBytes),
+                trustTier: trustTier,
+                disclosedIndices: disclosedIndices,
+                recipientDid: recipientDid
+            )
+        } catch let err as DidFfiError {
+            throw EnclaveError.cryptoBridgeFailed("Sign disclosure card failed: \(err)")
+        } catch {
+            throw EnclaveError.cryptoBridgeFailed(error.localizedDescription)
+        }
+    }
+
+    public func verifyDisclosureCard(cardJson: String) throws -> VerifiedDisclosureCardFfi {
+        do {
+            return try iyou_enclave_core.verifyDisclosureCard(cardJson: cardJson)
+        } catch let err as DidFfiError {
+            throw EnclaveError.cryptoBridgeFailed("Verify disclosure card failed: \(err)")
+        } catch {
+            throw EnclaveError.cryptoBridgeFailed(error.localizedDescription)
+        }
+    }
+
+    public func exportVaultBackup(
+        rootSeed: SecureSeedBuffer,
+        personasJson: String,
+        contactsJson: String,
+        passphrase: String
+    ) throws -> String {
+        guard rootSeed.isValid else { throw EnclaveError.sessionLocked }
+        let seedBytes = try rootSeed.copyBytes()
+        do {
+            return try iyou_enclave_core.exportVaultBackup(
+                rootSeed: Data(seedBytes),
+                personasJson: personasJson,
+                contactsJson: contactsJson,
+                passphrase: passphrase
+            )
+        } catch let err as DidFfiError {
+            throw EnclaveError.cryptoBridgeFailed("Export vault backup failed: \(err)")
+        } catch {
+            throw EnclaveError.cryptoBridgeFailed(error.localizedDescription)
+        }
+    }
+
+    public func importVaultBackup(
+        backupPayload: String,
+        passphrase: String
+    ) throws -> PairedVaultManifestFfi {
+        do {
+            return try iyou_enclave_core.importVaultBackup(
+                backupPayload: backupPayload,
+                passphrase: passphrase
+            )
+        } catch let err as DidFfiError {
+            throw EnclaveError.pairingDecryptionFailed("Import vault backup failed: \(err)")
+        } catch {
+            throw EnclaveError.cryptoBridgeFailed(error.localizedDescription)
         }
     }
 

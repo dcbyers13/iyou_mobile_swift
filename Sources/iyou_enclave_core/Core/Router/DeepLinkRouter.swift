@@ -46,6 +46,32 @@ public struct SealedPairingPayload: Sendable, Equatable {
     }
 }
 
+/// Inbound public contact QR / deep link proposal.
+public struct InboundContactProposal: Sendable, Equatable {
+    public let did: String
+    public let nostrPubkeyHex: String?
+    public let name: String
+    public let level: Int
+    public let version: Int
+    public let rawUri: String
+    
+    public init(
+        did: String,
+        nostrPubkeyHex: String? = nil,
+        name: String,
+        level: Int = 1,
+        version: Int = 1,
+        rawUri: String
+    ) {
+        self.did = did
+        self.nostrPubkeyHex = nostrPubkeyHex
+        self.name = name
+        self.level = level
+        self.version = version
+        self.rawUri = rawUri
+    }
+}
+
 /// Parsed routing destination from an inbound URI.
 public enum ParsedRoute: Sendable, Equatable {
     case authChallenge(AuthChallenge)
@@ -53,6 +79,8 @@ public enum ParsedRoute: Sendable, Equatable {
     case pairing(payload: String)
     case pairingFrame1(DesktopPairingFrame)
     case pairingFrame3(SealedPairingPayload)
+    case contactAdd(InboundContactProposal)
+    case disclosureCard(cardJson: String)
     case unrecognized(URL)
 }
 
@@ -159,6 +187,38 @@ public struct DeepLinkRouter: Sendable {
                 ttlSeconds: 300.0
             )
             return .authChallenge(challenge)
+        }
+        
+        // 4. One-Tap Public Contact QR / Deep Link:
+        // iyoucontact://add?did={did}&pubkey={pubkey}&name={name}&level={level}&ver=1
+        // Universal Link: https://chat.iyou.me/?add={did}&... or https://chat.iyou.me/add?...
+        if components.scheme == "iyoucontact" || (components.host == "chat.iyou.me" && (components.queryItems?.contains(where: { $0.name == "did" || $0.name == "add" }) ?? false)) {
+            let did = components.queryItems?.first(where: { $0.name == "did" })?.value ??
+                      components.queryItems?.first(where: { $0.name == "add" })?.value ?? ""
+            if !did.isEmpty {
+                let name = components.queryItems?.first(where: { $0.name == "name" })?.value ?? "Peer"
+                let pubkey = components.queryItems?.first(where: { $0.name == "pubkey" })?.value
+                let levelStr = components.queryItems?.first(where: { $0.name == "level" })?.value ?? "1"
+                let level = Int(levelStr) ?? 1
+                let verStr = components.queryItems?.first(where: { $0.name == "ver" })?.value ?? "1"
+                let ver = Int(verStr) ?? 1
+                let proposal = InboundContactProposal(
+                    did: did,
+                    nostrPubkeyHex: pubkey,
+                    name: name,
+                    level: level,
+                    version: ver,
+                    rawUri: url.absoluteString
+                )
+                return .contactAdd(proposal)
+            }
+        }
+        
+        // 5. Project Zero Disclosure Card: iyoucard://claim?card=... or https://iyou.me/card?card=...
+        if components.scheme == "iyoucard" || (components.host == "iyou.me" && components.path.contains("card")) {
+            if let cardParam = components.queryItems?.first(where: { $0.name == "card" || $0.name == "data" })?.value {
+                return .disclosureCard(cardJson: cardParam)
+            }
         }
         
         return .unrecognized(url)

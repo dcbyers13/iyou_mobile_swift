@@ -40,7 +40,7 @@ namespace did_rust_uniffi {
     SealedEnvelopeFfi extract_sealed_envelope_from_relay_event(string event_json);
 
     [Throws=DidFfiError]
-    bytes complete_mobile_pairing(
+    PairedVaultManifestFfi complete_mobile_pairing(
         string session_id,
         string desktop_x25519_pub_hex,
         string desktop_nonce_hex,
@@ -49,10 +49,58 @@ namespace did_rust_uniffi {
     );
 
     [Throws=DidFfiError]
+    string sign_disclosure_card(
+        bytes root_seed,
+        string trust_tier,
+        sequence<u32> disclosed_indices,
+        string? recipient_did
+    );
+
+    [Throws=DidFfiError]
+    VerifiedDisclosureCardFfi verify_disclosure_card(string card_json);
+
+    [Throws=DidFfiError]
+    string export_vault_backup(
+        bytes root_seed,
+        string personas_json,
+        string contacts_json,
+        string passphrase
+    );
+
+    [Throws=DidFfiError]
+    PairedVaultManifestFfi import_vault_backup(
+        string backup_payload,
+        string passphrase
+    );
+
+    [Throws=DidFfiError]
     string wrap_seed_with_passphrase(bytes seed, string passphrase);
 
     [Throws=DidFfiError]
     bytes unwrap_seed_with_passphrase(string wrapped_json, string passphrase);
+};
+
+dictionary PairingManifestPersonaFfi {
+    string profile_id;
+    string name;
+    u32 level;
+    u32 derivation_index;
+    boolean active;
+};
+
+dictionary PairedVaultManifestFfi {
+    bytes root_seed;
+    sequence<PairingManifestPersonaFfi> personas;
+    sequence<string> contacts_json;
+};
+
+dictionary VerifiedDisclosureCardFfi {
+    string issuer_did;
+    string trust_tier;
+    sequence<string> disclosed_aliases;
+    string recipient_did;
+    i64 issued_at_epoch;
+    boolean is_valid;
 };
 
 dictionary MobilePairingSessionFfi {

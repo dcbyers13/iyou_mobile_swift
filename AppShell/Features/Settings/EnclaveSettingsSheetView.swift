@@ -7,9 +7,14 @@ public struct EnclaveSettingsSheetView: View {
     @Environment(\.dismiss) private var dismiss
     
     @State private var showingDesktopPairing = false
+    @State private var showingBackupMigration = false
     @State private var outboxCount: Int = 0
     @State private var relayProbeResults: [String: RelayStatus] = [:]
     @State private var isProbingRelays = false
+    
+    // New Persona State
+    @State private var showingNewPersonaAlert = false
+    @State private var newPersonaNameInput = ""
     
     // Passphrase Change / Mode Switch Dialog State
     @State private var showingPinPrompt = false
@@ -48,6 +53,9 @@ public struct EnclaveSettingsSheetView: View {
                         
                         // Section 4: Desktop Pairing & Sync
                         desktopPairingAndSyncSection
+                        
+                        // Section 5: Backup & Device Transfer
+                        backupAndDeviceTransferSection
                     }
                     .padding()
                 }
@@ -70,6 +78,23 @@ public struct EnclaveSettingsSheetView: View {
                 DesktopPairingSheetView()
                     .environment(env)
                     .preferredColorScheme(.dark)
+            }
+            .sheet(isPresented: $showingBackupMigration) {
+                VaultBackupMigrationSheet()
+                    .environment(env)
+                    .preferredColorScheme(.dark)
+            }
+            .alert("New Contextual Persona (L2)", isPresented: $showingNewPersonaAlert) {
+                TextField("Label (e.g. Work, Gaming)", text: $newPersonaNameInput)
+                Button("Create") {
+                    let name = newPersonaNameInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                    Task {
+                        await env.handleIntent(.createContextualPersona(label: name.isEmpty ? nil : name))
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Derives next sovereign persona index from root seed.")
             }
             .alert("Configure Gate Passphrase", isPresented: $showingPinPrompt) {
                 if env.state.unlockMode.requiresPassphrase {
@@ -315,6 +340,27 @@ public struct EnclaveSettingsSheetView: View {
                 Text("Note: Level 0 Root Anchor remains air-gapped and non-editable.")
                     .font(.caption2)
                     .foregroundStyle(EcosystemTheme.textMuted)
+                
+                Button {
+                    newPersonaNameInput = ""
+                    showingNewPersonaAlert = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "plus.circle.fill")
+                        Text("+ New Contextual Persona (L2)")
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(8)
+                    .background(EcosystemTheme.cardBackground)
+                    .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(EcosystemTheme.enclaveAccentBlue.opacity(0.4), lineWidth: 1)
+                    )
+                }
             }
         }
         .padding()
@@ -493,6 +539,55 @@ public struct EnclaveSettingsSheetView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10))
             }
             .accessibilityLabel("Pair with iyou_home Desktop")
+        }
+        .padding()
+        .background(EcosystemTheme.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+        )
+    }
+    
+    // MARK: - Section 5: Backup & Device Transfer
+    
+    private var backupAndDeviceTransferSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(EcosystemTheme.enclaveEmerald)
+                Text("Backup & Device Transfer")
+                    .font(.headline)
+                    .foregroundStyle(EcosystemTheme.textPrimary)
+            }
+            
+            Text("Encrypted mobile-to-mobile vault migration. Export an armored .iyoubackup QR/file or restore an existing enclave without desktop.")
+                .font(.caption)
+                .foregroundStyle(EcosystemTheme.textSecondary)
+            
+            Button {
+                Task {
+                    if !env.state.isUnlocked {
+                        await env.handleIntent(.unlockEnclave)
+                    }
+                    if env.state.isUnlocked {
+                        showingBackupMigration = true
+                    }
+                }
+            } label: {
+                HStack {
+                    Image(systemName: "lock.shield.fill")
+                    Text("Vault Backup & Restore")
+                        .fontWeight(.semibold)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(12)
+                .background(EcosystemTheme.enclaveEmerald)
+                .foregroundStyle(.white)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+            }
+            .accessibilityLabel("Open Vault Backup and Migration")
         }
         .padding()
         .background(EcosystemTheme.cardBackground)

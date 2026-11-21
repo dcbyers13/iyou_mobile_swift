@@ -8,6 +8,9 @@ public struct VaultDashboardView: View {
     @State private var isShowingScanner = false
     @State private var isShowingContacts = false
     @State private var isShowingSettings = false
+    @State private var isShowingMyContactQr = false
+    @State private var isShowingNewPersonaAlert = false
+    @State private var newPersonaLabel = ""
     @State private var isShowingUnlockPinPrompt = false
     @State private var unlockPinInput = ""
     
@@ -32,6 +35,23 @@ public struct VaultDashboardView: View {
             ContactsListView()
                 .environment(env)
                 .preferredColorScheme(.dark)
+        }
+        .sheet(isPresented: $isShowingMyContactQr) {
+            MyContactQrSheet()
+                .environment(env)
+                .preferredColorScheme(.dark)
+        }
+        .alert("New Contextual Persona (L2)", isPresented: $isShowingNewPersonaAlert) {
+            TextField("Label (e.g. Work, Gaming)", text: $newPersonaLabel)
+            Button("Create") {
+                let name = newPersonaLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+                Task {
+                    await env.handleIntent(.createContextualPersona(label: name.isEmpty ? nil : name))
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Derives next sovereign persona index from root seed.")
         }
         .sheet(isPresented: Binding(
             get: { env.state.pendingPairingUri != nil },
@@ -178,6 +198,117 @@ public struct VaultDashboardView: View {
                         }
                         .padding(.horizontal)
                         
+                        // Inbound Contact Proposal Confirmation Banner
+                        if let proposal = env.state.pendingContactProposal {
+                            VStack(spacing: 12) {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "person.badge.plus")
+                                        .font(.title2)
+                                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Add \(proposal.name) as Level 1 Peer?")
+                                            .font(.subheadline)
+                                            .fontWeight(.bold)
+                                            .foregroundStyle(EcosystemTheme.textPrimary)
+                                        Text(proposal.did)
+                                            .font(.system(.caption2, design: .monospaced))
+                                            .foregroundStyle(EcosystemTheme.textSecondary)
+                                            .lineLimit(1)
+                                    }
+                                    Spacer()
+                                }
+                                
+                                HStack(spacing: 8) {
+                                    Button {
+                                        Task {
+                                            await env.handleIntent(.confirmAddContact(proposal))
+                                        }
+                                    } label: {
+                                        Text("Add Peer")
+                                            .font(.caption)
+                                            .fontWeight(.semibold)
+                                            .padding(.horizontal, 16)
+                                            .padding(.vertical, 8)
+                                            .background(EcosystemTheme.enclaveAccentBlue)
+                                            .foregroundStyle(.white)
+                                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                                    }
+                                    
+                                    Button("Dismiss") {
+                                        Task {
+                                            await env.handleIntent(.dismissContactProposal)
+                                        }
+                                    }
+                                    .font(.caption)
+                                    .foregroundStyle(EcosystemTheme.textSecondary)
+                                    .padding(.horizontal, 12)
+                                }
+                            }
+                            .padding()
+                            .background(EcosystemTheme.cardBackground)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .stroke(EcosystemTheme.enclaveAccentBlue, lineWidth: 1)
+                            )
+                            .padding(.horizontal)
+                        }
+
+                        // Inbound Disclosure Card Banner
+                        if let cardJson = env.state.pendingDisclosureCard {
+                            VStack(spacing: 12) {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "person.text.rectangle")
+                                        .font(.title2)
+                                        .foregroundStyle(EcosystemTheme.enclaveAccentViolet)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Project Zero Disclosure Card Scanned")
+                                            .font(.subheadline)
+                                            .fontWeight(.bold)
+                                            .foregroundStyle(EcosystemTheme.textPrimary)
+                                        Text("W3C Attestation available to import into your contacts.")
+                                            .font(.caption2)
+                                            .foregroundStyle(EcosystemTheme.textSecondary)
+                                    }
+                                    Spacer()
+                                }
+                                
+                                HStack(spacing: 8) {
+                                    Button {
+                                        Task {
+                                            await env.handleIntent(.claimDisclosureCard(cardJson: cardJson))
+                                        }
+                                    } label: {
+                                        Text("Claim Credential")
+                                            .font(.caption)
+                                            .fontWeight(.semibold)
+                                            .padding(.horizontal, 16)
+                                            .padding(.vertical, 8)
+                                            .background(EcosystemTheme.enclaveAccentViolet)
+                                            .foregroundStyle(.white)
+                                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                                    }
+                                    
+                                    Button("Dismiss") {
+                                        Task {
+                                            await env.handleIntent(.dismissDisclosureCard)
+                                        }
+                                    }
+                                    .font(.caption)
+                                    .foregroundStyle(EcosystemTheme.textSecondary)
+                                    .padding(.horizontal, 12)
+                                }
+                            }
+                            .padding()
+                            .background(EcosystemTheme.cardBackground)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .stroke(EcosystemTheme.enclaveAccentViolet, lineWidth: 1)
+                            )
+                            .padding(.horizontal)
+                        }
+                        
                         if env.state.isSimpleMode {
                             simpleModeContent
                         } else {
@@ -219,26 +350,48 @@ public struct VaultDashboardView: View {
             )
             .padding(.horizontal)
             
-            // Large Prominent "Scan to Sign In" Button
-            Button {
-                isShowingScanner = true
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "qrcode.viewfinder")
-                        .font(.title2)
-                    Text("Scan to Sign In")
-                        .font(.headline)
-                        .fontWeight(.bold)
+            // Action Bar: Scan QR + My QR
+            HStack(spacing: 12) {
+                Button {
+                    isShowingScanner = true
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "qrcode.viewfinder")
+                            .font(.title3)
+                        Text("Scan QR")
+                            .font(.headline)
+                            .fontWeight(.bold)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 16)
+                    .background(EcosystemTheme.enclaveAccentBlue)
+                    .foregroundStyle(.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 18)
-                .background(EcosystemTheme.enclaveAccentBlue)
-                .foregroundStyle(.white)
-                .clipShape(RoundedRectangle(cornerRadius: 14))
-                .shadow(color: EcosystemTheme.enclaveAccentBlue.opacity(0.3), radius: 10, x: 0, y: 4)
+                
+                Button {
+                    isShowingMyContactQr = true
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "qrcode")
+                            .font(.title3)
+                        Text("My QR")
+                            .font(.headline)
+                            .fontWeight(.bold)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 16)
+                    .background(EcosystemTheme.cardBackground)
+                    .foregroundStyle(EcosystemTheme.textPrimary)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14)
+                            .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                    )
+                }
             }
             .padding(.horizontal)
-            .accessibilityLabel("Scan QR to Sign In")
+            .accessibilityLabel("Scan QR or Share My Contact QR")
             
             // Quick Peer Contacts Link
             Button {
@@ -399,6 +552,29 @@ public struct VaultDashboardView: View {
                                 }
                                 .padding(.horizontal)
                             }
+                            
+                            // "+ New Contextual Persona (L2)" Button
+                            Button {
+                                newPersonaLabel = ""
+                                isShowingNewPersonaAlert = true
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "plus.circle.fill")
+                                    Text("+ New Contextual Persona (L2)")
+                                        .font(.subheadline)
+                                        .fontWeight(.semibold)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(12)
+                                .background(EcosystemTheme.cardBackground)
+                                .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8)
+                                        .stroke(EcosystemTheme.enclaveAccentBlue.opacity(0.4), lineWidth: 1)
+                                )
+                            }
+                            .padding(.horizontal)
                         }
                         
                         // Biometric Grace Window Selector
@@ -422,7 +598,7 @@ public struct VaultDashboardView: View {
                         
                         // Actions Section
                         VStack(spacing: 10) {
-                            HStack(spacing: 12) {
+                            HStack(spacing: 10) {
                                 Button {
                                     isShowingScanner = true
                                 } label: {
@@ -432,6 +608,21 @@ public struct VaultDashboardView: View {
                                         .background(EcosystemTheme.enclaveAccentBlue)
                                         .foregroundStyle(.white)
                                         .clipShape(RoundedRectangle(cornerRadius: 10))
+                                }
+                                
+                                Button {
+                                    isShowingMyContactQr = true
+                                } label: {
+                                    Label("My QR", systemImage: "qrcode")
+                                        .frame(maxWidth: .infinity)
+                                        .padding()
+                                        .background(EcosystemTheme.cardBackground)
+                                        .foregroundStyle(EcosystemTheme.textPrimary)
+                                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 10)
+                                                .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                                        )
                                 }
                                 
                                 Button {

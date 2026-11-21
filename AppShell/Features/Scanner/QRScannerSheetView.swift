@@ -122,7 +122,7 @@ public struct QRScannerSheetView: View {
                             .font(.caption2)
                             .fontWeight(.medium)
                             .padding(.vertical, 6)
-                            .padding(.horizontal, 10)
+                            .padding(.horizontal, 8)
                             .background(EcosystemTheme.cardBackground)
                             .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
                             .clipShape(RoundedRectangle(cornerRadius: 6))
@@ -133,9 +133,20 @@ public struct QRScannerSheetView: View {
                             .font(.caption2)
                             .fontWeight(.medium)
                             .padding(.vertical, 6)
-                            .padding(.horizontal, 10)
+                            .padding(.horizontal, 8)
                             .background(EcosystemTheme.cardBackground)
                             .foregroundStyle(EcosystemTheme.enclaveAccentViolet)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            
+                            Button("Sample Contact") {
+                                manualInputText = "iyoucontact://add?did=did%3Akey%3Az6MkuAlicePeer456&name=Alice%20Peer&level=1&ver=1"
+                            }
+                            .font(.caption2)
+                            .fontWeight(.medium)
+                            .padding(.vertical, 6)
+                            .padding(.horizontal, 8)
+                            .background(EcosystemTheme.cardBackground)
+                            .foregroundStyle(EcosystemTheme.enclaveEmerald)
                             .clipShape(RoundedRectangle(cornerRadius: 6))
                         }
                     }
