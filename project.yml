@@ -23,6 +23,7 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: AppShell
+      - path: AppShell/Assets.xcassets
     dependencies:
       - target: IYouEnclaveCore
       - framework: Frameworks/DidRust.xcframework
@@ -50,6 +51,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: me.iyou.mobile
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
   IYouEnclaveCore:
     type: framework

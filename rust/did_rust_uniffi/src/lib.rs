@@ -235,6 +235,10 @@ pub fn encrypt_pairing_payload(
         return Err(DidFfiError::InvalidPayload);
     }
 
+    let mut frame_bytes = [0u8; 16];
+    rand::rngs::OsRng.fill_bytes(&mut frame_bytes);
+    let frame_id = hex::encode(frame_bytes);
+
     let mut salt = [0u8; 32];
     rand::rngs::OsRng.fill_bytes(&mut salt);
 
@@ -255,13 +259,14 @@ pub fn encrypt_pairing_payload(
             nonce,
             Payload {
                 msg: &seed,
-                aad: b"iyoupair/v1",
+                aad: PAIRING_HKDF_INFO,
             },
         )
         .map_err(|_| DidFfiError::InternalError)?;
 
     Ok(format!(
-        "iyoupair://v1?salt={}&nonce={}&ct={}",
+        "iyouhome://pair?frame_id={}&x25519={}&nonce={}&ct={}&ver=1",
+        frame_id,
         hex::encode(salt),
         hex::encode(nonce_bytes),
         hex::encode(ciphertext)
@@ -279,32 +284,43 @@ pub fn decrypt_pairing_payload(
 
     let uri_str = payload_uri.trim();
 
-    let (salt_hex, nonce_hex, ct_hex) = if let Some(query_start) = uri_str.find('?') {
+    let mut salt_opt: Option<String> = None;
+    let mut nonce_opt: Option<String> = None;
+    let mut ct_opt: Option<String> = None;
+    let mut frame_id_opt: Option<String> = None;
+
+    if let Some(query_start) = uri_str.find('?') {
         let query = &uri_str[query_start + 1..];
-        let mut salt = None;
-        let mut nonce = None;
-        let mut ct = None;
         for pair in query.split('&') {
             let mut parts = pair.splitn(2, '=');
             if let (Some(k), Some(v)) = (parts.next(), parts.next()) {
                 match k {
-                    "salt" => salt = Some(v.to_string()),
-                    "nonce" => nonce = Some(v.to_string()),
-                    "ct" | "ciphertext" => ct = Some(v.to_string()),
+                    "salt" | "x25519" => salt_opt = Some(v.to_string()),
+                    "nonce" => nonce_opt = Some(v.to_string()),
+                    "ct" | "ciphertext" => ct_opt = Some(v.to_string()),
+                    "frame_id" => frame_id_opt = Some(v.to_string()),
                     "envelope" | "payload" => {
                         if let Ok(decoded) = hex::decode(v) {
                             if let Ok(json_val) = serde_json::from_slice::<Value>(&decoded) {
-                                if let (Some(s), Some(n), Some(c)) = (
-                                    json_val.get("salt").and_then(|x| x.as_str()),
-                                    json_val.get("nonce").and_then(|x| x.as_str()),
-                                    json_val
-                                        .get("ct")
-                                        .or_else(|| json_val.get("ciphertext"))
-                                        .and_then(|x| x.as_str()),
-                                ) {
-                                    salt = Some(s.to_string());
-                                    nonce = Some(n.to_string());
-                                    ct = Some(c.to_string());
+                                if let Some(s) = json_val
+                                    .get("salt")
+                                    .or_else(|| json_val.get("x25519"))
+                                    .and_then(|x| x.as_str())
+                                {
+                                    salt_opt = Some(s.to_string());
+                                }
+                                if let Some(n) = json_val.get("nonce").and_then(|x| x.as_str()) {
+                                    nonce_opt = Some(n.to_string());
+                                }
+                                if let Some(c) = json_val
+                                    .get("ct")
+                                    .or_else(|| json_val.get("ciphertext"))
+                                    .and_then(|x| x.as_str())
+                                {
+                                    ct_opt = Some(c.to_string());
+                                }
+                                if let Some(f) = json_val.get("frame_id").and_then(|x| x.as_str()) {
+                                    frame_id_opt = Some(f.to_string());
                                 }
                             }
                         }
@@ -313,32 +329,32 @@ pub fn decrypt_pairing_payload(
                 }
             }
         }
-        (
-            salt.ok_or(DidFfiError::InvalidPayload)?,
-            nonce.ok_or(DidFfiError::InvalidPayload)?,
-            ct.ok_or(DidFfiError::InvalidPayload)?,
-        )
-    } else {
-        let json_val: Value =
-            serde_json::from_str(uri_str).map_err(|_| DidFfiError::InvalidPayload)?;
-        let salt = json_val
+    } else if let Ok(json_val) = serde_json::from_str::<Value>(uri_str) {
+        if let Some(s) = json_val
             .get("salt")
+            .or_else(|| json_val.get("x25519"))
             .and_then(|x| x.as_str())
-            .ok_or(DidFfiError::InvalidPayload)?
-            .to_string();
-        let nonce = json_val
-            .get("nonce")
-            .and_then(|x| x.as_str())
-            .ok_or(DidFfiError::InvalidPayload)?
-            .to_string();
-        let ct = json_val
+        {
+            salt_opt = Some(s.to_string());
+        }
+        if let Some(n) = json_val.get("nonce").and_then(|x| x.as_str()) {
+            nonce_opt = Some(n.to_string());
+        }
+        if let Some(c) = json_val
             .get("ct")
             .or_else(|| json_val.get("ciphertext"))
             .and_then(|x| x.as_str())
-            .ok_or(DidFfiError::InvalidPayload)?
-            .to_string();
-        (salt, nonce, ct)
-    };
+        {
+            ct_opt = Some(c.to_string());
+        }
+        if let Some(f) = json_val.get("frame_id").and_then(|x| x.as_str()) {
+            frame_id_opt = Some(f.to_string());
+        }
+    }
+
+    let salt_hex = salt_opt.ok_or(DidFfiError::InvalidPayload)?;
+    let nonce_hex = nonce_opt.ok_or(DidFfiError::InvalidPayload)?;
+    let ct_hex = ct_opt.ok_or(DidFfiError::InvalidPayload)?;
 
     let salt_bytes = hex::decode(&salt_hex).map_err(|_| DidFfiError::InvalidPayload)?;
     if salt_bytes.len() != 32 {
@@ -359,14 +375,37 @@ pub fn decrypt_pairing_payload(
         .map_err(|_| DidFfiError::InternalError)?;
     let nonce = Nonce::from_slice(&nonce_bytes);
 
+    let frame_aad = frame_id_opt
+        .as_ref()
+        .map(|f| f.as_bytes())
+        .unwrap_or(b"");
+
     let decrypted = cipher
         .decrypt(
             nonce,
             Payload {
                 msg: &ct_bytes,
-                aad: b"iyoupair/v1",
+                aad: PAIRING_HKDF_INFO,
             },
         )
+        .or_else(|_| {
+            cipher.decrypt(
+                nonce,
+                Payload {
+                    msg: &ct_bytes,
+                    aad: b"iyoupair/v1",
+                },
+            )
+        })
+        .or_else(|_| {
+            cipher.decrypt(
+                nonce,
+                Payload {
+                    msg: &ct_bytes,
+                    aad: frame_aad,
+                },
+            )
+        })
         .or_else(|_| {
             cipher.decrypt(
                 nonce,

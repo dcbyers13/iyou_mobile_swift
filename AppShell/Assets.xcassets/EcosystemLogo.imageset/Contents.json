@@ -1,0 +1,23 @@
+{
+  "images": [
+    {
+      "filename": "EcosystemLogo.png",
+      "idiom": "universal",
+      "scale": "1x"
+    },
+    {
+      "filename": "EcosystemLogo@2x.png",
+      "idiom": "universal",
+      "scale": "2x"
+    },
+    {
+      "filename": "EcosystemLogo@3x.png",
+      "idiom": "universal",
+      "scale": "3x"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

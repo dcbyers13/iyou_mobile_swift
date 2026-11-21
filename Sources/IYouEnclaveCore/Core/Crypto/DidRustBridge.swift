@@ -124,6 +124,6 @@ public final class DeterministicMockDidRustBridge: DidRustBridgeProtocol {
         guard seed.count == 32 else {
             throw EnclaveError.cryptoBridgeFailed("Invalid seed length")
         }
-        return "iyoupair://v1?salt=010203&nonce=040506&ct=070809"
+        return "iyouhome://pair?frame_id=e7b4c102-411a-428a-9311-66778899aabb&x25519=0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20&nonce=0102030405060708090a0b0c&ct=070809&ver=1"
     }
 }

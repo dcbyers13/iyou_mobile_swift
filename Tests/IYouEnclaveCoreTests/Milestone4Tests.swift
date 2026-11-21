@@ -36,7 +36,7 @@ struct Milestone4Tests {
         let originalSeed = bridge.generateRootSeed()
         let pairingPin = "8K4N2P"
         let pairingUri = try bridge.encryptPairingPayload(seed: originalSeed, pin: pairingPin)
-        #expect(pairingUri.hasPrefix("iyoupair://v1?salt="))
+        #expect(pairingUri.hasPrefix("iyouhome://pair?") || pairingUri.hasPrefix("iyoupair://v1?"))
         
         // 2. Direct UniFFI decryption check
         let decryptedSeed = try bridge.decryptPairingPayload(payloadUri: pairingUri, pin: pairingPin)
@@ -87,6 +87,50 @@ struct Milestone4Tests {
         } else {
             Issue.record("Expected .pairingDecryptionFailed, got \(String(describing: state.error))")
         }
+    }
+    
+    @Test("Desktop pairing: iyou_home live QR + 6-character PIN format round-trip via PairDesktopEnclaveUseCase")
+    func testIYouHomeLiveQRPairingFormat() async throws {
+        let (_, seedStore, bridge, _, _) = makeStore()
+        
+        // Pinned 6-character verification code matching iyou_home alphabet
+        let verificationCode = "VFGDS7"
+        let rootSeed = bridge.generateRootSeed()
+        
+        // Construct canonical iyou_home pairing URI format
+        let pairingUri = try bridge.encryptPairingPayload(seed: rootSeed, pin: verificationCode)
+        #expect(pairingUri.contains("iyouhome://pair?"))
+        #expect(pairingUri.contains("frame_id="))
+        #expect(pairingUri.contains("x25519="))
+        #expect(pairingUri.contains("nonce="))
+        #expect(pairingUri.contains("ct="))
+        #expect(pairingUri.contains("ver=1"))
+        
+        // Verify DeepLinkRouter parses the inbound iyouhome://pair URI
+        let router = DeepLinkRouter()
+        guard let url = URL(string: pairingUri) else {
+            Issue.record("Failed to create URL from pairingUri")
+            return
+        }
+        let route = try router.parse(url: url)
+        #expect(route == .pairing(payload: pairingUri))
+        
+        // Execute PairDesktopEnclaveUseCase
+        let useCase = PairDesktopEnclaveUseCase(seedStore: seedStore, cryptoBridge: bridge)
+        let persona = try await useCase.execute(payloadUri: pairingUri, pin: verificationCode)
+        
+        #expect(await seedStore.hasSeed() == true)
+        #expect(persona.index == 1)
+        #expect(persona.level == 1)
+        #expect(persona.didKey.hasPrefix("did:key:z6Mk"))
+        
+        // Wrong PIN must throw pairingDecryptionFailed
+        let freshSeedStore = MockSeedStore()
+        let failingUseCase = PairDesktopEnclaveUseCase(seedStore: freshSeedStore, cryptoBridge: bridge)
+        await #expect(throws: EnclaveError.self) {
+            _ = try await failingUseCase.execute(payloadUri: pairingUri, pin: "000000")
+        }
+        #expect(await freshSeedStore.hasSeed() == false)
     }
     
     @Test("Sovereign Contact Enclave: schema parity, mutual filter, and JSON import/export")

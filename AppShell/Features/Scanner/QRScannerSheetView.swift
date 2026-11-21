@@ -10,12 +10,15 @@ public struct QRScannerSheetView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
     
+    public var onScanned: ((String) -> Void)?
     @State private var manualInputText: String = ""
     @State private var hasScanned: Bool = false
     @State private var cameraPermission: AVAuthorizationStatus = .notDetermined
     @State private var isCameraAvailable: Bool = false
     
-    public init() {}
+    public init(onScanned: ((String) -> Void)? = nil) {
+        self.onScanned = onScanned
+    }
     
     public var body: some View {
         NavigationStack {
@@ -205,7 +208,11 @@ public struct QRScannerSheetView: View {
         #endif
         
         Task {
-            await env.handleIntent(.handleScannedUri(uriString))
+            if let onScanned {
+                onScanned(uriString)
+            } else {
+                await env.handleIntent(.handleScannedUri(uriString))
+            }
             dismiss()
         }
     }

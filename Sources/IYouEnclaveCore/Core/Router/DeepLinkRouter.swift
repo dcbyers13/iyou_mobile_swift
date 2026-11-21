@@ -34,7 +34,7 @@ public struct DeepLinkRouter: Sendable {
         }
         
         // 2. Desktop Pairing Scheme: iyoupair:// or iyouhome://pair or iyouauth://pair
-        if components.scheme == "iyoupair" || (components.scheme == "iyouhome" && components.host == "pair") {
+        if components.scheme == "iyoupair" || (components.scheme == "iyouhome" && (components.host == "pair" || components.path == "/pair" || components.path == "pair")) {
             return .pairing(payload: url.absoluteString)
         }
         

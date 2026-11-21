@@ -69,7 +69,17 @@ public struct VaultDashboardView: View {
                 ScrollView {
                     VStack(spacing: 20) {
                         // Header / Lock Status & Live Relay Telemetry HUD
-                        HStack(alignment: .center) {
+                        HStack(alignment: .center, spacing: 12) {
+                            Image("EcosystemLogo")
+                                .resizable()
+                                .aspectRatio(contentMode: .fit)
+                                .frame(width: 36, height: 36)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .stroke(EcosystemTheme.enclaveAccentViolet.opacity(0.35), lineWidth: 1)
+                                )
+                            
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("iyou pocket enclave")
                                     .font(.headline)

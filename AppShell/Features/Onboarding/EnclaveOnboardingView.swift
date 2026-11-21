@@ -19,35 +19,17 @@ public struct EnclaveOnboardingView: View {
                 VStack(spacing: 32) {
                     Spacer()
                     
-                    // Enclave Shield Emblem
-                    ZStack {
-                        Circle()
-                            .fill(
-                                RadialGradient(
-                                    colors: [
-                                        EcosystemTheme.enclaveAccentBlue.opacity(0.3),
-                                        Color.clear
-                                    ],
-                                    center: .center,
-                                    startRadius: 20,
-                                    endRadius: 90
-                                )
-                            )
-                            .frame(width: 180, height: 180)
-                        
-                        Image(systemName: "lock.shield.fill")
-                            .font(.system(size: 72))
-                            .foregroundStyle(
-                                LinearGradient(
-                                    colors: [
-                                        EcosystemTheme.enclaveAccentBlue,
-                                        EcosystemTheme.enclaveAccentViolet
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
-                    }
+                    // Ecosystem Brand Logo Mark
+                    Image("EcosystemLogo")
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: 88, height: 88)
+                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                .stroke(EcosystemTheme.enclaveAccentViolet.opacity(0.4), lineWidth: 1.5)
+                        )
+                        .shadow(color: EcosystemTheme.enclaveAccentViolet.opacity(0.25), radius: 16, x: 0, y: 8)
                     
                     // Title & Description
                     VStack(spacing: 8) {

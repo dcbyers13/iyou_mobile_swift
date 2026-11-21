@@ -1,7 +1,7 @@
 import Foundation
 
 /// Typed domain & protocol error cases for iyou enclave.
-public enum EnclaveError: Error, Sendable, Equatable, CustomStringConvertible {
+public enum EnclaveError: Error, Sendable, Equatable, CustomStringConvertible, LocalizedError {
     /// Level 0 (Index 0 Root Anchor) cannot be used for routine OOB signing.
     case rootAnchorRestricted
     /// Enclave is locked / grace window expired.
@@ -20,6 +20,10 @@ public enum EnclaveError: Error, Sendable, Equatable, CustomStringConvertible {
     case signatureMismatch
     /// Pre-Launch Sovereign Airlock active (HTTP 403).
     case airlockBlocked(String)
+    /// Missing pairing QR payload (no valid URI or ciphertext scanned).
+    case missingPairingPayload
+    /// Invalid 6-character PIN entered.
+    case invalidPairingPin
     /// Desktop pairing payload decryption failure (invalid PIN or corrupted envelope).
     case pairingDecryptionFailed(String)
     /// Upstream IdP HTTP rejection.
@@ -30,6 +34,10 @@ public enum EnclaveError: Error, Sendable, Equatable, CustomStringConvertible {
     case cryptoBridgeFailed(String)
     /// Explicit memory wipe / zeroization failure.
     case zeroizationFailed
+    
+    public var errorDescription: String? {
+        return description
+    }
     
     public var description: String {
         switch self {
@@ -51,6 +59,10 @@ public enum EnclaveError: Error, Sendable, Equatable, CustomStringConvertible {
             return "Cryptographic verification failed (HTTP 401): signature or canonical ordering mismatch."
         case .airlockBlocked(let reason):
             return "Access blocked by Sovereign Airlock gate (HTTP 403): \(reason). Scan an RFC-002 invite."
+        case .missingPairingPayload:
+            return "Missing pairing QR payload. Please scan a valid iyou_home pairing QR code."
+        case .invalidPairingPin:
+            return "Invalid 6-character PIN. Please check the code displayed on iyou_home and try again."
         case .pairingDecryptionFailed(let reason):
             return "Desktop pairing decryption failed: \(reason). Check 6-character PIN."
         case .idpServerRejected(let code, let message):
