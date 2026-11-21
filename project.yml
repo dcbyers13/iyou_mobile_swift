@@ -7,7 +7,7 @@ options:
   defaultConfig: Debug
 
 packages:
-  IYouEnclaveCore:
+  iyou_enclave_core:
     path: .
 
 settings:
@@ -17,7 +17,7 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 
 targets:
-  IYouMobileApp:
+  iyou_mobile_app:
     type: application
     platform: iOS
     deploymentTarget: "17.0"
@@ -25,7 +25,7 @@ targets:
       - path: AppShell
       - path: AppShell/Assets.xcassets
     dependencies:
-      - target: IYouEnclaveCore
+      - target: iyou_enclave_core
       - framework: Frameworks/DidRust.xcframework
     info:
       path: AppShell/Info.plist
@@ -42,6 +42,7 @@ targets:
             CFBundleURLSchemes:
               - iyouauth
               - iyoupair
+              - iyouhome
         NSCameraUsageDescription: "iyou uses the camera to scan authentication QR codes and peer identity keys."
     entitlements:
       path: AppShell/iyou_mobile_swift.entitlements
@@ -53,12 +54,12 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: me.iyou.mobile
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
-  IYouEnclaveCore:
+  iyou_enclave_core:
     type: framework
     platform: iOS
     deploymentTarget: "17.0"
     sources:
-      - path: Sources/IYouEnclaveCore
+      - path: Sources/iyou_enclave_core
     dependencies:
       - framework: Frameworks/DidRust.xcframework
     settings:
@@ -70,12 +71,12 @@ targets:
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
 
-  IYouEnclaveCoreTests:
+  iyou_enclave_core_tests:
     type: bundle.unit-test
     platform: iOS
     deploymentTarget: "17.0"
     sources:
-      - path: Tests/IYouEnclaveCoreTests
+      - path: Tests/iyou_enclave_core_tests
     dependencies:
-      - target: IYouEnclaveCore
+      - target: iyou_enclave_core
       - framework: Frameworks/DidRust.xcframework

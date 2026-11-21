@@ -11,8 +11,8 @@ let package = Package(
     ],
     products: [
         .library(
-            name: "IYouEnclaveCore",
-            targets: ["IYouEnclaveCore"]
+            name: "iyou_enclave_core",
+            targets: ["iyou_enclave_core"]
         )
     ],
     targets: [
@@ -21,20 +21,20 @@ let package = Package(
             path: "Frameworks/DidRust.xcframework"
         ),
         .target(
-            name: "IYouEnclaveCore",
+            name: "iyou_enclave_core",
             dependencies: [
                 "did_rust_uniffiFFI"
             ],
-            path: "Sources/IYouEnclaveCore",
+            path: "Sources/iyou_enclave_core",
             swiftSettings: [
                 .enableUpcomingFeature("StrictConcurrency"),
                 .unsafeFlags(["-strict-concurrency=complete"])
             ]
         ),
         .testTarget(
-            name: "IYouEnclaveCoreTests",
-            dependencies: ["IYouEnclaveCore"],
-            path: "Tests/IYouEnclaveCoreTests",
+            name: "iyou_enclave_core_tests",
+            dependencies: ["iyou_enclave_core"],
+            path: "Tests/iyou_enclave_core_tests",
             swiftSettings: [
                 .enableUpcomingFeature("StrictConcurrency"),
                 .unsafeFlags(["-strict-concurrency=complete"])

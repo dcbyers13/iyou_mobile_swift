@@ -36,7 +36,7 @@ which xcodebuild
 
 ```text
 iyou_mobile_swift/
-├── Package.swift                    # Swift Package Manager spec for IYouEnclaveCore
+├── Package.swift                    # Swift Package Manager spec for iyou_enclave_core
 ├── project.yml                      # XcodeGen spec for iOS SwiftUI app
 ├── vendor/
 │   └── did_rust/                    # Upstream cryptographic core submodule (pinned to 1a7034a0965d53eeced6d1b1ff384de587ac9e0c)
@@ -45,7 +45,7 @@ iyou_mobile_swift/
 ├── Frameworks/
 │   └── DidRust.xcframework/         # Multi-slice XCFramework (macOS, iOS device, iOS simulator)
 ├── Sources/
-│   └── IYouEnclaveCore/             # Pure headless core (0 UIKit / 0 SwiftUI imports)
+│   └── iyou_enclave_core/           # Pure headless core (0 UIKit / 0 SwiftUI imports)
 │       ├── Domain/                  # Models, MVI State, and Use Cases
 │       └── Core/                    # Crypto actors, Network client, DeepLinkRouter, Generated UniFFI
 ├── AppShell/                        # iOS SwiftUI Application Shell
@@ -54,12 +54,12 @@ iyou_mobile_swift/
 │   ├── Features/                    # Vault Dashboard, QR Scanner, Auth Prompt sheets
 │   └── UI/Theme/                    # Dark slate ecosystem theme tokens
 └── Tests/
-    └── IYouEnclaveCoreTests/        # Unit, Concurrency, and Live UniFFI Parity test suite
+    └── iyou_enclave_core_tests/     # Unit, Concurrency, and Live UniFFI Parity test suite
 ```
 
 ### Why Pure Headless Core?
-- **100% CLI Verification:** `IYouEnclaveCore` compiles and tests instantly on macOS CLI without launching Xcode or simulators.
-- **1:1 Kotlin Parity:** Every domain model, MVI state, intent, and use case in `IYouEnclaveCore` mirrors directly into `iyou_mobile_kotlin` on Android.
+- **100% CLI Verification:** `iyou_enclave_core` compiles and tests instantly on macOS CLI without launching Xcode or simulators.
+- **1:1 Kotlin Parity:** Every domain model, MVI state, intent, and use case in `iyou_enclave_core` mirrors directly into `iyou_mobile_kotlin` on Android.
 
 ---
 
@@ -73,7 +73,7 @@ cd ~/CODE_BASE/iyou_mobile_swift
 ```
 This script:
 1. Verifies `vendor/did_rust` is pinned to commit `1a7034a0965d53eeced6d1b1ff384de587ac9e0c` (`SEC-003`).
-2. Generates Swift UniFFI bindings in `Sources/IYouEnclaveCore/Core/Crypto/Generated/did_rust_uniffi.swift`.
+2. Generates Swift UniFFI bindings in `Sources/iyou_enclave_core/Core/Crypto/Generated/did_rust_uniffi.swift`.
 3. Builds the native Rust static library.
 4. Packages `Frameworks/DidRust.xcframework` with slices for macOS host (`x86_64`), iOS physical device (`aarch64`), and iOS Simulator (`arm64`/`x86_64`).
 
@@ -87,7 +87,7 @@ swift build
 swift test
 ```
 
-All 22 unit and cryptographic parity tests run under Swift 6 strict concurrency (`-strict-concurrency=complete`) with zero warnings.
+All unit and cryptographic parity tests run under Swift 6 strict concurrency (`-strict-concurrency=complete`) with zero warnings.
 
 ---
 
@@ -110,7 +110,7 @@ You do **not** need a $99/year paid Apple Developer Program account to test on y
 1. Connect your iPhone via USB.
 2. In Xcode, navigate to **Settings > Accounts** and sign in with your personal Apple ID.
 3. In the project settings under **Signing & Capabilities**:
-   - Select your target: `IYouMobileApp`.
+   - Select your target: `iyou_mobile_app`.
    - Under **Team**, select your `Personal Team` (e.g. `Jane Doe (Personal Team)`).
    - Bundle Identifier is locked to `me.iyou.mobile` (or add a personal suffix if needed for your team).
    - Display Name is locked to `iyou_`.
@@ -148,4 +148,4 @@ xcrun simctl openurl booted "https://iyou.me/airlock/?invite=inv_sampleAirlockTo
 # 3. Trigger an iyou_home Desktop Pairing QR (iyoupair://v1)
 xcrun simctl openurl booted "iyoupair://v1?salt=0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20&nonce=0102030405060708090a0b0c&ct=deadbeefcafebabe"
 ```
-When triggered, `IYouMobileApp` receives the URL via `.onOpenURL` and routes it to `AppEnvironment.handleIntent(.handleScannedUri(...))`, presenting the corresponding approval or invite sheet.
+When triggered, `iyou_mobile_app` receives the URL via `.onOpenURL` and routes it to `AppEnvironment.handleIntent(.handleScannedUri(...))`, presenting the corresponding approval or invite sheet.

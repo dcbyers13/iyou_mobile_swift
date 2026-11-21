@@ -34,6 +34,8 @@ public enum EnclaveError: Error, Sendable, Equatable, CustomStringConvertible, L
     case cryptoBridgeFailed(String)
     /// Explicit memory wipe / zeroization failure.
     case zeroizationFailed
+    /// Live relay connectivity failure or handshake timeout.
+    case relayUnreachable(String)
     
     public var errorDescription: String? {
         return description
@@ -73,6 +75,8 @@ public enum EnclaveError: Error, Sendable, Equatable, CustomStringConvertible, L
             return "Crypto bridge failure: \(reason)"
         case .zeroizationFailed:
             return "Failed to zeroize volatile memory."
+        case .relayUnreachable(let reason):
+            return "Relay unreachable: \(reason)"
         }
     }
 }

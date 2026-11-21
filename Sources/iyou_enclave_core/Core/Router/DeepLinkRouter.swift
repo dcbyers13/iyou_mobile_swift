@@ -1,10 +1,58 @@
 import Foundation
 
+/// Frame 1 desktop pairing parameters.
+public struct DesktopPairingFrame: Sendable, Equatable {
+    public let frameId: String
+    public let desktopX25519Hex: String
+    public let nonceHex: String
+    public let relayUrl: URL
+    public let rawUri: String
+    
+    public init(
+        frameId: String,
+        desktopX25519Hex: String,
+        nonceHex: String,
+        relayUrl: URL = URL(string: "wss://relay.iyou.me")!,
+        rawUri: String
+    ) {
+        self.frameId = frameId
+        self.desktopX25519Hex = desktopX25519Hex
+        self.nonceHex = nonceHex
+        self.relayUrl = relayUrl
+        self.rawUri = rawUri
+    }
+}
+
+/// Frame 3 sealed desktop pairing envelope payload.
+public struct SealedPairingPayload: Sendable, Equatable {
+    public let frameId: String
+    public let deviceDid: String
+    public let ivB64: String
+    public let ciphertextB64: String
+    public let rawUri: String
+    
+    public init(
+        frameId: String,
+        deviceDid: String,
+        ivB64: String,
+        ciphertextB64: String,
+        rawUri: String
+    ) {
+        self.frameId = frameId
+        self.deviceDid = deviceDid
+        self.ivB64 = ivB64
+        self.ciphertextB64 = ciphertextB64
+        self.rawUri = rawUri
+    }
+}
+
 /// Parsed routing destination from an inbound URI.
 public enum ParsedRoute: Sendable, Equatable {
     case authChallenge(AuthChallenge)
     case airlockInvite(AirlockInvite)
     case pairing(payload: String)
+    case pairingFrame1(DesktopPairingFrame)
+    case pairingFrame3(SealedPairingPayload)
     case unrecognized(URL)
 }
 
@@ -33,16 +81,47 @@ public struct DeepLinkRouter: Sendable {
             return .airlockInvite(invite)
         }
         
-        // 2. Desktop Pairing Scheme: iyoupair:// or iyouhome://pair or iyouauth://pair
-        if components.scheme == "iyoupair" || (components.scheme == "iyouhome" && (components.host == "pair" || components.path == "/pair" || components.path == "pair")) {
+        // 2. Desktop Pairing Scheme: iyoupair:// or iyouhome://pair or iyouhome://pair-sealed or iyouauth://pair
+        if components.scheme == "iyouhome" {
+            let isSealed = components.host == "pair-sealed" || components.path == "/pair-sealed" || components.path == "pair-sealed"
+            if isSealed {
+                let frameId = components.queryItems?.first(where: { $0.name == "frame_id" })?.value ?? ""
+                let did = components.queryItems?.first(where: { $0.name == "did" || $0.name == "device_did" })?.value ?? ""
+                let iv = components.queryItems?.first(where: { $0.name == "iv" || $0.name == "iv_b64" })?.value ?? ""
+                let ct = components.queryItems?.first(where: { $0.name == "ct" || $0.name == "ciphertext" || $0.name == "ciphertext_b64" })?.value ?? ""
+                let payload = SealedPairingPayload(frameId: frameId, deviceDid: did, ivB64: iv, ciphertextB64: ct, rawUri: url.absoluteString)
+                return .pairingFrame3(payload)
+            }
+            
+            let isPair = components.host == "pair" || components.path == "/pair" || components.path == "pair"
+            if isPair {
+                let hasCiphertext = components.queryItems?.contains(where: { $0.name == "ct" || $0.name == "ciphertext" || $0.name == "ciphertext_b64" }) ?? false
+                let frameId = components.queryItems?.first(where: { $0.name == "frame_id" })?.value ?? ""
+                let x25519 = components.queryItems?.first(where: { $0.name == "x25519" || $0.name == "desktop_x25519" })?.value ?? ""
+                let nonce = components.queryItems?.first(where: { $0.name == "nonce" })?.value ?? ""
+                let relayStr = components.queryItems?.first(where: { $0.name == "relay" })?.value ?? "wss://relay.iyou.me"
+                let relayUrl = URL(string: relayStr) ?? URL(string: "wss://relay.iyou.me")!
+                
+                if !hasCiphertext && !frameId.isEmpty && !x25519.isEmpty && !nonce.isEmpty {
+                    let frame = DesktopPairingFrame(
+                        frameId: frameId,
+                        desktopX25519Hex: x25519,
+                        nonceHex: nonce,
+                        relayUrl: relayUrl,
+                        rawUri: url.absoluteString
+                    )
+                    return .pairingFrame1(frame)
+                }
+                return .pairing(payload: url.absoluteString)
+            }
+        }
+        
+        if components.scheme == "iyoupair" || (components.scheme == "iyouauth" && components.host == "pair") {
             return .pairing(payload: url.absoluteString)
         }
         
         // 3. Custom Scheme: iyouauth://sign?ch=<uuid>&url=<origin>&next=<base64>
         if components.scheme == "iyouauth" {
-            if components.host == "pair" {
-                return .pairing(payload: url.absoluteString)
-            }
             guard components.host == "sign" else {
                 throw EnclaveError.invalidChallengeUri("Unsupported host: \(components.host ?? "nil")")
             }

@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-@testable import IYouEnclaveCore
+@testable import iyou_enclave_core
 
 /// Mock IdP Verify Client simulating HTTP 200, 400, 401, 403 responses.
 final class MockIdpVerifyClient: IdpVerifyClientProtocol, @unchecked Sendable {

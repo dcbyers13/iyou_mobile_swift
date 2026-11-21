@@ -18,6 +18,27 @@ public protocol DidRustBridgeProtocol: Sendable {
     func inspectAirlockInvite(token: String) throws -> AirlockInvite
     func decryptPairingPayload(payloadUri: String, pin: String) throws -> [UInt8]
     func encryptPairingPayload(seed: [UInt8], pin: String) throws -> String
+    func beginMobilePairing(
+        frameId: String,
+        deviceDid: String,
+        deviceName: String,
+        verificationCode: String
+    ) throws -> MobilePairingSessionFfi
+    func buildPairingRelayEvent(
+        frameId: String,
+        mobileX25519PubHex: String,
+        deviceDid: String,
+        deviceName: String,
+        verificationCode: String
+    ) throws -> String
+    func extractSealedEnvelopeFromRelayEvent(eventJson: String) throws -> SealedEnvelopeFfi
+    func completeMobilePairing(
+        sessionId: String,
+        desktopX25519PubHex: String,
+        desktopNonceHex: String,
+        deviceDid: String,
+        sealedPayload: String
+    ) throws -> [UInt8]
 }
 
 /// Deterministic mock bridge implementing `DidRustBridgeProtocol`.
@@ -125,5 +146,46 @@ public final class DeterministicMockDidRustBridge: DidRustBridgeProtocol {
             throw EnclaveError.cryptoBridgeFailed("Invalid seed length")
         }
         return "iyouhome://pair?frame_id=e7b4c102-411a-428a-9311-66778899aabb&x25519=0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20&nonce=0102030405060708090a0b0c&ct=070809&ver=1"
+    }
+
+    public func beginMobilePairing(
+        frameId: String,
+        deviceDid: String,
+        deviceName: String,
+        verificationCode: String
+    ) throws -> MobilePairingSessionFfi {
+        let sessionId = UUID().uuidString
+        let mockPub = "deadbeef01020304deadbeef01020304deadbeef01020304deadbeef01020304"
+        let ackUri = "iyouhome://pair-ack?frame_id=\(frameId)&x25519=\(mockPub)&did=\(deviceDid)&name=\(deviceName)&code=\(verificationCode)"
+        return MobilePairingSessionFfi(sessionId: sessionId, mobileX25519PubHex: mockPub, ackUri: ackUri)
+    }
+
+    public func buildPairingRelayEvent(
+        frameId: String,
+        mobileX25519PubHex: String,
+        deviceDid: String,
+        deviceName: String,
+        verificationCode: String
+    ) throws -> String {
+        return "{\"id\":\"mock_event\",\"kind\":24133,\"tags\":[[\"d\",\"\(frameId)\"]],\"content\":\"{}\"}"
+    }
+
+    public func extractSealedEnvelopeFromRelayEvent(eventJson: String) throws -> SealedEnvelopeFfi {
+        return SealedEnvelopeFfi(
+            frameId: "mock_frame",
+            deviceDid: "did:key:z6MkTest",
+            ivB64: "dGVzdF9pdl8xMg==",
+            ciphertextB64: "dGVzdF9jdF8zMg=="
+        )
+    }
+
+    public func completeMobilePairing(
+        sessionId: String,
+        desktopX25519PubHex: String,
+        desktopNonceHex: String,
+        deviceDid: String,
+        sealedPayload: String
+    ) throws -> [UInt8] {
+        return generateRootSeed()
     }
 }

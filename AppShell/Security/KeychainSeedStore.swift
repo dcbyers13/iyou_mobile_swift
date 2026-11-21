@@ -1,6 +1,6 @@
 import Foundation
 import Security
-import IYouEnclaveCore
+import iyou_enclave_core
 
 /// Real iOS Hardware-Backed Keychain implementation.
 ///

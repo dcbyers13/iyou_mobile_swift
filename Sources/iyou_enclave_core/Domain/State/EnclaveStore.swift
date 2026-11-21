@@ -136,6 +136,14 @@ public actor EnclaveStore {
                     internalState.pendingPairingUri = payload
                     internalState.statusMessage = "Desktop Pairing QR Scanned"
                     internalState.error = nil
+                case .pairingFrame1(let frame):
+                    internalState.pendingPairingUri = frame.rawUri
+                    internalState.statusMessage = "Desktop Pairing QR Scanned"
+                    internalState.error = nil
+                case .pairingFrame3(let sealed):
+                    internalState.pendingPairingUri = sealed.rawUri
+                    internalState.statusMessage = "Sealed Pairing Envelope Scanned"
+                    internalState.error = nil
                 case .unrecognized(let url):
                     internalState.error = .invalidChallengeUri("Unrecognized route: \(url.absoluteString)")
                 }

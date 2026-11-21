@@ -19,7 +19,7 @@
 ## ARCHITECTURAL INVARIANTS & SECURITY CONTRACTS
 
 ### 1. Brand Hygiene
-- Always use all-lowercase `iyou` or `iyou_` across code comments, UI copy, identifiers, and documentation. Never use CamelCase `iYou`.
+- Always use all-lowercase `iyou` or `iyou_` across code comments, UI copy, identifiers, and documentation. Never use uppercase or CamelCase variants.
 
 ### 2. `did_rust` Submodule & UniFFI Parity (`SEC-003`)
 - Production `iyou_idp` (`crates/did_rust`) and `iyou_home` (`libs/did_rust`) are pinned to commit `1a7034a0965d53eeced6d1b1ff384de587ac9e0c`.
@@ -74,7 +74,7 @@
 
 ### 6. Service Enclave Scope & Kotlin Parity
 - **Zero WebView Wrapper:** Never embed WebViews wrapping the ~28 satellite web applications; satellites remain standalone PWAs in Safari/Chrome.
-- **Clean Architecture / MVI Parity:** Keep `IYouEnclaveCore` (`Domain/` + `Core/`) 100% free of `UIKit` / `SwiftUI` imports so `swift build` and `swift test` execute natively on macOS CLI and every model, state enum, intent, and use case mirrors 1:1 into `iyou_mobile_kotlin`.
+- **Clean Architecture / MVI Parity:** Keep `iyou_enclave_core` (`Domain/` + `Core/`) 100% free of `UIKit` / `SwiftUI` imports so `swift build` and `swift test` execute natively on macOS CLI and every model, state enum, intent, and use case mirrors 1:1 into `iyou_mobile_kotlin`.
 - **Swift 6 Strict Concurrency:** Enable `-strict-concurrency=complete` with zero warnings (`Sendable`, `actor`, `@Observable @MainActor`).
 
 ### 7. CLI Build & Test Commands

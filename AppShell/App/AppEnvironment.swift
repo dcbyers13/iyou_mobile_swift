@@ -1,6 +1,6 @@
 import SwiftUI
 import Observation
-import IYouEnclaveCore
+import iyou_enclave_core
 
 /// Composition Root and reactive Store for the iyou iOS application.
 @Observable

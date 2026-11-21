@@ -684,6 +684,162 @@ public func FfiConverterTypeDerivedPersonaFfi_lower(_ value: DerivedPersonaFfi) 
 }
 
 
+public struct MobilePairingSessionFfi {
+    public var sessionId: String
+    public var mobileX25519PubHex: String
+    public var ackUri: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(sessionId: String, mobileX25519PubHex: String, ackUri: String) {
+        self.sessionId = sessionId
+        self.mobileX25519PubHex = mobileX25519PubHex
+        self.ackUri = ackUri
+    }
+}
+
+
+
+extension MobilePairingSessionFfi: Equatable, Hashable {
+    public static func ==(lhs: MobilePairingSessionFfi, rhs: MobilePairingSessionFfi) -> Bool {
+        if lhs.sessionId != rhs.sessionId {
+            return false
+        }
+        if lhs.mobileX25519PubHex != rhs.mobileX25519PubHex {
+            return false
+        }
+        if lhs.ackUri != rhs.ackUri {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(sessionId)
+        hasher.combine(mobileX25519PubHex)
+        hasher.combine(ackUri)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeMobilePairingSessionFfi: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> MobilePairingSessionFfi {
+        return
+            try MobilePairingSessionFfi(
+                sessionId: FfiConverterString.read(from: &buf), 
+                mobileX25519PubHex: FfiConverterString.read(from: &buf), 
+                ackUri: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: MobilePairingSessionFfi, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.sessionId, into: &buf)
+        FfiConverterString.write(value.mobileX25519PubHex, into: &buf)
+        FfiConverterString.write(value.ackUri, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeMobilePairingSessionFfi_lift(_ buf: RustBuffer) throws -> MobilePairingSessionFfi {
+    return try FfiConverterTypeMobilePairingSessionFfi.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeMobilePairingSessionFfi_lower(_ value: MobilePairingSessionFfi) -> RustBuffer {
+    return FfiConverterTypeMobilePairingSessionFfi.lower(value)
+}
+
+
+public struct SealedEnvelopeFfi {
+    public var frameId: String
+    public var deviceDid: String
+    public var ivB64: String
+    public var ciphertextB64: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(frameId: String, deviceDid: String, ivB64: String, ciphertextB64: String) {
+        self.frameId = frameId
+        self.deviceDid = deviceDid
+        self.ivB64 = ivB64
+        self.ciphertextB64 = ciphertextB64
+    }
+}
+
+
+
+extension SealedEnvelopeFfi: Equatable, Hashable {
+    public static func ==(lhs: SealedEnvelopeFfi, rhs: SealedEnvelopeFfi) -> Bool {
+        if lhs.frameId != rhs.frameId {
+            return false
+        }
+        if lhs.deviceDid != rhs.deviceDid {
+            return false
+        }
+        if lhs.ivB64 != rhs.ivB64 {
+            return false
+        }
+        if lhs.ciphertextB64 != rhs.ciphertextB64 {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(frameId)
+        hasher.combine(deviceDid)
+        hasher.combine(ivB64)
+        hasher.combine(ciphertextB64)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSealedEnvelopeFfi: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SealedEnvelopeFfi {
+        return
+            try SealedEnvelopeFfi(
+                frameId: FfiConverterString.read(from: &buf), 
+                deviceDid: FfiConverterString.read(from: &buf), 
+                ivB64: FfiConverterString.read(from: &buf), 
+                ciphertextB64: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: SealedEnvelopeFfi, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.frameId, into: &buf)
+        FfiConverterString.write(value.deviceDid, into: &buf)
+        FfiConverterString.write(value.ivB64, into: &buf)
+        FfiConverterString.write(value.ciphertextB64, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSealedEnvelopeFfi_lift(_ buf: RustBuffer) throws -> SealedEnvelopeFfi {
+    return try FfiConverterTypeSealedEnvelopeFfi.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSealedEnvelopeFfi_lower(_ value: SealedEnvelopeFfi) -> RustBuffer {
+    return FfiConverterTypeSealedEnvelopeFfi.lower(value)
+}
+
+
 public enum DidFfiError {
 
     
@@ -801,6 +957,38 @@ extension DidFfiError: Foundation.LocalizedError {
         String(reflecting: self)
     }
 }
+public func beginMobilePairing(frameId: String, deviceDid: String, deviceName: String, verificationCode: String)throws  -> MobilePairingSessionFfi {
+    return try  FfiConverterTypeMobilePairingSessionFfi.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
+    uniffi_did_rust_uniffi_fn_func_begin_mobile_pairing(
+        FfiConverterString.lower(frameId),
+        FfiConverterString.lower(deviceDid),
+        FfiConverterString.lower(deviceName),
+        FfiConverterString.lower(verificationCode),$0
+    )
+})
+}
+public func buildPairingRelayEvent(frameId: String, mobileX25519PubHex: String, deviceDid: String, deviceName: String, verificationCode: String)throws  -> String {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
+    uniffi_did_rust_uniffi_fn_func_build_pairing_relay_event(
+        FfiConverterString.lower(frameId),
+        FfiConverterString.lower(mobileX25519PubHex),
+        FfiConverterString.lower(deviceDid),
+        FfiConverterString.lower(deviceName),
+        FfiConverterString.lower(verificationCode),$0
+    )
+})
+}
+public func completeMobilePairing(sessionId: String, desktopX25519PubHex: String, desktopNonceHex: String, deviceDid: String, sealedPayload: String)throws  -> Data {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
+    uniffi_did_rust_uniffi_fn_func_complete_mobile_pairing(
+        FfiConverterString.lower(sessionId),
+        FfiConverterString.lower(desktopX25519PubHex),
+        FfiConverterString.lower(desktopNonceHex),
+        FfiConverterString.lower(deviceDid),
+        FfiConverterString.lower(sealedPayload),$0
+    )
+})
+}
 public func decryptPairingPayload(payloadUri: String, passphraseOrPin: String)throws  -> Data {
     return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
     uniffi_did_rust_uniffi_fn_func_decrypt_pairing_payload(
@@ -822,6 +1010,13 @@ public func encryptPairingPayload(seed: Data, passphraseOrPin: String)throws  ->
     uniffi_did_rust_uniffi_fn_func_encrypt_pairing_payload(
         FfiConverterData.lower(seed),
         FfiConverterString.lower(passphraseOrPin),$0
+    )
+})
+}
+public func extractSealedEnvelopeFromRelayEvent(eventJson: String)throws  -> SealedEnvelopeFfi {
+    return try  FfiConverterTypeSealedEnvelopeFfi.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
+    uniffi_did_rust_uniffi_fn_func_extract_sealed_envelope_from_relay_event(
+        FfiConverterString.lower(eventJson),$0
     )
 })
 }
@@ -871,6 +1066,15 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
+    if (uniffi_did_rust_uniffi_checksum_func_begin_mobile_pairing() != 4874) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_did_rust_uniffi_checksum_func_build_pairing_relay_event() != 55244) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_did_rust_uniffi_checksum_func_complete_mobile_pairing() != 14234) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_did_rust_uniffi_checksum_func_decrypt_pairing_payload() != 31607) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -878,6 +1082,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_did_rust_uniffi_checksum_func_encrypt_pairing_payload() != 1889) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_did_rust_uniffi_checksum_func_extract_sealed_envelope_from_relay_event() != 64680) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_did_rust_uniffi_checksum_func_generate_root_seed() != 4786) {

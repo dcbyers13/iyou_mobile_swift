@@ -1,5 +1,5 @@
 import SwiftUI
-import IYouEnclaveCore
+import iyou_enclave_core
 
 /// First-boot onboarding view presented when no hardware seed exists in the iOS Keychain.
 public struct EnclaveOnboardingView: View {

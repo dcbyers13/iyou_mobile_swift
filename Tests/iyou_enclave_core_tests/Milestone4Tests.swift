@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-@testable import IYouEnclaveCore
+@testable import iyou_enclave_core
 
 @Suite("Milestone 4 Desktop Pairing, Contact Enclave & Relay Tests")
 struct Milestone4Tests {
@@ -90,7 +90,7 @@ struct Milestone4Tests {
     }
     
     @Test("Desktop pairing: iyou_home live QR + 6-character PIN format round-trip via PairDesktopEnclaveUseCase")
-    func testIYouHomeLiveQRPairingFormat() async throws {
+    func test_iyou_home_live_qr_pairing_format() async throws {
         let (_, seedStore, bridge, _, _) = makeStore()
         
         // Pinned 6-character verification code matching iyou_home alphabet
@@ -240,10 +240,13 @@ struct Milestone4Tests {
         // iyouhome://pair
         let homeUrl = URL(string: "iyouhome://pair?frame_id=abc&x25519=def&nonce=123&ver=1")!
         let route2 = try router.parse(url: homeUrl)
-        if case .pairing(let payload) = route2 {
+        if case .pairingFrame1(let frame) = route2 {
+            #expect(frame.frameId == "abc")
+            #expect(frame.desktopX25519Hex == "def")
+        } else if case .pairing(let payload) = route2 {
             #expect(payload == homeUrl.absoluteString)
         } else {
-            Issue.record("Expected .pairing route, got \(route2)")
+            Issue.record("Expected .pairingFrame1 or .pairing route, got \(route2)")
         }
     }
 }

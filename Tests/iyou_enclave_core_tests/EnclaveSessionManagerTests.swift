@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-@testable import IYouEnclaveCore
+@testable import iyou_enclave_core
 
 /// Mock in-memory Seed Store for tests.
 actor MockSeedStore: SeedStoreProtocol {

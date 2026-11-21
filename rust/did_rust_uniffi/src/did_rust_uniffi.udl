@@ -18,6 +18,48 @@ namespace did_rust_uniffi {
 
     [Throws=DidFfiError]
     string encrypt_pairing_payload(bytes seed, string passphrase_or_pin);
+
+    [Throws=DidFfiError]
+    MobilePairingSessionFfi begin_mobile_pairing(
+        string frame_id,
+        string device_did,
+        string device_name,
+        string verification_code
+    );
+
+    [Throws=DidFfiError]
+    string build_pairing_relay_event(
+        string frame_id,
+        string mobile_x25519_pub_hex,
+        string device_did,
+        string device_name,
+        string verification_code
+    );
+
+    [Throws=DidFfiError]
+    SealedEnvelopeFfi extract_sealed_envelope_from_relay_event(string event_json);
+
+    [Throws=DidFfiError]
+    bytes complete_mobile_pairing(
+        string session_id,
+        string desktop_x25519_pub_hex,
+        string desktop_nonce_hex,
+        string device_did,
+        string sealed_payload
+    );
+};
+
+dictionary MobilePairingSessionFfi {
+    string session_id;
+    string mobile_x25519_pub_hex;
+    string ack_uri;
+};
+
+dictionary SealedEnvelopeFfi {
+    string frame_id;
+    string device_did;
+    string iv_b64;
+    string ciphertext_b64;
 };
 
 dictionary DerivedPersonaFfi {

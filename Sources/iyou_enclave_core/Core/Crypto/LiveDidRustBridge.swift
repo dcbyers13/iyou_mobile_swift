@@ -3,6 +3,8 @@ import Foundation
 extension DerivedPersonaFfi: @unchecked Sendable {}
 extension AirlockInviteFfi: @unchecked Sendable {}
 extension DidFfiError: @unchecked Sendable {}
+extension MobilePairingSessionFfi: @unchecked Sendable {}
+extension SealedEnvelopeFfi: @unchecked Sendable {}
 
 /// Production cryptographic bridge backed by `did_rust` via UniFFI (`SEC-003`).
 /// Pinned upstream commit: `1a7034a0965d53eeced6d1b1ff384de587ac9e0c`.
@@ -15,7 +17,7 @@ public final class LiveDidRustBridge: DidRustBridgeProtocol, @unchecked Sendable
     public init() {}
     
     public func generateRootSeed() -> [UInt8] {
-        let data = IYouEnclaveCore.generateRootSeed()
+        let data = iyou_enclave_core.generateRootSeed()
         return Array(data)
     }
     
@@ -27,7 +29,7 @@ public final class LiveDidRustBridge: DidRustBridgeProtocol, @unchecked Sendable
         let seedBytes = try rootSeed.copyBytes()
         let seedData = Data(seedBytes)
         do {
-            let ffiPersona = try IYouEnclaveCore.derivePersona(rootSeed: seedData, derivationIndex: index)
+            let ffiPersona = try iyou_enclave_core.derivePersona(rootSeed: seedData, derivationIndex: index)
             let label: String
             switch ffiPersona.level {
             case 0:
@@ -75,7 +77,7 @@ public final class LiveDidRustBridge: DidRustBridgeProtocol, @unchecked Sendable
         let seedBytes = try seed.copyBytes()
         let seedData = Data(seedBytes)
         do {
-            let vpJson = try IYouEnclaveCore.signOobChallengeVp(
+            let vpJson = try iyou_enclave_core.signOobChallengeVp(
                 rootSeed: seedData,
                 derivationIndex: persona.index,
                 challengeUuid: challenge,
@@ -107,7 +109,7 @@ public final class LiveDidRustBridge: DidRustBridgeProtocol, @unchecked Sendable
             guard let vpJson = String(data: vpData, encoding: .utf8) else {
                 return false
             }
-            return try IYouEnclaveCore.verifyPresentation(vpJson: vpJson)
+            return try iyou_enclave_core.verifyPresentation(vpJson: vpJson)
         } catch {
             return false
         }
@@ -115,7 +117,7 @@ public final class LiveDidRustBridge: DidRustBridgeProtocol, @unchecked Sendable
     
     public func inspectAirlockInvite(token: String) throws -> AirlockInvite {
         do {
-            let ffiInvite = try IYouEnclaveCore.parseAirlockInvite(inviteToken: token)
+            let ffiInvite = try iyou_enclave_core.parseAirlockInvite(inviteToken: token)
             return AirlockInvite(
                 rawToken: ffiInvite.rawToken,
                 sponsorDid: ffiInvite.sponsorDid,
@@ -130,7 +132,7 @@ public final class LiveDidRustBridge: DidRustBridgeProtocol, @unchecked Sendable
     
     public func decryptPairingPayload(payloadUri: String, pin: String) throws -> [UInt8] {
         do {
-            let decryptedData = try IYouEnclaveCore.decryptPairingPayload(payloadUri: payloadUri, passphraseOrPin: pin)
+            let decryptedData = try iyou_enclave_core.decryptPairingPayload(payloadUri: payloadUri, passphraseOrPin: pin)
             let bytes = Array(decryptedData)
             guard bytes.count == 32 else {
                 throw EnclaveError.cryptoBridgeFailed("Decrypted seed must be exactly 32 bytes")
@@ -157,9 +159,76 @@ public final class LiveDidRustBridge: DidRustBridgeProtocol, @unchecked Sendable
             throw EnclaveError.cryptoBridgeFailed("Invalid seed length: 32 bytes required")
         }
         do {
-            return try IYouEnclaveCore.encryptPairingPayload(seed: Data(seed), passphraseOrPin: pin)
+            return try iyou_enclave_core.encryptPairingPayload(seed: Data(seed), passphraseOrPin: pin)
         } catch {
             throw EnclaveError.cryptoBridgeFailed("Failed to encrypt pairing payload: \(error.localizedDescription)")
+        }
+    }
+    
+    public func beginMobilePairing(
+        frameId: String,
+        deviceDid: String,
+        deviceName: String,
+        verificationCode: String
+    ) throws -> MobilePairingSessionFfi {
+        do {
+            return try iyou_enclave_core.beginMobilePairing(
+                frameId: frameId,
+                deviceDid: deviceDid,
+                deviceName: deviceName,
+                verificationCode: verificationCode
+            )
+        } catch {
+            throw EnclaveError.pairingDecryptionFailed(error.localizedDescription)
+        }
+    }
+
+    public func buildPairingRelayEvent(
+        frameId: String,
+        mobileX25519PubHex: String,
+        deviceDid: String,
+        deviceName: String,
+        verificationCode: String
+    ) throws -> String {
+        do {
+            return try iyou_enclave_core.buildPairingRelayEvent(
+                frameId: frameId,
+                mobileX25519PubHex: mobileX25519PubHex,
+                deviceDid: deviceDid,
+                deviceName: deviceName,
+                verificationCode: verificationCode
+            )
+        } catch {
+            throw EnclaveError.pairingDecryptionFailed(error.localizedDescription)
+        }
+    }
+
+    public func extractSealedEnvelopeFromRelayEvent(eventJson: String) throws -> SealedEnvelopeFfi {
+        do {
+            return try iyou_enclave_core.extractSealedEnvelopeFromRelayEvent(eventJson: eventJson)
+        } catch {
+            throw EnclaveError.pairingDecryptionFailed(error.localizedDescription)
+        }
+    }
+
+    public func completeMobilePairing(
+        sessionId: String,
+        desktopX25519PubHex: String,
+        desktopNonceHex: String,
+        deviceDid: String,
+        sealedPayload: String
+    ) throws -> [UInt8] {
+        do {
+            let data = try iyou_enclave_core.completeMobilePairing(
+                sessionId: sessionId,
+                desktopX25519PubHex: desktopX25519PubHex,
+                desktopNonceHex: desktopNonceHex,
+                deviceDid: deviceDid,
+                sealedPayload: sealedPayload
+            )
+            return Array(data)
+        } catch {
+            throw EnclaveError.pairingDecryptionFailed(error.localizedDescription)
         }
     }
 }

@@ -3,7 +3,7 @@
 ---
 
 ## Milestone 1: Phase 1 Scaffolding & Core Foundations (COMPLETE)
-- [x] **Headless Core Architecture (`IYouEnclaveCore`):**
+- [x] **Headless Core Architecture (`iyou_enclave_core`):**
   - [x] SPM package definition with Swift 6 strict concurrency (`-strict-concurrency=complete`).
   - [x] Pure Foundation domain models: `Persona`, `AuthChallenge`, `AirlockInvite`, `VerifiablePresentation`, `TrustedContact`, `EnclaveError`.
   - [x] Platform-agnostic MVI state & intent definitions (`EnclaveViewState`, `EnclaveIntent`, `GraceWindowDuration`).

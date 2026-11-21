@@ -1,5 +1,5 @@
 import SwiftUI
-import IYouEnclaveCore
+import iyou_enclave_core
 
 public struct ContactsListView: View {
     @Environment(AppEnvironment.self) private var env

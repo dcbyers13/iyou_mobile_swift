@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-@testable import IYouEnclaveCore
+@testable import iyou_enclave_core
 
 /// Mock IdP Verify Client specifically for Milestone 3 End-to-End Handshake tests.
 actor HandshakeMockIdpClient: IdpVerifyClientProtocol {

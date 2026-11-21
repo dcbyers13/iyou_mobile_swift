@@ -1,6 +1,6 @@
 import Foundation
 import LocalAuthentication
-import IYouEnclaveCore
+import iyou_enclave_core
 
 /// Real LocalAuthentication (LAContext) Face ID / Touch ID authenticator.
 public final class LocalBiometricAuthenticator: BiometricAuthenticatorProtocol, @unchecked Sendable {

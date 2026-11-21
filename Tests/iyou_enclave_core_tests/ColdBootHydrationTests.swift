@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-@testable import IYouEnclaveCore
+@testable import iyou_enclave_core
 
 /// Spy SeedStore that records operation counts to verify zero biometric/decryption calls on cold boot.
 actor SpySeedStore: SeedStoreProtocol {

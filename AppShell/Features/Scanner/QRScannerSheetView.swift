@@ -1,6 +1,6 @@
 import SwiftUI
 import AVFoundation
-import IYouEnclaveCore
+import iyou_enclave_core
 
 #if os(iOS)
 import UIKit

@@ -13,7 +13,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 PINNED_COMMIT="1a7034a0965d53eeced6d1b1ff384de587ac9e0c"
 CRATE_DIR="$REPO_ROOT/rust/did_rust_uniffi"
 FRAMEWORK_DIR="$REPO_ROOT/Frameworks/DidRust.xcframework"
-GENERATED_SWIFT_DIR="$REPO_ROOT/Sources/IYouEnclaveCore/Core/Crypto/Generated"
+GENERATED_SWIFT_DIR="$REPO_ROOT/Sources/iyou_enclave_core/Core/Crypto/Generated"
 
 echo "=== 1. Checking SEC-003 did_rust Commit Pin ==="
 if [ ! -d "$REPO_ROOT/vendor/did_rust" ]; then

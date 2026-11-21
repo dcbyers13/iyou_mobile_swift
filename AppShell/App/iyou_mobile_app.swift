@@ -1,8 +1,8 @@
 import SwiftUI
-import IYouEnclaveCore
+import iyou_enclave_core
 
 @main
-struct IYouMobileApp: App {
+struct iyou_mobile_app: App {
     @State private var environment = AppEnvironment()
     @Environment(\.scenePhase) private var scenePhase
     
