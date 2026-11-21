@@ -23,7 +23,7 @@ public struct ContactsListView: View {
                     // Search Bar
                     HStack {
                         Image(systemName: "magnifyingglass")
-                            .foregroundStyle(EcosystemTheme.textMuted)
+                            .foregroundStyle(EcosystemTheme.slate300)
                         TextField("Search contacts by name or DID...", text: $searchQuery)
                             .textFieldStyle(.plain)
                             .foregroundStyle(EcosystemTheme.textPrimary)
@@ -42,13 +42,14 @@ public struct ContactsListView: View {
                             Spacer()
                             Image(systemName: "person.2.slash")
                                 .font(.system(size: 48))
-                                .foregroundStyle(EcosystemTheme.textMuted)
+                                .foregroundStyle(EcosystemTheme.slate300)
                             Text(searchQuery.isEmpty ? "No Contacts in Sovereign Enclave" : "No contacts match search")
                                 .font(.subheadline)
-                                .foregroundStyle(EcosystemTheme.textSecondary)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(EcosystemTheme.slate100)
                             Text("Add trusted peer contacts or import from iyou_home.")
                                 .font(.caption)
-                                .foregroundStyle(EcosystemTheme.textMuted)
+                                .foregroundStyle(EcosystemTheme.slate300)
                             Spacer()
                         }
                     } else {
@@ -69,6 +70,9 @@ public struct ContactsListView: View {
             }
             .navigationTitle("Peer Contacts (\(contacts.count))")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbarBackground(EcosystemTheme.background, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
@@ -100,6 +104,7 @@ public struct ContactsListView: View {
                     Task { await loadContacts() }
                 })
                 .environment(env)
+                .preferredColorScheme(.dark)
             }
             .alert("Exported contacts.json", isPresented: $isShowingExportAlert) {
                 Button("OK") {}
@@ -213,7 +218,7 @@ private struct AddContactSheet: View {
                         Text("PEER IDENTITY (DID)")
                             .font(.caption2)
                             .fontWeight(.bold)
-                            .foregroundStyle(EcosystemTheme.textMuted)
+                            .foregroundStyle(EcosystemTheme.slate300)
                         
                         TextField("did:key:z6Mk...", text: $peerId)
                             .font(.system(.footnote, design: .monospaced))
@@ -227,7 +232,7 @@ private struct AddContactSheet: View {
                         Text("PETNAME / DISPLAY NAME")
                             .font(.caption2)
                             .fontWeight(.bold)
-                            .foregroundStyle(EcosystemTheme.textMuted)
+                            .foregroundStyle(EcosystemTheme.slate300)
                         
                         TextField("e.g. Alice Workstation", text: $displayName)
                             .padding(10)
@@ -240,7 +245,7 @@ private struct AddContactSheet: View {
                         Text("TRUST TIER")
                             .font(.caption2)
                             .fontWeight(.bold)
-                            .foregroundStyle(EcosystemTheme.textMuted)
+                            .foregroundStyle(EcosystemTheme.slate300)
                         
                         Picker("Trust Tier", selection: $trustLevel) {
                             ForEach(PeerTrustLevel.allCases, id: \.self) { level in
@@ -287,10 +292,13 @@ private struct AddContactSheet: View {
             }
             .navigationTitle("Add Contact")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbarBackground(EcosystemTheme.background, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
-                        .foregroundStyle(EcosystemTheme.textSecondary)
+                        .foregroundStyle(EcosystemTheme.slate300)
                 }
             }
         }

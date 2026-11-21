@@ -129,10 +129,12 @@ public struct EnclaveOnboardingView: View {
                 DesktopPairingInfoSheet(onScanPairingRequested: {
                     showingScanner = true
                 })
+                .preferredColorScheme(.dark)
             }
             .sheet(isPresented: $showingScanner) {
                 QRScannerSheetView()
                     .environment(env)
+                    .preferredColorScheme(.dark)
             }
             .sheet(isPresented: Binding(
                 get: { env.state.pendingPairingUri != nil },
@@ -141,6 +143,7 @@ public struct EnclaveOnboardingView: View {
                 if let uri = env.state.pendingPairingUri {
                     DesktopPairingSheetView(payloadUri: uri)
                         .environment(env)
+                        .preferredColorScheme(.dark)
                 }
             }
         }
@@ -255,6 +258,9 @@ private struct DesktopPairingInfoSheet: View {
             }
             .navigationTitle("Desktop Pairing")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbarBackground(EcosystemTheme.background, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }

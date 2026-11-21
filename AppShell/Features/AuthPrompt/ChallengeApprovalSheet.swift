@@ -204,6 +204,9 @@ public struct ChallengeApprovalSheet: View {
             }
             .navigationTitle("Out-of-Band Auth")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbarBackground(EcosystemTheme.background, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Dismiss") {
@@ -212,7 +215,7 @@ public struct ChallengeApprovalSheet: View {
                             dismiss()
                         }
                     }
-                    .foregroundStyle(EcosystemTheme.textSecondary)
+                    .foregroundStyle(EcosystemTheme.slate300)
                 }
             }
             .task {

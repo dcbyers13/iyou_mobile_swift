@@ -23,10 +23,12 @@ public struct VaultDashboardView: View {
         .sheet(isPresented: $isShowingScanner) {
             QRScannerSheetView()
                 .environment(env)
+                .preferredColorScheme(.dark)
         }
         .sheet(isPresented: $isShowingContacts) {
             ContactsListView()
                 .environment(env)
+                .preferredColorScheme(.dark)
         }
         .sheet(isPresented: Binding(
             get: { env.state.pendingPairingUri != nil },
@@ -35,6 +37,7 @@ public struct VaultDashboardView: View {
             if let uri = env.state.pendingPairingUri {
                 DesktopPairingSheetView(payloadUri: uri)
                     .environment(env)
+                    .preferredColorScheme(.dark)
             }
         }
         .sheet(isPresented: Binding(
@@ -49,6 +52,7 @@ public struct VaultDashboardView: View {
                     }
                 )
                 .environment(env)
+                .preferredColorScheme(.dark)
             }
         }
         .sheet(isPresented: Binding(
@@ -58,6 +62,7 @@ public struct VaultDashboardView: View {
             if let invite = env.state.pendingInvite {
                 AirlockInviteSheet(invite: invite)
                     .environment(env)
+                    .preferredColorScheme(.dark)
             }
         }
     }
@@ -270,19 +275,14 @@ public struct VaultDashboardView: View {
                                 .foregroundStyle(EcosystemTheme.textMuted)
                                 .padding(.horizontal)
                             
-                            Picker("Grace Window", selection: Binding(
-                                get: { env.state.graceWindow },
-                                set: { newWindow in
+                            GraceWindowSelectorView(
+                                selected: env.state.graceWindow,
+                                onSelect: { newWindow in
                                     Task {
                                         await env.handleIntent(.setGraceWindow(newWindow))
                                     }
                                 }
-                            )) {
-                                ForEach(GraceWindowDuration.allCases, id: \.self) { duration in
-                                    Text(duration.displayName).tag(duration)
-                                }
-                            }
-                            .pickerStyle(.segmented)
+                            )
                             .padding(.horizontal)
                         }
                         
@@ -394,5 +394,48 @@ public struct VaultDashboardView: View {
         case .degraded: return EcosystemTheme.enclaveAmber
         case .offline: return EcosystemTheme.enclaveRose
         }
+    }
+}
+
+/// Custom high-contrast biometric grace window segmented pill selector.
+private struct GraceWindowSelectorView: View {
+    let selected: GraceWindowDuration
+    let onSelect: (GraceWindowDuration) -> Void
+    @Namespace private var animation
+    
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(GraceWindowDuration.allCases, id: \.self) { duration in
+                let isSelected = duration == selected
+                Button {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                        onSelect(duration)
+                    }
+                } label: {
+                    ZStack {
+                        if isSelected {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(Color.white)
+                                .matchedGeometryEffect(id: "selectedGracePill", in: animation)
+                                .shadow(color: Color.black.opacity(0.18), radius: 2, x: 0, y: 1)
+                        }
+                        
+                        Text(duration.displayName)
+                            .font(.system(size: 13, weight: isSelected ? .bold : .medium))
+                            .foregroundStyle(isSelected ? EcosystemTheme.background : EcosystemTheme.slate200)
+                            .frame(maxWidth: .infinity, minHeight: 38)
+                            .contentShape(Rectangle())
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(4)
+        .background(EcosystemTheme.cardBackground) // #111827
+        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .stroke(EcosystemTheme.slate700.opacity(0.6), lineWidth: 1) // slate-700/60
+        )
     }
 }
