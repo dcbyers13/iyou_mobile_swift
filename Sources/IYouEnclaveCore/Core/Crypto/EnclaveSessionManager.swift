@@ -34,14 +34,20 @@ public actor EnclaveSessionManager {
     
     public func unlock(
         with seedStore: SeedStoreProtocol,
-        authenticator: BiometricAuthenticatorProtocol
+        authenticator: BiometricAuthenticatorProtocol,
+        reason: String = "Unlock iyou Sovereign Pocket Enclave"
     ) async throws {
-        let authSuccess = try await authenticator.authenticate(reason: "Unlock iyou Sovereign Pocket Enclave")
-        guard authSuccess else {
-            throw EnclaveError.biometricFailed("Biometric authentication rejected")
+        // When seedStore already enforces hardware biometrics (e.g., iOS Keychain with
+        // kSecAccessControlBiometryCurrentSet), bypass the secondary LAContext prompt to avoid
+        // triggering a double Touch ID / Face ID dialog.
+        if !seedStore.enforcesHardwareBiometrics {
+            let authSuccess = try await authenticator.authenticate(reason: reason)
+            guard authSuccess else {
+                throw EnclaveError.biometricFailed("Biometric authentication rejected")
+            }
         }
         
-        guard let seed = try await seedStore.loadSeed() else {
+        guard let seed = try await seedStore.loadSeed(promptReason: reason) else {
             throw EnclaveError.seedNotFound
         }
         

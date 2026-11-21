@@ -12,6 +12,8 @@ public final class KeychainSeedStore: SeedStoreProtocol, @unchecked Sendable {
     private let account = "root_seed"
     private let service = "me.iyou.mobile.enclave"
     
+    public var enforcesHardwareBiometrics: Bool { true }
+    
     public init() {}
     
     public func saveSeed(_ seed: SecureSeedBuffer) async throws {
@@ -64,22 +66,30 @@ public final class KeychainSeedStore: SeedStoreProtocol, @unchecked Sendable {
         }
     }
     
-    public func loadSeed() async throws -> SecureSeedBuffer? {
+    public func loadSeed(promptReason: String) async throws -> SecureSeedBuffer? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
             kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
+            kSecMatchLimit as String: kSecMatchLimitOne,
+            kSecUseOperationPrompt as String: promptReason
         ]
         
         var item: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &item)
+        if status == errSecUserCanceled || status == errSecAuthFailed {
+            throw EnclaveError.biometricFailed("Biometric authentication rejected")
+        }
         guard status == errSecSuccess, let data = item as? Data else {
             return nil
         }
         
         return SecureSeedBuffer(data: data)
+    }
+    
+    public func loadSeed() async throws -> SecureSeedBuffer? {
+        try await loadSeed(promptReason: "Unlock iyou Sovereign Pocket Enclave")
     }
     
     public func deleteSeed() async throws {

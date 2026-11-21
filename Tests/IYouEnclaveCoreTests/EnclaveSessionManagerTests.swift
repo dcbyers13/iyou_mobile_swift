@@ -5,14 +5,25 @@ import Foundation
 /// Mock in-memory Seed Store for tests.
 actor MockSeedStore: SeedStoreProtocol {
     private var storedBytes: [UInt8]?
+    nonisolated let enforcesHardwareBiometrics: Bool
+    var loadSeedPromptReason: String?
+    
+    init(enforcesHardwareBiometrics: Bool = false) {
+        self.enforcesHardwareBiometrics = enforcesHardwareBiometrics
+    }
     
     func saveSeed(_ seed: SecureSeedBuffer) throws {
         storedBytes = try seed.copyBytes()
     }
     
-    func loadSeed() throws -> SecureSeedBuffer? {
+    func loadSeed(promptReason: String) throws -> SecureSeedBuffer? {
+        loadSeedPromptReason = promptReason
         guard let bytes = storedBytes else { return nil }
         return SecureSeedBuffer(bytes: bytes)
+    }
+    
+    func loadSeed() throws -> SecureSeedBuffer? {
+        try loadSeed(promptReason: "Unlock iyou Sovereign Pocket Enclave")
     }
     
     func deleteSeed() {
@@ -26,9 +37,15 @@ actor MockSeedStore: SeedStoreProtocol {
 
 /// Mock Biometric Authenticator for tests.
 actor MockBiometricAuthenticator: BiometricAuthenticatorProtocol {
+    var promptCount: Int = 0
     var shouldSucceed: Bool = true
     
+    func setShouldSucceed(_ value: Bool) {
+        shouldSucceed = value
+    }
+    
     func authenticate(reason: String) -> Bool {
+        promptCount += 1
         return shouldSucceed
     }
     
@@ -144,6 +161,66 @@ struct EnclaveSessionManagerTests {
         #expect(await manager.isUnlocked())
         
         await manager.lock()
+        #expect(await !manager.isUnlocked())
+    }
+    
+    @Test("Hardware biometric store bypasses secondary authenticator prompt (eliminates double prompt)")
+    func testHardwareBiometricsBypassesSecondaryPrompt() async throws {
+        let manager = EnclaveSessionManager(defaultGraceWindow: .fiveMinutes)
+        let hardwareStore = MockSeedStore(enforcesHardwareBiometrics: true)
+        let authenticator = MockBiometricAuthenticator()
+        
+        let seed = makeSampleSeed()
+        try await hardwareStore.saveSeed(seed)
+        
+        // Unlock via hardware-backed store
+        try await manager.unlock(with: hardwareStore, authenticator: authenticator, reason: "Verify Identity")
+        
+        // Invariants:
+        // 1. Authenticator prompt count is ZERO (no secondary prompt)
+        #expect(await authenticator.promptCount == 0)
+        // 2. Hardware store received prompt reason
+        #expect(await hardwareStore.loadSeedPromptReason == "Verify Identity")
+        // 3. Session is now unlocked
+        #expect(await manager.isUnlocked())
+    }
+    
+    @Test("Software seed store requires biometric authenticator prompt")
+    func testSoftwareBiometricsRequiresAuthenticatorPrompt() async throws {
+        let manager = EnclaveSessionManager(defaultGraceWindow: .fiveMinutes)
+        let softwareStore = MockSeedStore(enforcesHardwareBiometrics: false)
+        let authenticator = MockBiometricAuthenticator()
+        
+        let seed = makeSampleSeed()
+        try await softwareStore.saveSeed(seed)
+        
+        // Unlock via software store
+        try await manager.unlock(with: softwareStore, authenticator: authenticator)
+        
+        // Invariants:
+        // 1. Authenticator prompt count is 1
+        #expect(await authenticator.promptCount == 1)
+        // 2. Session is now unlocked
+        #expect(await manager.isUnlocked())
+    }
+    
+    @Test("Software seed store throws biometricFailed when authenticator rejects")
+    func testSoftwareBiometricsRejectionThrows() async throws {
+        let manager = EnclaveSessionManager(defaultGraceWindow: .fiveMinutes)
+        let softwareStore = MockSeedStore(enforcesHardwareBiometrics: false)
+        let authenticator = MockBiometricAuthenticator()
+        await authenticator.setShouldSucceed(false)
+        
+        let seed = makeSampleSeed()
+        try await softwareStore.saveSeed(seed)
+        
+        do {
+            try await manager.unlock(with: softwareStore, authenticator: authenticator)
+            Issue.record("Expected unlock to throw biometricFailed")
+        } catch let error as EnclaveError {
+            #expect(error == .biometricFailed("Biometric authentication rejected"))
+        }
+        
         #expect(await !manager.isUnlocked())
     }
 }

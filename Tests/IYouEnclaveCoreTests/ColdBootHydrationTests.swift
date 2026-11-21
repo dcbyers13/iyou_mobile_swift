@@ -18,10 +18,14 @@ actor SpySeedStore: SeedStoreProtocol {
         storedBytes = try seed.copyBytes()
     }
     
-    func loadSeed() throws -> SecureSeedBuffer? {
+    func loadSeed(promptReason: String) throws -> SecureSeedBuffer? {
         loadSeedCallCount += 1
         guard let bytes = storedBytes else { return nil }
         return SecureSeedBuffer(bytes: bytes)
+    }
+    
+    func loadSeed() throws -> SecureSeedBuffer? {
+        try loadSeed(promptReason: "Unlock iyou Sovereign Pocket Enclave")
     }
     
     func deleteSeed() {
