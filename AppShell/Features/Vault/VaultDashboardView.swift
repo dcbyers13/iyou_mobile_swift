@@ -21,6 +21,7 @@ public struct VaultDashboardView: View {
     @State private var newPersonaLabel = ""
     @State private var isShowingUnlockPinPrompt = false
     @State private var unlockPinInput = ""
+    @State private var simpleModeSelectedPersonaId = ""
     
     // Tablet Split-Cockpit Selection
     @State private var selectedTabletPane: TabletDetailPane = .myQr
@@ -136,6 +137,12 @@ public struct VaultDashboardView: View {
                 .keyboardShortcut(.cancelAction)
         } message: {
             Text("Enter your local PIN or passphrase to unlock the hardware root seed.")
+        }
+        .onChange(of: env.state.activePersona.id) { _, newId in
+            simpleModeSelectedPersonaId = newId
+        }
+        .onAppear {
+            simpleModeSelectedPersonaId = env.state.activePersona.id
         }
     }
     
@@ -998,34 +1005,182 @@ public struct VaultDashboardView: View {
     
     // MARK: - Simple Mode Content
     
-    private func simpleModeContent(isTablet: Bool) -> some View {
-        VStack(spacing: 24) {
-            Spacer().frame(height: 12)
-            
-            // Large Friendly Persona Card
-            VStack(spacing: 10) {
-                Image(systemName: "person.crop.circle.badge.checkmark")
-                    .font(.system(size: 64))
-                    .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
-                
-                Text(env.state.activePersona.label)
-                    .font(.title2)
-                    .fontWeight(.bold)
-                    .foregroundStyle(EcosystemTheme.textPrimary)
-                
-                Text(env.state.isUnlocked ? "Hardware Enclave Unlocked" : "Hardware Enclave Locked")
-                    .font(.subheadline)
-                    .foregroundStyle(env.state.isUnlocked ? EcosystemTheme.enclaveEmerald : EcosystemTheme.enclaveRose)
+    private var signablePersonas: [Persona] {
+        let available = env.state.availablePersonas.filter { !$0.isRootAnchor }
+        if available.isEmpty {
+            return [env.state.activePersona]
+        }
+        return available
+    }
+
+    private var simplePersonaSelectionBinding: Binding<String> {
+        Binding<String>(
+            get: {
+                if !simpleModeSelectedPersonaId.isEmpty && signablePersonas.contains(where: { $0.id == simpleModeSelectedPersonaId }) {
+                    return simpleModeSelectedPersonaId
+                }
+                return env.state.activePersona.id
+            },
+            set: { newId in
+                simpleModeSelectedPersonaId = newId
+                guard let target = signablePersonas.first(where: { $0.id == newId }),
+                      target.id != env.state.activePersona.id else { return }
+                #if os(iOS)
+                let generator = UIImpactFeedbackGenerator(style: .light)
+                generator.prepare()
+                generator.impactOccurred()
+                #endif
+                Task {
+                    await env.handleIntent(.selectPersona(target))
+                }
             }
-            .padding(.vertical, 20)
-            .frame(maxWidth: .infinity)
-            .background(EcosystemTheme.cardBackground)
-            .clipShape(RoundedRectangle(cornerRadius: 16))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16)
-                    .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
-            )
-            .padding(.horizontal)
+        )
+    }
+
+    private func personaTierPillText(for persona: Persona) -> String {
+        if persona.level == 1 || persona.index == 1 {
+            return "Main Identity (L1)"
+        } else {
+            return "Contextual Profile (L\(persona.level > 0 ? persona.level : Int(persona.index)))"
+        }
+    }
+
+    private func cyclePersonaNext() {
+        let personas = signablePersonas
+        guard personas.count > 1,
+              let currentIndex = personas.firstIndex(where: { $0.id == env.state.activePersona.id }) else { return }
+        let nextIndex = (currentIndex + 1) % personas.count
+        selectPersonaWithHaptic(personas[nextIndex])
+    }
+
+    private func cyclePersonaPrevious() {
+        let personas = signablePersonas
+        guard personas.count > 1,
+              let currentIndex = personas.firstIndex(where: { $0.id == env.state.activePersona.id }) else { return }
+        let prevIndex = (currentIndex - 1 + personas.count) % personas.count
+        selectPersonaWithHaptic(personas[prevIndex])
+    }
+
+    private func selectPersonaWithHaptic(_ target: Persona) {
+        guard target.id != env.state.activePersona.id else { return }
+        simpleModeSelectedPersonaId = target.id
+        #if os(iOS)
+        let generator = UIImpactFeedbackGenerator(style: .light)
+        generator.prepare()
+        generator.impactOccurred()
+        #endif
+        Task {
+            await env.handleIntent(.selectPersona(target))
+        }
+    }
+
+    private func simplePersonaCard(persona: Persona) -> some View {
+        VStack(spacing: 12) {
+            // Tier Pill
+            Text(personaTierPillText(for: persona))
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(persona.id == env.state.activePersona.id ? EcosystemTheme.enclaveAccentBlue : EcosystemTheme.textSecondary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(persona.id == env.state.activePersona.id ? EcosystemTheme.enclaveAccentBlue.opacity(0.15) : EcosystemTheme.cardBackground)
+                .clipShape(Capsule())
+                .overlay(
+                    Capsule().stroke(persona.id == env.state.activePersona.id ? EcosystemTheme.enclaveAccentBlue.opacity(0.4) : EcosystemTheme.cardBorder, lineWidth: 1)
+                )
+
+            // Friendly Icon with active badge
+            Image(systemName: persona.id == env.state.activePersona.id ? "person.crop.circle.badge.checkmark" : "person.crop.circle")
+                .font(.system(size: 56))
+                .foregroundStyle(persona.id == env.state.activePersona.id ? EcosystemTheme.enclaveAccentBlue : EcosystemTheme.textSecondary.opacity(0.7))
+
+            // Display Label
+            Text(persona.label)
+                .font(.title2)
+                .fontWeight(.bold)
+                .foregroundStyle(EcosystemTheme.textPrimary)
+                .lineLimit(1)
+
+            // Enclave Status
+            Text(env.state.isUnlocked ? "Hardware Enclave Unlocked" : "Hardware Enclave Locked")
+                .font(.subheadline)
+                .foregroundStyle(env.state.isUnlocked ? EcosystemTheme.enclaveEmerald : EcosystemTheme.enclaveRose)
+
+            // Active Signer Pulse / Checkmark
+            if persona.id == env.state.activePersona.id {
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(EcosystemTheme.enclaveEmerald)
+                        .frame(width: 7, height: 7)
+                        .shadow(color: EcosystemTheme.enclaveEmerald.opacity(0.8), radius: 3)
+                    Text("Active Signer")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(EcosystemTheme.enclaveEmerald)
+                }
+            } else {
+                Text("Swipe to Activate")
+                    .font(.caption2)
+                    .foregroundStyle(EcosystemTheme.textMuted)
+            }
+        }
+        .padding(.vertical, 18)
+        .frame(maxWidth: .infinity)
+        .background(EcosystemTheme.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16)
+                .stroke(persona.id == env.state.activePersona.id ? EcosystemTheme.enclaveAccentBlue.opacity(0.5) : EcosystemTheme.cardBorder, lineWidth: 1)
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(persona.label), \(personaTierPillText(for: persona))")
+        .accessibilityValue(persona.id == env.state.activePersona.id ? "Active Signer" : "Inactive")
+        .accessibilityHint(signablePersonas.count > 1 ? "Swipe up or down with one finger to cycle personas." : "")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment:
+                cyclePersonaNext()
+            case .decrement:
+                cyclePersonaPrevious()
+            @unknown default:
+                break
+            }
+        }
+    }
+    
+    private func simpleModeContent(isTablet: Bool) -> some View {
+        VStack(spacing: 20) {
+            Spacer().frame(height: 8)
+            
+            // Swipeable Friendly Persona Card
+            TabView(selection: simplePersonaSelectionBinding) {
+                ForEach(signablePersonas) { persona in
+                    simplePersonaCard(persona: persona)
+                        .tag(persona.id)
+                        .padding(.horizontal)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .frame(height: 240)
+            
+            // Paging Indicator Dots & Hint (when more than 1 persona)
+            if signablePersonas.count > 1 {
+                VStack(spacing: 6) {
+                    HStack(spacing: 6) {
+                        ForEach(signablePersonas) { p in
+                            Circle()
+                                .fill(p.id == env.state.activePersona.id ? Color.white : Color(red: 0x33 / 255.0, green: 0x41 / 255.0, blue: 0x55 / 255.0))
+                                .frame(width: p.id == env.state.activePersona.id ? 8 : 6, height: p.id == env.state.activePersona.id ? 8 : 6)
+                                .animation(.easeInOut(duration: 0.2), value: env.state.activePersona.id)
+                        }
+                    }
+                    .accessibilityHidden(true)
+                    
+                    Text("Swipe card to switch identity")
+                        .font(.caption2)
+                        .foregroundStyle(EcosystemTheme.textSecondary)
+                        .accessibilityHidden(true)
+                }
+                .padding(.top, -6)
+            }
             
             // Action Bar: Scan QR + My QR
             ViewThatFits(in: .horizontal) {
