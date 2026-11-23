@@ -135,6 +135,8 @@ public actor EnclaveStore {
                 let seed = try await sessionManager.getUnlockedSeed()
                 try await loadPersonas(seed: seed)
                 internalState.status = .unlocked(expiresAt: Date().addingTimeInterval(internalState.graceWindow.seconds))
+                internalState.isStepUpLockActive = false
+                try? await preferencesStore.saveStepUpLockActive(false)
                 internalState.statusMessage = "Enclave Unlocked"
                 internalState.error = nil
             } catch let error as EnclaveError {
@@ -206,6 +208,15 @@ public actor EnclaveStore {
             
         case .lockNow, .lockImmediately:
             await lockNow()
+            
+        case .panicLock:
+            await panicLock()
+            
+        case .elevateStepUpLock:
+            await elevateStepUpLock()
+            
+        case .unpairAndWipeCompanion:
+            await unpairAndWipeCompanion()
             
         case .setGraceWindow(let duration):
             await sessionManager.setGraceWindow(duration)
@@ -654,6 +665,8 @@ public actor EnclaveStore {
         let accentColor = await preferencesStore.loadAccentColor()
         let bgUrl = await preferencesStore.loadBackgroundImageURL()
         let syncAppIcon = await preferencesStore.loadSyncAppIconToTheme()
+        let isStepUpActive = await preferencesStore.loadStepUpLockActive()
+        let hasWrapped = (try? await seedStore.loadWrappedPayload(promptReason: "")) != nil
         
         internalState.unlockMode = unlockMode
         internalState.isSimpleMode = isSimple
@@ -667,6 +680,9 @@ public actor EnclaveStore {
         internalState.accentColor = accentColor
         internalState.backgroundImageURL = bgUrl
         internalState.syncAppIconToTheme = syncAppIcon
+        internalState.isStepUpLockActive = isStepUpActive
+        internalState.hasConfiguredPin = unlockMode.requiresPassphrase || hasWrapped
+        await sessionManager.setStepUpLockActive(isStepUpActive)
         let pendingItems = await homeSyncOutboxStore.listPendingItems()
         internalState.outboxCount = pendingItems.count
         internalState.storedCredentials = await credentialStore.listCredentials(includeExpired: false)
@@ -716,11 +732,18 @@ public actor EnclaveStore {
     }
     
     public func unlockEnclave() async {
+        if internalState.isStepUpLockActive && internalState.hasConfiguredPin {
+            internalState.error = .cryptoBridgeFailed("Step-Up Protection Active: Passphrase required to unlock")
+            return
+        }
         do {
             try await sessionManager.unlock(with: seedStore, authenticator: authenticator)
             let seed = try await sessionManager.getUnlockedSeed()
             try await loadPersonas(seed: seed)
             internalState.status = .unlocked(expiresAt: Date().addingTimeInterval(internalState.graceWindow.seconds))
+            internalState.isStepUpLockActive = false
+            await sessionManager.setStepUpLockActive(false)
+            try? await preferencesStore.saveStepUpLockActive(false)
             internalState.statusMessage = "Enclave Unlocked"
             internalState.error = nil
         } catch let error as EnclaveError {
@@ -734,6 +757,65 @@ public actor EnclaveStore {
         await sessionManager.lock()
         internalState.status = .locked
         internalState.statusMessage = "Enclave Locked"
+    }
+
+    public func panicLock() async {
+        await sessionManager.lock()
+        internalState.status = .locked
+        internalState.isStepUpLockActive = true
+        await sessionManager.setStepUpLockActive(true)
+        try? await preferencesStore.saveStepUpLockActive(true)
+        internalState.statusMessage = "Enclave Locked (Panic Lock Active)"
+        internalState.error = nil
+    }
+
+    public func elevateStepUpLock() async {
+        internalState.isStepUpLockActive = true
+        await sessionManager.setStepUpLockActive(true)
+        try? await preferencesStore.saveStepUpLockActive(true)
+        internalState.statusMessage = "Step-Up Protection Active"
+        internalState.error = nil
+    }
+
+    public func unpairAndWipeCompanion() async {
+        // 1. If seed is accessible, build & broadcast Nostr kind: 24133 self-revocation event
+        if let seed = try? await sessionManager.getUnlockedSeed() {
+            let deviceDid = internalState.activePersona.didKey
+            if let unpairEvent = try? cryptoBridge.buildDeviceUnpairEvent(rootSeed: seed, deviceDid: deviceDid) {
+                _ = await homeSyncFlushService.broadcastEventAcrossRelays(
+                    eventJson: unpairEvent,
+                    relayEndpoints: internalState.relayEndpoints,
+                    timeoutSeconds: 4.0
+                )
+            }
+        }
+        
+        // 2. Zeroize volatile session memory
+        await sessionManager.lock()
+        
+        // 3. Delete root seed and unlock mode from Keychain
+        try? await seedStore.deleteSeed()
+        
+        // 4. Wipe contacts, credentials, persona cache, outbox, and preferences
+        try? await personaCacheStore.clearCachedPersonas()
+        try? await contactStore.clearAll()
+        try? await credentialStore.clearAll()
+        try? await homeSyncOutboxStore.clearOutbox()
+        try? await preferencesStore.clearBackgroundImage()
+        try? await preferencesStore.saveDependentLeafInfo(isDependent: false, guardianDid: nil)
+        try? await preferencesStore.saveBackedUp(false)
+        try? await preferencesStore.saveStepUpLockActive(false)
+        
+        // 5. Reset internal state back to uninitialized onboarding state
+        internalState.status = .uninitialized
+        internalState.availablePersonas = []
+        internalState.activePersona = Persona(level: 1, index: 1, didKey: "did:key:z6MkuUninitialized", label: "Public Persona")
+        internalState.storedCredentials = []
+        internalState.outboxCount = 0
+        internalState.isStepUpLockActive = false
+        internalState.hasConfiguredPin = false
+        internalState.statusMessage = "Enclave Unpaired & Wiped"
+        internalState.error = nil
     }
     
     public func createNewEnclave() async throws {

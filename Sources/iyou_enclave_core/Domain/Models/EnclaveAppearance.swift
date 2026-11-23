@@ -59,7 +59,7 @@ public enum EnclaveAccentColor: String, Codable, Sendable, CaseIterable, Equatab
     
     public var alternateIconName: String? {
         switch self {
-        case .violet: return nil
+        case .violet: return "AppIcon-Violet"
         case .indigo: return "AppIcon-Indigo"
         case .emerald: return "AppIcon-Emerald"
         case .teal: return "AppIcon-Teal"

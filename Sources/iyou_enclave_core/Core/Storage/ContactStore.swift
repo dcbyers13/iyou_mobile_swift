@@ -10,6 +10,7 @@ public protocol ContactStoreProtocol: Sendable {
     func contact(for peerId: String) async -> PeerContact?
     func importContactsJson(_ data: Data) async throws -> Int
     func exportContactsJson() async throws -> Data
+    func clearAll() async throws
 }
 
 /// Thread-safe actor persisting peer records matching `contacts.json` format.
@@ -91,6 +92,11 @@ public actor ContactStore: ContactStoreProtocol {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return try encoder.encode(envelope)
+    }
+    
+    public func clearAll() throws {
+        contacts.removeAll()
+        try persist()
     }
     
     private func persist() throws {

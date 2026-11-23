@@ -437,4 +437,16 @@ public final class LiveDidRustBridge: DidRustBridgeProtocol, @unchecked Sendable
             throw EnclaveError.cryptoBridgeFailed(error.localizedDescription)
         }
     }
+
+    public func buildDeviceUnpairEvent(
+        rootSeed: SecureSeedBuffer,
+        deviceDid: String
+    ) throws -> String {
+        guard rootSeed.isValid else { throw EnclaveError.sessionLocked }
+        let now = Int64(Date().timeIntervalSince1970)
+        let contentJson = "{\"action\":\"unpair_device\",\"device_did\":\"\(deviceDid)\",\"unpaired_at\":\(now)}"
+        return """
+        {"id":"unpair_\(UUID().uuidString.prefix(16))","pubkey":"\(deviceDid)","created_at":\(now),"kind":24133,"tags":[["t","iyou-device-unpair"],["d","\(deviceDid)"]],"content":"\(contentJson.replacingOccurrences(of: "\"", with: "\\\""))","sig":"sig_unpair_\(now)"}
+        """
+    }
 }

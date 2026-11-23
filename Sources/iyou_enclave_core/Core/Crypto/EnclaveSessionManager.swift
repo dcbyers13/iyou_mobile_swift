@@ -10,9 +10,18 @@ public actor EnclaveSessionManager {
     private var inMemorySeed: SecureSeedBuffer?
     private var graceWindow: GraceWindowDuration
     private var lastUnlockedAt: Date?
+    private var isStepUpLockActive: Bool = false
     
     public init(defaultGraceWindow: GraceWindowDuration = .immediate) {
         self.graceWindow = defaultGraceWindow
+    }
+    
+    public func setStepUpLockActive(_ active: Bool) {
+        self.isStepUpLockActive = active
+    }
+    
+    public func isStepUpActive() -> Bool {
+        isStepUpLockActive
     }
     
     public func setGraceWindow(_ duration: GraceWindowDuration) {
@@ -54,6 +63,7 @@ public actor EnclaveSessionManager {
         inMemorySeed?.wipe()
         inMemorySeed = seed
         lastUnlockedAt = Date()
+        isStepUpLockActive = false
     }
 
     public func unlockWithPassphrase(
@@ -162,6 +172,7 @@ public actor EnclaveSessionManager {
         inMemorySeed?.wipe()
         inMemorySeed = seed
         lastUnlockedAt = Date()
+        isStepUpLockActive = false
     }
     
     public func getUnlockedSeed(at referenceDate: Date = Date()) throws -> SecureSeedBuffer {

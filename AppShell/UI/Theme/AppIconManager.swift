@@ -11,25 +11,25 @@ public final class AppIconManager {
     
     private init() {}
     
-    /// Resolves the alternate icon name for a given accent color.
-    public func iconName(for accent: EnclaveAccentColor) -> String? {
-        accent.alternateIconName
+    /// Resolves the alternate icon name for a given accent color when sync is enabled.
+    public func iconName(for accent: EnclaveAccentColor, syncEnabled: Bool = true) -> String? {
+        guard syncEnabled else { return nil }
+        return accent.alternateIconName
     }
     
-    /// Updates the application's alternate icon to match the accent color if synchronization is enabled.
+    /// Updates the application's alternate icon to match the accent color if synchronization is enabled,
+    /// or restores the classic monochrome default icon when disabled.
     public func updateAppIcon(for accent: EnclaveAccentColor, syncEnabled: Bool) {
-        guard syncEnabled else { return }
-        
         #if canImport(UIKit) && !os(watchOS) && !os(macOS)
         guard UIApplication.shared.supportsAlternateIcons else { return }
         
-        let targetIcon = iconName(for: accent)
+        let targetIcon = syncEnabled ? accent.alternateIconName : nil
         let currentIcon = UIApplication.shared.alternateIconName
         
         if currentIcon != targetIcon {
             UIApplication.shared.setAlternateIconName(targetIcon) { error in
                 if let error {
-                    print("[iyou] Failed to set alternate app icon to '\(targetIcon ?? "primary")': \(error.localizedDescription)")
+                    print("[iyou] Failed to set alternate app icon to '\(targetIcon ?? "classic primary")': \(error.localizedDescription)")
                 }
             }
         }

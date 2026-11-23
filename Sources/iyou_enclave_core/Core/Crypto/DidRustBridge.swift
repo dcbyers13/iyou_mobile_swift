@@ -80,6 +80,10 @@ public protocol DidRustBridgeProtocol: Sendable {
         rootSeed: SecureSeedBuffer,
         derivationIndices: [UInt32]
     ) throws -> String
+    func buildDeviceUnpairEvent(
+        rootSeed: SecureSeedBuffer,
+        deviceDid: String
+    ) throws -> String
 }
 
 /// Deterministic mock bridge implementing `DidRustBridgeProtocol`.
@@ -373,6 +377,17 @@ public final class DeterministicMockDidRustBridge: DidRustBridgeProtocol {
         guard !derivationIndices.isEmpty else { throw EnclaveError.invalidChallengeUri("Indices empty") }
         return """
         {"id":"mockSessionRevokeId","pubkey":"mockPubkey","created_at":1700000000,"kind":24133,"tags":[["t","iyou-session-revoke"]],"content":"{\\"action\\":\\"revoke_sessions\\"}","sig":"mockSigHex"}
+        """
+    }
+
+    public func buildDeviceUnpairEvent(
+        rootSeed: SecureSeedBuffer,
+        deviceDid: String
+    ) throws -> String {
+        guard rootSeed.isValid else { throw EnclaveError.sessionLocked }
+        let now = Int64(Date().timeIntervalSince1970)
+        return """
+        {"id":"mockUnpairEventId","pubkey":"mockPubkey","created_at":\(now),"kind":24133,"tags":[["t","iyou-device-unpair"],["d","\(deviceDid)"]],"content":"{\\"action\\":\\"unpair_device\\",\\"device_did\\":\\"\(deviceDid)\\"}","sig":"mockSigHex"}
         """
     }
 }

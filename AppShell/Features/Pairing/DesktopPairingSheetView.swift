@@ -26,6 +26,15 @@ public struct DesktopPairingSheetView: View {
     @State private var offlineSession: MobilePairingSessionFfi? = nil
     @State private var copiedAckUri: Bool = false
     
+    // §5.5 Safeguards
+    @State private var hasConfirmedConsolidation: Bool = false
+    @State private var isShowingExportBackupSheet: Bool = false
+    
+    private var hasExistingLocalVault: Bool {
+        env.state.availablePersonas.contains { $0.didKey != "did:key:z6MkuUninitialized" } ||
+        env.state.status != .uninitialized
+    }
+    
     private let handshakeService = PairingHandshakeService()
     private let router = DeepLinkRouter()
     
@@ -240,6 +249,13 @@ public struct DesktopPairingSheetView: View {
                             .padding(.horizontal, 24)
                         }
                         
+                        // §5.5 Custody Distinction & Consolidation Safeguards
+                        custodyDistinctionCard
+                        
+                        if hasExistingLocalVault {
+                            consolidationSafeguardCard
+                        }
+                        
                         // Status Message
                         if let statusMsg = statusMessage {
                             HStack(spacing: 8) {
@@ -366,12 +382,17 @@ public struct DesktopPairingSheetView: View {
                 }
                 .environment(env)
             }
+            .sheet(isPresented: $isShowingExportBackupSheet) {
+                VaultBackupMigrationSheet()
+                    .environment(env)
+            }
         }
     }
     
     private var isActionDisabled: Bool {
         activePayloadUri.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
-        pin.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        pin.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+        (hasExistingLocalVault && !hasConfirmedConsolidation)
     }
     
     private func renderQrImage(from text: String) -> Image? {
@@ -400,12 +421,33 @@ public struct DesktopPairingSheetView: View {
             localError = EnclaveError.invalidPairingPin.localizedDescription
             return
         }
+        if hasExistingLocalVault && !hasConfirmedConsolidation {
+            localError = "Please confirm that you understand this replaces your existing local identity, or export a backup first."
+            return
+        }
         
         isProcessing = true
         localError = nil
-        statusMessage = "Starting mobile pairing session..."
+        statusMessage = "Authenticating hardware biometrics..."
         
         Task {
+            // Fresh biometric/hardware re-authentication per §5.5.1
+            do {
+                let freshAuth = try await env.authenticator.authenticate(reason: "Authorize full root seed custody pairing with iyou_home")
+                guard freshAuth else {
+                    localError = "Biometric authentication required to ingest full root seed pairing manifest"
+                    isProcessing = false
+                    statusMessage = nil
+                    return
+                }
+            } catch {
+                localError = "Hardware authentication failed: \(error.localizedDescription)"
+                isProcessing = false
+                statusMessage = nil
+                return
+            }
+            
+            statusMessage = "Starting mobile pairing session..."
             // Check if activePayloadUri is Frame 1 format
             if let url = URL(string: cleanUri),
                let route = try? router.parse(url: url),
@@ -510,10 +552,30 @@ public struct DesktopPairingSheetView: View {
             return
         }
         
+        if hasExistingLocalVault && !hasConfirmedConsolidation {
+            localError = "Please confirm that you understand this replaces your existing local identity, or export a backup first."
+            return
+        }
+        
         isProcessing = true
-        statusMessage = "Decrypting sealed seed from Frame 3 QR..."
+        statusMessage = "Authenticating biometrics to ingest sealed seed..."
         
         Task {
+            do {
+                let freshAuth = try await env.authenticator.authenticate(reason: "Authorize ingesting sealed root seed from iyou_home")
+                guard freshAuth else {
+                    localError = "Biometric authentication required to ingest sealed root seed"
+                    isProcessing = false
+                    statusMessage = nil
+                    return
+                }
+            } catch {
+                localError = "Hardware authentication failed: \(error.localizedDescription)"
+                isProcessing = false
+                statusMessage = nil
+                return
+            }
+            
             do {
                 let tempDid = env.state.activePersona.didKey != "did:key:z6MkuUninitialized"
                     ? env.state.activePersona.didKey
@@ -570,5 +632,117 @@ public struct DesktopPairingSheetView: View {
         if env.state.error == nil {
             dismiss()
         }
+    }
+    
+    // MARK: - Custody Distinction Card (§5.5.1)
+    
+    private var custodyDistinctionCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: "shield.lefthalf.filled")
+                    .foregroundStyle(EcosystemTheme.enclaveAmber)
+                Text("PAIRING TRUST BOUNDARY (SPEC §5.5)")
+                    .font(.caption2)
+                    .fontWeight(.bold)
+                    .foregroundStyle(EcosystemTheme.enclaveAmber)
+            }
+            
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(EcosystemTheme.enclaveEmerald)
+                        .font(.caption)
+                        .padding(.top, 2)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Full Companion Pairing (PairingManifestV2)")
+                            .font(.caption)
+                            .fontWeight(.bold)
+                            .foregroundStyle(EcosystemTheme.textPrimary)
+                        Text("Transfers 32-byte root seed custody, granting full multi-device mirror status with Level 0 Anchor derivation access.")
+                            .font(.caption2)
+                            .foregroundStyle(EcosystemTheme.textSecondary)
+                    }
+                }
+                
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "info.circle.fill")
+                        .foregroundStyle(EcosystemTheme.slate300)
+                        .font(.caption)
+                        .padding(.top, 2)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Dependent Leaf (RFC-005) vs. Auth (iyouauth)")
+                            .font(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(EcosystemTheme.slate300)
+                        Text("Dependent leaves hold non-custodial child keypairs; out-of-band login signs single-use challenges with zero seed transfer.")
+                            .font(.caption2)
+                            .foregroundStyle(EcosystemTheme.textSecondary)
+                    }
+                }
+            }
+        }
+        .padding()
+        .background(EcosystemTheme.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+        )
+        .padding(.horizontal, 24)
+    }
+
+    // MARK: - Consolidation Safeguard Card (§5.5.2)
+    
+    private var consolidationSafeguardCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 6) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(EcosystemTheme.enclaveRose)
+                Text("CONSOLIDATE WITH IYOU_HOME (§5.5.2)")
+                    .font(.caption2)
+                    .fontWeight(.bold)
+                    .foregroundStyle(EcosystemTheme.enclaveRose)
+            }
+            
+            Text("Adopting iyou_home's canonical root replaces this device's existing local root seed. Sovereign privacy is achieved through derived Level 2+ personas under a single root rather than fragmented standalone roots.")
+                .font(.caption2)
+                .foregroundStyle(EcosystemTheme.textSecondary)
+            
+            Button {
+                isShowingExportBackupSheet = true
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.down.doc.fill")
+                    Text("Export .iyoubackup First")
+                        .font(.caption)
+                        .fontWeight(.semibold)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(8)
+                .background(EcosystemTheme.cardBackground)
+                .foregroundStyle(env.accentColor)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(env.accentColor.opacity(0.5), lineWidth: 1)
+                )
+            }
+            
+            Toggle(isOn: $hasConfirmedConsolidation) {
+                Text("I understand this replaces my existing local identity")
+                    .font(.caption2)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(EcosystemTheme.textPrimary)
+            }
+            .toggleStyle(SwitchToggleStyle(tint: env.accentColor))
+        }
+        .padding()
+        .background(EcosystemTheme.enclaveRose.opacity(0.08))
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(EcosystemTheme.enclaveRose.opacity(0.4), lineWidth: 1)
+        )
+        .padding(.horizontal, 24)
     }
 }

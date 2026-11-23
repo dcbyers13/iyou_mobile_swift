@@ -14,6 +14,7 @@ struct IconVariant {
 }
 
 let variants: [IconVariant] = [
+    IconVariant(name: "Violet", sourceFileName: "sovereign_violet.png", hexColor: "#7C3AED", r: 124/255.0, g: 58/255.0, b: 237/255.0),
     IconVariant(name: "Indigo", sourceFileName: "royal_indigo.png", hexColor: "#4F46E5", r: 79/255.0, g: 70/255.0, b: 229/255.0),
     IconVariant(name: "Emerald", sourceFileName: "emerald_green.png", hexColor: "#059669", r: 5/255.0, g: 150/255.0, b: 105/255.0),
     IconVariant(name: "Teal", sourceFileName: "oceanic_teal.png", hexColor: "#0D9488", r: 13/255.0, g: 148/255.0, b: 136/255.0),
@@ -24,16 +25,9 @@ let variants: [IconVariant] = [
 let fileManager = FileManager.default
 let currentDir = fileManager.currentDirectoryPath
 
-let primaryAssetDir = "\(currentDir)/AppShell/Assets.xcassets"
-let fallbackAssetDir = "\(currentDir)/AppShell/Resources/Assets.xcassets"
-
-let targetAssetDir: String
-if fileManager.fileExists(atPath: primaryAssetDir) {
-    targetAssetDir = primaryAssetDir
-} else if fileManager.fileExists(atPath: fallbackAssetDir) {
-    targetAssetDir = fallbackAssetDir
-} else {
-    fatalError("Could not locate Assets.xcassets in AppShell or AppShell/Resources")
+let targetAssetDir = "\(currentDir)/AppShell/Assets.xcassets"
+guard fileManager.fileExists(atPath: targetAssetDir) else {
+    fatalError("Could not locate Assets.xcassets in AppShell")
 }
 
 let primaryIconPath = "\(targetAssetDir)/AppIcon.appiconset/AppIcon-1024.png"

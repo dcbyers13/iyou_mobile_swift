@@ -80,6 +80,8 @@ public struct EnclaveViewState: Sendable, Equatable {
     public var storedCredentials: [StoredCredential]
     public var isRevokingSessions: Bool
     public var sessionRevokeSuccess: Bool
+    public var isStepUpLockActive: Bool
+    public var hasConfiguredPin: Bool
     
     public init(
         status: EnclaveStatus = .booting,
@@ -107,7 +109,7 @@ public struct EnclaveViewState: Sendable, Equatable {
         themeMode: EnclaveThemeMode = .obsidianDark,
         accentColor: EnclaveAccentColor = .violet,
         backgroundImageURL: URL? = nil,
-        syncAppIconToTheme: Bool = true,
+        syncAppIconToTheme: Bool = false,
         isSyncingOutbox: Bool = false,
         lastSyncedAt: Date? = nil,
         pendingOfflineSyncUri: String? = nil,
@@ -116,7 +118,9 @@ public struct EnclaveViewState: Sendable, Equatable {
         pendingCredentialPresentation: CredentialPresentationRequest? = nil,
         storedCredentials: [StoredCredential] = [],
         isRevokingSessions: Bool = false,
-        sessionRevokeSuccess: Bool = false
+        sessionRevokeSuccess: Bool = false,
+        isStepUpLockActive: Bool = false,
+        hasConfiguredPin: Bool = false
     ) {
         if isUnlocked && status == .locked {
             self.status = .unlocked(expiresAt: nil)
@@ -156,6 +160,8 @@ public struct EnclaveViewState: Sendable, Equatable {
         self.storedCredentials = storedCredentials
         self.isRevokingSessions = isRevokingSessions
         self.sessionRevokeSuccess = sessionRevokeSuccess
+        self.isStepUpLockActive = isStepUpLockActive
+        self.hasConfiguredPin = hasConfiguredPin
     }
 }
 
@@ -197,6 +203,9 @@ public enum EnclaveIntent: Sendable, Equatable {
     case selectRelayEndpoint(URL)
     case lockNow
     case lockImmediately
+    case panicLock
+    case elevateStepUpLock
+    case unpairAndWipeCompanion
     case setGraceWindow(GraceWindowDuration)
     case completeInitialGraceWindowSetup(GraceWindowDuration)
     case setThemeMode(EnclaveThemeMode)

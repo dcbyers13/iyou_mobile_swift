@@ -42,6 +42,13 @@ public struct EnclaveSettingsSheetView: View {
     @State private var showingRevokePinPrompt = false
     @State private var revokePinInput = ""
     
+    // Symmetrical Companion Unpair State (§5.5.4)
+    @State private var showingUnpairSheet = false
+    @State private var unpairConfirmationInput = ""
+    @State private var unpairPinInput = ""
+    @State private var unpairErrorMessage: String? = nil
+    @State private var isProcessingUnpair = false
+    
     public init() {}
     
     public var body: some View {
@@ -116,6 +123,124 @@ public struct EnclaveSettingsSheetView: View {
                 CredentialsListSheet()
                     .environment(env)
                     .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
+            }
+            .sheet(isPresented: $showingUnpairSheet) {
+                NavigationStack {
+                    ZStack {
+                        EcosystemTheme.canvasBackground(for: env.state.themeMode)
+                            .ignoresSafeArea()
+                        
+                        VStack(spacing: 20) {
+                            Image(systemName: "exclamationmark.octagon.fill")
+                                .font(.system(size: 54))
+                                .foregroundStyle(EcosystemTheme.enclaveRose)
+                                .padding(.top, 12)
+                            
+                            Text("Unpair & Wipe This Companion")
+                                .font(.title3)
+                                .fontWeight(.bold)
+                                .foregroundStyle(EcosystemTheme.textPrimary)
+                            
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("High-Friction Safeguard (§5.5.4)")
+                                    .font(.caption)
+                                    .fontWeight(.bold)
+                                    .foregroundStyle(EcosystemTheme.enclaveRose)
+                                
+                                Text("This action will:")
+                                    .font(.footnote)
+                                    .foregroundStyle(EcosystemTheme.textPrimary)
+                                
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Label("Broadcast signed Nostr self-revocation event (kind: 24133)", systemImage: "antenna.radiowaves.left.and.right")
+                                    Label("Zeroize root seed from iOS Hardware Keychain", systemImage: "key.slash.fill")
+                                    Label("Wipe contacts, credentials, persona cache, and outbox", systemImage: "trash.fill")
+                                    Label("Reset client to fresh onboarding state", systemImage: "arrow.counterclockwise")
+                                }
+                                .font(.caption2)
+                                .foregroundStyle(EcosystemTheme.textSecondary)
+                            }
+                            .padding()
+                            .background(EcosystemTheme.cardBackground(for: env.state.themeMode))
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .stroke(EcosystemTheme.enclaveRose.opacity(0.3), lineWidth: 1)
+                            )
+                            .padding(.horizontal)
+                            
+                            if env.state.unlockMode.requiresPassphrase {
+                                SecureField("Local PIN / Passphrase", text: $unpairPinInput)
+                                    .textFieldStyle(.plain)
+                                    .padding(12)
+                                    .background(EcosystemTheme.cardBackground(for: env.state.themeMode))
+                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 8)
+                                            .stroke(EcosystemTheme.cardBorder(for: env.state.themeMode), lineWidth: 1)
+                                    )
+                                    .padding(.horizontal)
+                            }
+                            
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Type UNPAIR to confirm:")
+                                    .font(.caption2)
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(EcosystemTheme.textSecondary)
+                                
+                                TextField("UNPAIR", text: $unpairConfirmationInput)
+                                    .textFieldStyle(.plain)
+                                    .autocorrectionDisabled()
+                                    .textInputAutocapitalization(.characters)
+                                    .padding(12)
+                                    .background(EcosystemTheme.cardBackground(for: env.state.themeMode))
+                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 8)
+                                            .stroke(EcosystemTheme.cardBorder(for: env.state.themeMode), lineWidth: 1)
+                                    )
+                            }
+                            .padding(.horizontal)
+                            
+                            if let err = unpairErrorMessage {
+                                Text(err)
+                                    .font(.caption2)
+                                    .foregroundStyle(EcosystemTheme.enclaveRose)
+                                    .padding(.horizontal)
+                            }
+                            
+                            Spacer()
+                            
+                            Button(role: .destructive) {
+                                executeUnpairAndWipe()
+                            } label: {
+                                HStack {
+                                    if isProcessingUnpair {
+                                        ProgressView().tint(.white).padding(.trailing, 4)
+                                    }
+                                    Text("Confirm Unpair & Wipe")
+                                        .fontWeight(.bold)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding()
+                                .background(isUnpairButtonDisabled ? EcosystemTheme.cardBorder : EcosystemTheme.enclaveRose)
+                                .foregroundStyle(.white)
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                            }
+                            .disabled(isUnpairButtonDisabled || isProcessingUnpair)
+                            .padding(.horizontal)
+                            .padding(.bottom, 12)
+                        }
+                    }
+                    .navigationTitle("Detachment Safeguard")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") { showingUnpairSheet = false }
+                        }
+                    }
+                }
+                .presentationDetents([.medium, .large])
             }
             .confirmationDialog(
                 "Revoke Active Web Sessions?",
@@ -548,6 +673,42 @@ public struct EnclaveSettingsSheetView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                 }
                 .disabled(env.state.isRevokingSessions)
+            }
+            
+            Divider().background(EcosystemTheme.cardBorder)
+            
+            // Symmetrical Companion Unpair (§5.5.4)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Companion Node Detachment")
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(EcosystemTheme.textPrimary)
+                
+                Text("Sever relationship with iyou_home desktop. Broadcasts a signed self-revocation event (kind: 24133) and zeroizes all local seeds, contacts, and credentials.")
+                    .font(.caption2)
+                    .foregroundStyle(EcosystemTheme.textSecondary)
+                
+                Button {
+                    unpairConfirmationInput = ""
+                    unpairPinInput = ""
+                    unpairErrorMessage = nil
+                    showingUnpairSheet = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "xmark.shield.fill")
+                        Text("Unpair & Wipe This Companion")
+                    }
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .frame(maxWidth: .infinity, minHeight: 38)
+                    .background(EcosystemTheme.enclaveRose.opacity(0.18))
+                    .foregroundStyle(EcosystemTheme.enclaveRose)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(EcosystemTheme.enclaveRose.opacity(0.4), lineWidth: 1)
+                    )
+                }
             }
         }
         .padding()
@@ -1121,6 +1282,39 @@ public struct EnclaveSettingsSheetView: View {
         case .connected: return EcosystemTheme.enclaveEmerald
         case .degraded: return EcosystemTheme.enclaveAmber
         case .offline: return EcosystemTheme.enclaveRose
+        }
+    }
+    
+    private var isUnpairButtonDisabled: Bool {
+        unpairConfirmationInput.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() != "UNPAIR" ||
+        (env.state.unlockMode.requiresPassphrase && unpairPinInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
+    
+    private func executeUnpairAndWipe() {
+        isProcessingUnpair = true
+        unpairErrorMessage = nil
+        Task {
+            // Fresh biometric prompt when passphrase is not required
+            if !env.state.unlockMode.requiresPassphrase {
+                do {
+                    let authSuccess = try await env.authenticator.authenticate(reason: "Authorize companion unpair and vault zeroization")
+                    guard authSuccess else {
+                        unpairErrorMessage = "Biometric authentication rejected"
+                        isProcessingUnpair = false
+                        return
+                    }
+                } catch {
+                    unpairErrorMessage = "Biometric authentication failed: \(error.localizedDescription)"
+                    isProcessingUnpair = false
+                    return
+                }
+            }
+            
+            // Dispatch unpair and wipe
+            await env.handleIntent(.unpairAndWipeCompanion)
+            isProcessingUnpair = false
+            showingUnpairSheet = false
+            dismiss()
         }
     }
 }

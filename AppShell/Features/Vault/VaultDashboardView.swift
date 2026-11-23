@@ -436,9 +436,9 @@ public struct VaultDashboardView: View {
             // Dedicated One-Tap "Lock Now" / "Unlock" Action
             Button {
                 if env.state.isUnlocked {
-                    Task { await env.handleIntent(.lockNow) }
+                    Task { await env.handleIntent(.panicLock) }
                 } else {
-                    if env.state.unlockMode.requiresPassphrase {
+                    if env.state.unlockMode.requiresPassphrase || (env.state.isStepUpLockActive && env.state.hasConfiguredPin) {
                         unlockPinInput = ""
                         isShowingUnlockPinPrompt = true
                     } else {
@@ -958,24 +958,92 @@ public struct VaultDashboardView: View {
                 }
             }
             
-            Button {
-                Task {
-                    await env.handleIntent(.purgeMemory)
+            if env.state.isUnlocked {
+                Button {
+                    Task {
+                        await env.handleIntent(.panicLock)
+                    }
+                } label: {
+                    Label("Panic Lock", systemImage: "bolt.shield.fill")
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                        .frame(maxWidth: .infinity)
+                        .padding(12)
+                        .background(EcosystemTheme.enclaveRose.opacity(0.15))
+                        .foregroundStyle(EcosystemTheme.enclaveRose)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10)
+                                .stroke(EcosystemTheme.enclaveRose.opacity(0.4), lineWidth: 1)
+                        )
                 }
-            } label: {
-                Label("Panic Lock", systemImage: "bolt.shield.fill")
-                    .frame(maxWidth: .infinity)
-                    .padding(12)
-                    .background(EcosystemTheme.enclaveRose.opacity(0.15))
-                    .foregroundStyle(EcosystemTheme.enclaveRose)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10)
-                            .stroke(EcosystemTheme.enclaveRose.opacity(0.4), lineWidth: 1)
-                    )
+                .accessibilityLabel("Panic Lock Enclave")
+                .accessibilityHint("Immediately purges all volatile keys, locks the hardware session, and engages step-up lock protection.")
+            } else {
+                VStack(spacing: 8) {
+                    if env.state.isStepUpLockActive {
+                        HStack(spacing: 6) {
+                            Image(systemName: "exclamationmark.shield.fill")
+                                .foregroundStyle(EcosystemTheme.enclaveAmber)
+                            Text("Step-Up Protection Active — Passphrase Required")
+                                .font(.caption2)
+                                .fontWeight(.bold)
+                                .foregroundStyle(EcosystemTheme.enclaveAmber)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(EcosystemTheme.enclaveAmber.opacity(0.12))
+                        .clipShape(Capsule())
+                        .overlay(
+                            Capsule().stroke(EcosystemTheme.enclaveAmber.opacity(0.3), lineWidth: 1)
+                        )
+                    } else if env.state.unlockMode == .biometricOnly && env.state.hasConfiguredPin {
+                        Button {
+                            Task {
+                                await env.handleIntent(.elevateStepUpLock)
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "shield.lefthalf.filled")
+                                Text("Step-Up Lock (Require PIN)")
+                                    .font(.caption2)
+                                    .fontWeight(.bold)
+                            }
+                            .foregroundStyle(EcosystemTheme.enclaveAmber)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(EcosystemTheme.cardBackground)
+                            .clipShape(Capsule())
+                            .overlay(
+                                Capsule().stroke(EcosystemTheme.enclaveAmber.opacity(0.4), lineWidth: 1)
+                            )
+                        }
+                        .accessibilityLabel("Step-Up Lock")
+                        .accessibilityHint("Elevates lock protection to require PIN on next unlock")
+                    }
+                    
+                    Button {
+                        if env.state.unlockMode.requiresPassphrase || (env.state.isStepUpLockActive && env.state.hasConfiguredPin) {
+                            unlockPinInput = ""
+                            isShowingUnlockPinPrompt = true
+                        } else {
+                            Task { await env.handleIntent(.unlockEnclave) }
+                        }
+                    } label: {
+                        Label("Unlock Enclave", systemImage: "lock.open.fill")
+                            .font(.headline)
+                            .fontWeight(.bold)
+                            .frame(maxWidth: .infinity)
+                            .padding(14)
+                            .background(EcosystemTheme.enclaveEmerald)
+                            .foregroundStyle(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .shadow(color: EcosystemTheme.enclaveEmerald.opacity(0.3), radius: 8, y: 3)
+                    }
+                    .accessibilityLabel("Unlock Enclave")
+                    .accessibilityHint("Triggers biometric scan or passphrase entry to unlock sovereign session")
+                }
             }
-            .accessibilityLabel("Panic Lock Enclave")
-            .accessibilityHint("Immediately purges all volatile keys and locks the hardware session.")
         }
         .padding(.horizontal)
     }
