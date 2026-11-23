@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 import iyou_enclave_core
 
 /// Comprehensive sovereign enclave configuration and security settings sheet.
@@ -11,6 +12,9 @@ public struct EnclaveSettingsSheetView: View {
     @State private var outboxCount: Int = 0
     @State private var relayProbeResults: [String: RelayStatus] = [:]
     @State private var isProbingRelays = false
+    
+    // Appearance & Photos State
+    @State private var selectedPhotoItem: PhotosPickerItem? = nil
     
     // New Persona State
     @State private var showingNewPersonaAlert = false
@@ -37,24 +41,27 @@ public struct EnclaveSettingsSheetView: View {
     public var body: some View {
         NavigationStack {
             ZStack {
-                EcosystemTheme.canvasBackground
+                EcosystemTheme.canvasBackground(for: env.state.themeMode)
                     .ignoresSafeArea()
                 
                 ScrollView {
                     VStack(spacing: 24) {
-                        // Section 1: Unlock Gate & Security
+                        // Section 1: Appearance & Personalization
+                        appearanceAndPersonalizationSection
+                        
+                        // Section 2: Unlock Gate & Security
                         unlockGateSection
                         
-                        // Section 2: Personas & Accessibility
+                        // Section 3: Personas & Accessibility
                         personasAndAccessibilitySection
                         
-                        // Section 3: Relay Endpoints
+                        // Section 4: Relay Endpoints
                         relayEndpointsSection
                         
-                        // Section 4: Desktop Pairing & Sync
+                        // Section 5: Desktop Pairing & Sync
                         desktopPairingAndSyncSection
                         
-                        // Section 5: Backup & Device Transfer
+                        // Section 6: Backup & Device Transfer
                         backupAndDeviceTransferSection
                     }
                     .padding()
@@ -62,13 +69,13 @@ public struct EnclaveSettingsSheetView: View {
             }
             .navigationTitle("Enclave Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarColorScheme(.dark, for: .navigationBar)
-            .toolbarBackground(EcosystemTheme.background, for: .navigationBar)
+            .toolbarColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light, for: .navigationBar)
+            .toolbarBackground(EcosystemTheme.canvasBackground(for: env.state.themeMode), for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
-                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        .foregroundStyle(EcosystemTheme.accent(for: env.state.accentColor))
                         .keyboardShortcut(.cancelAction)
                 }
             }
@@ -78,12 +85,12 @@ public struct EnclaveSettingsSheetView: View {
             .sheet(isPresented: $showingDesktopPairing) {
                 DesktopPairingSheetView()
                     .environment(env)
-                    .preferredColorScheme(.dark)
+                    .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
             }
             .sheet(isPresented: $showingBackupMigration) {
                 VaultBackupMigrationSheet()
                     .environment(env)
-                    .preferredColorScheme(.dark)
+                    .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
             }
             .alert("New Contextual Persona (L2)", isPresented: $showingNewPersonaAlert) {
                 TextField("Label (e.g. Work, Gaming)", text: $newPersonaNameInput)
@@ -128,6 +135,194 @@ public struct EnclaveSettingsSheetView: View {
                 Text("Enter the WebSocket URL of the ecosystem or LAN relay.")
             }
         }
+    }
+    
+    // MARK: - Section: Appearance & Personalization
+    
+    private var appearanceAndPersonalizationSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Image(systemName: "paintpalette.fill")
+                    .foregroundStyle(EcosystemTheme.accent(for: env.state.accentColor))
+                Text("APPEARANCE & PERSONALIZATION")
+                    .font(.caption2)
+                    .fontWeight(.bold)
+                    .foregroundStyle(EcosystemTheme.textSecondary(for: env.state.themeMode))
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Appearance and Personalization Section")
+            
+            // Theme Selector
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Enclave Theme")
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(EcosystemTheme.textPrimary(for: env.state.themeMode))
+                
+                HStack(spacing: 4) {
+                    ForEach(EnclaveThemeMode.allCases, id: \.self) { mode in
+                        let isSelected = mode == env.state.themeMode
+                        Button {
+                            Task {
+                                await env.handleIntent(.setThemeMode(mode))
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: mode == .obsidianDark ? "moon.stars.fill" : "sun.max.fill")
+                                    .font(.system(size: 12))
+                                Text(mode.displayName)
+                                    .font(.system(size: 13, weight: isSelected ? .bold : .medium))
+                            }
+                            .foregroundStyle(isSelected ? (mode == .obsidianDark ? Color.white : Color.black) : EcosystemTheme.textSecondary(for: env.state.themeMode))
+                            .frame(maxWidth: .infinity, minHeight: 36)
+                            .background(
+                                isSelected ?
+                                    (mode == .obsidianDark ? Color(red: 30/255, green: 41/255, blue: 59/255) : Color(red: 226/255, green: 232/255, blue: 240/255)) :
+                                    Color.clear
+                            )
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                        }
+                        .accessibilityLabel("\(mode.displayName) theme")
+                        .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : [.isButton])
+                    }
+                }
+                .padding(3)
+                .background(EcosystemTheme.subtleWell(for: env.state.themeMode))
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(EcosystemTheme.cardBorder(for: env.state.themeMode), lineWidth: 1)
+                )
+            }
+            
+            Divider().background(EcosystemTheme.cardBorder(for: env.state.themeMode))
+            
+            // Signature Accent Row
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Signature Accent")
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(EcosystemTheme.textPrimary(for: env.state.themeMode))
+                
+                HStack(spacing: 12) {
+                    ForEach(EnclaveAccentColor.allCases, id: \.self) { accent in
+                        let isSelected = accent == env.state.accentColor
+                        let color = EcosystemTheme.accent(for: accent)
+                        Button {
+                            Task {
+                                await env.handleIntent(.setAccentColor(accent))
+                            }
+                        } label: {
+                            ZStack {
+                                Circle()
+                                    .fill(color)
+                                    .frame(width: 36, height: 36)
+                                
+                                if isSelected {
+                                    Image(systemName: "checkmark")
+                                        .font(.system(size: 14, weight: .bold))
+                                        .foregroundStyle(Color.white)
+                                }
+                            }
+                            .overlay(
+                                Circle()
+                                    .stroke(isSelected ? (env.state.themeMode == .obsidianDark ? Color.white : Color.black) : Color.clear, lineWidth: 2)
+                                    .padding(-3)
+                            )
+                        }
+                        .accessibilityLabel("\(accent.displayName) accent")
+                        .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : [.isButton])
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 4)
+            }
+            
+            Divider().background(EcosystemTheme.cardBorder(for: env.state.themeMode))
+            
+            // Background Wallpaper Picker & Clear
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Background Wallpaper")
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(EcosystemTheme.textPrimary(for: env.state.themeMode))
+                
+                Text("Custom frosted background photo for the enclave cockpit.")
+                    .font(.caption2)
+                    .foregroundStyle(EcosystemTheme.textSecondary(for: env.state.themeMode))
+                
+                let hasWallpaper = env.state.backgroundImageURL != nil
+                let accent = EcosystemTheme.accent(for: env.state.accentColor)
+                
+                HStack(spacing: 12) {
+                    PhotosPicker(
+                        selection: $selectedPhotoItem,
+                        matching: .images,
+                        photoLibrary: .shared()
+                    ) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "photo.badge.plus")
+                                .font(.subheadline)
+                            Text(hasWallpaper ? "Change Background Photo" : "Choose Background Photo")
+                                .font(.subheadline)
+                                .fontWeight(.medium)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(accent.opacity(0.15))
+                        .foregroundStyle(accent)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8)
+                                .stroke(accent.opacity(0.35), lineWidth: 1)
+                        )
+                    }
+                    .accessibilityLabel("Choose background photo")
+                    
+                    if hasWallpaper {
+                        Button(role: .destructive) {
+                            Task {
+                                await env.handleIntent(.clearBackgroundImage)
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "trash")
+                                    .font(.subheadline)
+                                Text("Remove")
+                                    .font(.subheadline)
+                                    .fontWeight(.medium)
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 10)
+                            .background(Color.red.opacity(0.12))
+                            .foregroundStyle(Color.red)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8)
+                                    .stroke(Color.red.opacity(0.3), lineWidth: 1)
+                            )
+                        }
+                        .accessibilityLabel("Remove wallpaper")
+                    }
+                }
+                .onChange(of: selectedPhotoItem) { _, newItem in
+                    guard let newItem else { return }
+                    Task {
+                        if let data = try? await newItem.loadTransferable(type: Data.self) {
+                            await env.handleIntent(.setBackgroundImageData(data))
+                        }
+                        selectedPhotoItem = nil
+                    }
+                }
+            }
+        }
+        .padding()
+        .background(EcosystemTheme.cardBackground(for: env.state.themeMode))
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(EcosystemTheme.cardBorder(for: env.state.themeMode), lineWidth: 1)
+        )
     }
     
     // MARK: - Section 1: Unlock Gate & Security

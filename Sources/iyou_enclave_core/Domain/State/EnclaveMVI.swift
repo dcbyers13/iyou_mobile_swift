@@ -67,6 +67,9 @@ public struct EnclaveViewState: Sendable, Equatable {
     public var guardianDid: String?
     public var pendingDependentProposal: DependentProvisioningBundle?
     public var hasCompletedGraceWindowSetup: Bool
+    public var themeMode: EnclaveThemeMode
+    public var accentColor: EnclaveAccentColor
+    public var backgroundImageURL: URL?
     
     public init(
         status: EnclaveStatus = .booting,
@@ -90,7 +93,10 @@ public struct EnclaveViewState: Sendable, Equatable {
         isDependentLeaf: Bool = false,
         guardianDid: String? = nil,
         pendingDependentProposal: DependentProvisioningBundle? = nil,
-        hasCompletedGraceWindowSetup: Bool = false
+        hasCompletedGraceWindowSetup: Bool = false,
+        themeMode: EnclaveThemeMode = .obsidianDark,
+        accentColor: EnclaveAccentColor = .violet,
+        backgroundImageURL: URL? = nil
     ) {
         if isUnlocked && status == .locked {
             self.status = .unlocked(expiresAt: nil)
@@ -117,6 +123,9 @@ public struct EnclaveViewState: Sendable, Equatable {
         self.guardianDid = guardianDid
         self.pendingDependentProposal = pendingDependentProposal
         self.hasCompletedGraceWindowSetup = hasCompletedGraceWindowSetup
+        self.themeMode = themeMode
+        self.accentColor = accentColor
+        self.backgroundImageURL = backgroundImageURL
     }
 }
 
@@ -149,6 +158,10 @@ public enum EnclaveIntent: Sendable, Equatable {
     case lockImmediately
     case setGraceWindow(GraceWindowDuration)
     case completeInitialGraceWindowSetup(GraceWindowDuration)
+    case setThemeMode(EnclaveThemeMode)
+    case setAccentColor(EnclaveAccentColor)
+    case setBackgroundImageData(Data?)
+    case clearBackgroundImage
     case selectPersona(Persona)
     case handleScannedUri(String)
     case approveChallenge(AuthChallenge, Persona)

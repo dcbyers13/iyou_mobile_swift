@@ -49,32 +49,32 @@ public struct VaultDashboardView: View {
         .sheet(isPresented: $isShowingScanner) {
             QRScannerSheetView()
                 .environment(env)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
         }
         .sheet(isPresented: $isShowingContacts) {
             ContactsListView()
                 .environment(env)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
         }
         .sheet(isPresented: $isShowingMyContactQr) {
             MyContactQrSheet()
                 .environment(env)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
         }
         .sheet(isPresented: $isShowingBackupSheet) {
             VaultBackupMigrationSheet()
                 .environment(env)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
         }
         .sheet(isPresented: $isShowingPairingSheet) {
             DesktopPairingSheetView()
                 .environment(env)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
         }
         .sheet(isPresented: $isShowingSettings) {
             EnclaveSettingsSheetView()
                 .environment(env)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
         }
         .sheet(isPresented: Binding(
             get: { env.state.isUnlocked && !env.state.hasCompletedGraceWindowSetup },
@@ -88,7 +88,7 @@ public struct VaultDashboardView: View {
         )) {
             FirstUseGraceWindowSheet()
                 .environment(env)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
         }
         .alert("New Contextual Persona (L2)", isPresented: $isShowingNewPersonaAlert) {
             TextField("Label (e.g. Work, Gaming)", text: $newPersonaLabel)
@@ -110,7 +110,7 @@ public struct VaultDashboardView: View {
             if let uri = env.state.pendingPairingUri {
                 DesktopPairingSheetView(payloadUri: uri)
                     .environment(env)
-                    .preferredColorScheme(.dark)
+                    .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
             }
         }
         .sheet(isPresented: Binding(
@@ -125,7 +125,7 @@ public struct VaultDashboardView: View {
                     }
                 )
                 .environment(env)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
             }
         }
         .sheet(isPresented: Binding(
@@ -135,7 +135,7 @@ public struct VaultDashboardView: View {
             if let invite = env.state.pendingInvite {
                 AirlockInviteSheet(invite: invite)
                     .environment(env)
-                    .preferredColorScheme(.dark)
+                    .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
             }
         }
         .alert("Unlock Enclave", isPresented: $isShowingUnlockPinPrompt) {
@@ -177,8 +177,7 @@ public struct VaultDashboardView: View {
     private var tabletSplitCockpit: some View {
         NavigationStack {
             ZStack {
-                EcosystemTheme.canvasBackground
-                    .ignoresSafeArea()
+                EnclaveCanvasBackground(themeMode: env.state.themeMode, wallpaperURL: env.state.backgroundImageURL)
                 
                 HStack(spacing: 0) {
                     // Left Column (~380pt Sidebar)
@@ -197,15 +196,14 @@ public struct VaultDashboardView: View {
                         .padding(.vertical)
                     }
                     .frame(width: 380)
-                    .background(EcosystemTheme.cardBackground.opacity(0.35))
+                    .background(EcosystemTheme.cardBackground(for: env.state.themeMode, hasWallpaper: env.state.backgroundImageURL != nil))
                     
                     Divider()
-                        .overlay(EcosystemTheme.cardBorder)
+                        .overlay(EcosystemTheme.cardBorder(for: env.state.themeMode))
                     
                     // Right Detail Workspace
                     ZStack {
-                        EcosystemTheme.canvasBackground
-                            .ignoresSafeArea()
+                        EnclaveCanvasBackground(themeMode: env.state.themeMode, wallpaperURL: env.state.backgroundImageURL)
                         
                         detailWorkspace
                     }
@@ -220,8 +218,7 @@ public struct VaultDashboardView: View {
     private var compactDashboardLayout: some View {
         NavigationStack {
             ZStack {
-                EcosystemTheme.canvasBackground
-                    .ignoresSafeArea()
+                EnclaveCanvasBackground(themeMode: env.state.themeMode, wallpaperURL: env.state.backgroundImageURL)
                 
                 ScrollView {
                     VStack(spacing: 20) {
@@ -333,7 +330,7 @@ public struct VaultDashboardView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .stroke(EcosystemTheme.enclaveAccentViolet.opacity(0.35), lineWidth: 1)
+                        .stroke(EcosystemTheme.accent(for: env.state.accentColor).opacity(0.35), lineWidth: 1)
                 )
             
             VStack(alignment: .leading, spacing: 4) {
@@ -1279,8 +1276,7 @@ public struct VaultDashboardView: View {
     
     private var bootingSplashView: some View {
         ZStack {
-            EcosystemTheme.canvasBackground
-                .ignoresSafeArea()
+            EnclaveCanvasBackground(themeMode: env.state.themeMode, wallpaperURL: env.state.backgroundImageURL)
             
             VStack(spacing: 20) {
                 Image("EcosystemLogo")
@@ -1290,9 +1286,9 @@ public struct VaultDashboardView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .stroke(EcosystemTheme.enclaveAccentViolet.opacity(0.35), lineWidth: 1)
+                            .stroke(EcosystemTheme.accent(for: env.state.accentColor).opacity(0.35), lineWidth: 1)
                     )
-                    .shadow(color: EcosystemTheme.enclaveAccentViolet.opacity(0.2), radius: 12, x: 0, y: 4)
+                    .shadow(color: EcosystemTheme.accent(for: env.state.accentColor).opacity(0.2), radius: 12, x: 0, y: 4)
                 
                 Text("iyou_")
                     .font(.system(size: 28, weight: .bold, design: .monospaced))

@@ -11,23 +11,36 @@ public protocol EnclavePreferencesStoreProtocol: Sendable {
     func saveDependentLeafInfo(isDependent: Bool, guardianDid: String?) async throws
     func loadCompletedGraceWindowSetup() async -> Bool
     func saveCompletedGraceWindowSetup(_ completed: Bool) async throws
+    func loadThemeMode() async -> EnclaveThemeMode
+    func saveThemeMode(_ mode: EnclaveThemeMode) async throws
+    func loadAccentColor() async -> EnclaveAccentColor
+    func saveAccentColor(_ color: EnclaveAccentColor) async throws
+    func loadBackgroundImageURL() async -> URL?
+    func saveBackgroundImageData(_ data: Data) async throws -> URL?
+    func clearBackgroundImage() async throws
 }
 
 public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
     private let fileUrl: URL?
+    private let wallpapersDirectoryUrl: URL?
     private var isSimpleMode: Bool = false
     private var relayEndpoints: [URL] = [URL(string: "wss://relay.iyou.me")!]
     private var isBackedUp: Bool = false
     private var isDependentLeaf: Bool = false
     private var guardianDid: String? = nil
     private var hasCompletedGraceWindowSetup: Bool = false
+    private var themeMode: EnclaveThemeMode = .obsidianDark
+    private var accentColor: EnclaveAccentColor = .violet
+    private var backgroundImageFilename: String? = nil
     
     public init(fileUrl: URL? = nil) {
         if let fileUrl {
             self.fileUrl = fileUrl
+            self.wallpapersDirectoryUrl = fileUrl.deletingLastPathComponent().appendingPathComponent("wallpapers")
         } else {
             let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             self.fileUrl = appSupport?.appendingPathComponent("iyou/preferences.json")
+            self.wallpapersDirectoryUrl = appSupport?.appendingPathComponent("iyou/wallpapers")
         }
         if let fileUrl = self.fileUrl, FileManager.default.fileExists(atPath: fileUrl.path) {
             if let data = try? Data(contentsOf: fileUrl),
@@ -41,6 +54,13 @@ public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
                 self.isDependentLeaf = model.isDependentLeaf ?? false
                 self.guardianDid = model.guardianDid
                 self.hasCompletedGraceWindowSetup = model.hasCompletedGraceWindowSetup ?? false
+                if let theme = model.themeMode {
+                    self.themeMode = theme
+                }
+                if let accent = model.accentColor {
+                    self.accentColor = accent
+                }
+                self.backgroundImageFilename = model.backgroundImageFilename
             }
         }
     }
@@ -91,6 +111,70 @@ public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
         try persist()
     }
     
+    public func loadThemeMode() -> EnclaveThemeMode {
+        themeMode
+    }
+    
+    public func saveThemeMode(_ mode: EnclaveThemeMode) throws {
+        self.themeMode = mode
+        try persist()
+    }
+    
+    public func loadAccentColor() -> EnclaveAccentColor {
+        accentColor
+    }
+    
+    public func saveAccentColor(_ color: EnclaveAccentColor) throws {
+        self.accentColor = color
+        try persist()
+    }
+    
+    public func loadBackgroundImageURL() -> URL? {
+        guard let filename = backgroundImageFilename,
+              let dir = wallpapersDirectoryUrl else { return nil }
+        let target = dir.appendingPathComponent(filename)
+        if FileManager.default.fileExists(atPath: target.path) {
+            return target
+        }
+        return nil
+    }
+    
+    public func saveBackgroundImageData(_ data: Data) throws -> URL? {
+        guard let dir = wallpapersDirectoryUrl else { return nil }
+        if !FileManager.default.fileExists(atPath: dir.path) {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        
+        // Remove previous wallpaper file if present
+        if let oldFilename = backgroundImageFilename {
+            let oldUrl = dir.appendingPathComponent(oldFilename)
+            try? FileManager.default.removeItem(at: oldUrl)
+        }
+        
+        let filename = "wallpaper_\(UUID().uuidString).jpg"
+        let targetUrl = dir.appendingPathComponent(filename)
+        try data.write(to: targetUrl, options: .atomic)
+        
+        // Exclude from iCloud backup
+        var resourceValues = URLResourceValues()
+        resourceValues.isExcludedFromBackup = true
+        var mutableUrl = targetUrl
+        try? mutableUrl.setResourceValues(resourceValues)
+        
+        self.backgroundImageFilename = filename
+        try persist()
+        return targetUrl
+    }
+    
+    public func clearBackgroundImage() throws {
+        if let filename = backgroundImageFilename, let dir = wallpapersDirectoryUrl {
+            let fileUrl = dir.appendingPathComponent(filename)
+            try? FileManager.default.removeItem(at: fileUrl)
+        }
+        self.backgroundImageFilename = nil
+        try persist()
+    }
+    
     private func persist() throws {
         guard let fileUrl else { return }
         let parentDir = fileUrl.deletingLastPathComponent()
@@ -103,7 +187,10 @@ public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
             isBackedUp: isBackedUp,
             isDependentLeaf: isDependentLeaf,
             guardianDid: guardianDid,
-            hasCompletedGraceWindowSetup: hasCompletedGraceWindowSetup
+            hasCompletedGraceWindowSetup: hasCompletedGraceWindowSetup,
+            themeMode: themeMode,
+            accentColor: accentColor,
+            backgroundImageFilename: backgroundImageFilename
         )
         let data = try JSONEncoder().encode(model)
         try data.write(to: fileUrl, options: .atomic)
@@ -116,5 +203,8 @@ public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
         let isDependentLeaf: Bool?
         let guardianDid: String?
         let hasCompletedGraceWindowSetup: Bool?
+        let themeMode: EnclaveThemeMode?
+        let accentColor: EnclaveAccentColor?
+        let backgroundImageFilename: String?
     }
 }

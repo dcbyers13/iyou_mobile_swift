@@ -61,7 +61,10 @@ public actor EnclaveStore {
             unlockMode: .biometricOnly,
             isSimpleMode: false,
             relayEndpoints: [relayUrl],
-            activeRelayUrl: relayUrl
+            activeRelayUrl: relayUrl,
+            themeMode: .obsidianDark,
+            accentColor: .violet,
+            backgroundImageURL: nil
         )
     }
     
@@ -211,6 +214,30 @@ public actor EnclaveStore {
             }
             internalState.hasCompletedGraceWindowSetup = true
             try? await preferencesStore.saveCompletedGraceWindowSetup(true)
+            
+        case .setThemeMode(let mode):
+            internalState.themeMode = mode
+            try? await preferencesStore.saveThemeMode(mode)
+
+        case .setAccentColor(let accent):
+            internalState.accentColor = accent
+            try? await preferencesStore.saveAccentColor(accent)
+
+        case .setBackgroundImageData(let data):
+            if let data {
+                let url = try? await preferencesStore.saveBackgroundImageData(data)
+                internalState.backgroundImageURL = url
+                internalState.statusMessage = "Wallpaper Updated"
+            } else {
+                try? await preferencesStore.clearBackgroundImage()
+                internalState.backgroundImageURL = nil
+                internalState.statusMessage = "Wallpaper Cleared"
+            }
+
+        case .clearBackgroundImage:
+            try? await preferencesStore.clearBackgroundImage()
+            internalState.backgroundImageURL = nil
+            internalState.statusMessage = "Wallpaper Cleared"
             
         case .selectPersona(let persona):
             guard !internalState.isDependentLeaf else { return }
@@ -465,6 +492,9 @@ public actor EnclaveStore {
         let backedUp = await preferencesStore.loadBackedUp()
         let (isDependent, guardianDid) = await preferencesStore.loadDependentLeafInfo()
         let hasCompletedGraceSetup = await preferencesStore.loadCompletedGraceWindowSetup()
+        let themeMode = await preferencesStore.loadThemeMode()
+        let accentColor = await preferencesStore.loadAccentColor()
+        let bgUrl = await preferencesStore.loadBackgroundImageURL()
         
         internalState.unlockMode = unlockMode
         internalState.isSimpleMode = isSimple
@@ -474,6 +504,9 @@ public actor EnclaveStore {
         internalState.isDependentLeaf = isDependent
         internalState.guardianDid = guardianDid
         internalState.hasCompletedGraceWindowSetup = hasCompletedGraceSetup
+        internalState.themeMode = themeMode
+        internalState.accentColor = accentColor
+        internalState.backgroundImageURL = bgUrl
         
         internalState.relayStatus = await relayProber.probe(relayUrl: activeRelay)
         

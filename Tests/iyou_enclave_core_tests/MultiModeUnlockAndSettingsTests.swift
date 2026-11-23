@@ -216,6 +216,99 @@ struct MultiModeUnlockAndSettingsTests {
         #expect(state.graceWindow == GraceWindowDuration.fifteenMinutes)
         #expect(await storePrefs.loadCompletedGraceWindowSetup() == true)
     }
+    
+    @Test("EnclavePreferencesStore & EnclaveStore: themeMode, accentColor, and wallpaper persistence and lifecycle")
+    func testAppearanceAndWallpaperLifecycle() async throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        
+        let prefsFile = tempDir.appendingPathComponent("prefs.json")
+        let prefs = EnclavePreferencesStore(fileUrl: prefsFile)
+        
+        // 1. Initial defaults
+        #expect(await prefs.loadThemeMode() == .obsidianDark)
+        #expect(await prefs.loadAccentColor() == .violet)
+        #expect(await prefs.loadBackgroundImageURL() == nil)
+        
+        // 2. Direct save on preferences store
+        try await prefs.saveThemeMode(.auditorDaylight)
+        try await prefs.saveAccentColor(.emerald)
+        #expect(await prefs.loadThemeMode() == .auditorDaylight)
+        #expect(await prefs.loadAccentColor() == .emerald)
+        
+        // Save wallpaper image data
+        let sampleImageBytes: [UInt8] = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46] // JPEG header stub
+        let sampleImageData = Data(sampleImageBytes)
+        let savedUrl = try await prefs.saveBackgroundImageData(sampleImageData)
+        #expect(savedUrl != nil)
+        #expect(FileManager.default.fileExists(atPath: savedUrl!.path))
+        #expect(await prefs.loadBackgroundImageURL()?.path == savedUrl?.path)
+        
+        // Check exclusion from iCloud backup
+        let resourceValues = try? savedUrl?.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        #expect(resourceValues?.isExcludedFromBackup == true)
+        
+        // Re-hydrate a fresh preferences instance pointing to the same file
+        let reloadedPrefs = EnclavePreferencesStore(fileUrl: prefsFile)
+        #expect(await reloadedPrefs.loadThemeMode() == .auditorDaylight)
+        #expect(await reloadedPrefs.loadAccentColor() == .emerald)
+        #expect(await reloadedPrefs.loadBackgroundImageURL()?.path == savedUrl?.path)
+        
+        // Clear wallpaper
+        try await reloadedPrefs.clearBackgroundImage()
+        #expect(await reloadedPrefs.loadBackgroundImageURL() == nil)
+        #expect(!FileManager.default.fileExists(atPath: savedUrl!.path))
+        
+        // 3. Integration with EnclaveStore
+        let unconfiguredPrefsFile = tempDir.appendingPathComponent("store_prefs.json")
+        let storePrefs = EnclavePreferencesStore(fileUrl: unconfiguredPrefsFile)
+        let seedStore = MockMultiModeSeedStore()
+        let authenticator = MockBiometricAuthenticator()
+        let bridge = DeterministicMockDidRustBridge()
+        let idpClient = HandshakeMockIdpClient()
+        let personaCache = PersonaCacheStore(fileUrl: tempDir.appendingPathComponent("cache.json"))
+        let contactStore = ContactStore(fileUrl: tempDir.appendingPathComponent("contacts.json"))
+        let syncStore = HomeSyncOutboxStore(fileUrl: tempDir.appendingPathComponent("outbox.json"))
+        
+        let enclaveStore = EnclaveStore(
+            seedStore: seedStore,
+            authenticator: authenticator,
+            cryptoBridge: bridge,
+            idpClient: idpClient,
+            contactStore: contactStore,
+            personaCacheStore: personaCache,
+            preferencesStore: storePrefs,
+            homeSyncOutboxStore: syncStore
+        )
+        
+        await enclaveStore.bootstrap()
+        var state = await enclaveStore.getState()
+        #expect(state.themeMode == .obsidianDark)
+        #expect(state.accentColor == .violet)
+        #expect(state.backgroundImageURL == nil)
+        
+        // Dispatch appearance intents
+        await enclaveStore.dispatch(.setThemeMode(.auditorDaylight))
+        await enclaveStore.dispatch(.setAccentColor(.teal))
+        state = await enclaveStore.getState()
+        #expect(state.themeMode == .auditorDaylight)
+        #expect(state.accentColor == .teal)
+        #expect(await storePrefs.loadThemeMode() == .auditorDaylight)
+        #expect(await storePrefs.loadAccentColor() == .teal)
+        
+        // Set wallpaper via store
+        await enclaveStore.dispatch(.setBackgroundImageData(sampleImageData))
+        state = await enclaveStore.getState()
+        #expect(state.backgroundImageURL != nil)
+        #expect(state.statusMessage == "Wallpaper Updated")
+        
+        // Clear wallpaper via store
+        await enclaveStore.dispatch(.clearBackgroundImage)
+        state = await enclaveStore.getState()
+        #expect(state.backgroundImageURL == nil)
+        #expect(state.statusMessage == "Wallpaper Cleared")
+    }
 }
 
 /// Helper Mock SeedStore supporting multi-mode testing.

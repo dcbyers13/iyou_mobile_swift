@@ -32,6 +32,7 @@
 		54CB1B668BCFFC29C020F289 /* VaultBackupMigrationSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAA6136C770C61F20A8814C0 /* VaultBackupMigrationSheet.swift */; };
 		55079891B988D5175ABB743A /* EnclaveSessionManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C34C12EDFF7E64036661D7F /* EnclaveSessionManagerTests.swift */; };
 		5B7ADAAC252D71CCA6013899 /* EnclaveSettingsSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA5DA02AC4F4E169C293DA80 /* EnclaveSettingsSheetView.swift */; };
+		626A8EA6558C5F98224AD49C /* EnclaveAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F33A62CCA6E9E44A6DAD5DC /* EnclaveAppearance.swift */; };
 		651AA5CF4F3DA2C48DCD845F /* iyou_enclave_core.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 317FC0F681DCC06ABFF7622B /* iyou_enclave_core.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		66500E99B02DF40811738260 /* RelayProber.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1226FA3791FA7B27DFE376C /* RelayProber.swift */; };
 		67BF48B62F1E9DD2665D2ABE /* VerifiablePresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68FDE94B26C7F41CCDFA9825 /* VerifiablePresentation.swift */; };
@@ -130,6 +131,7 @@
 		1C123FB36D5DAD6242BC851D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		1C24A2C4865E21CE2D96B76C /* LocalBiometricAuthenticator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalBiometricAuthenticator.swift; sourceTree = "<group>"; };
 		1D3DF6DC1D26BFE1906AC599 /* did_rust_uniffi.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = did_rust_uniffi.swift; sourceTree = "<group>"; };
+		1F33A62CCA6E9E44A6DAD5DC /* EnclaveAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnclaveAppearance.swift; sourceTree = "<group>"; };
 		20564D7729787512A309E011 /* SignChallengeUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignChallengeUseCase.swift; sourceTree = "<group>"; };
 		21EFB008511C32B173C6E770 /* QRCodeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRCodeView.swift; sourceTree = "<group>"; };
 		317FC0F681DCC06ABFF7622B /* iyou_enclave_core.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = iyou_enclave_core.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -501,6 +503,7 @@
 				90797A6C50F61B46E1B80613 /* AirlockInvite.swift */,
 				A1784EB5BFE5E40B106ADDA8 /* AuthChallenge.swift */,
 				79CD06626DEE728F58B61556 /* DependentProvisioningBundle.swift */,
+				1F33A62CCA6E9E44A6DAD5DC /* EnclaveAppearance.swift */,
 				72B17C9F3C1AB016BC60D60F /* EnclaveError.swift */,
 				A1CDC8E8137F6DD1C0B706B0 /* EnclaveUnlockMode.swift */,
 				EA8C1752EAD5DD223D3CBC92 /* PeerContact.swift */,
@@ -684,6 +687,7 @@
 				45FD9C099AE8BE991C43191F /* DeepLinkRouter.swift in Sources */,
 				16B1A4CB8CA896B0BC56DB7A /* DependentProvisioningBundle.swift in Sources */,
 				97B491B4DAA46D9B9E52E096 /* DidRustBridge.swift in Sources */,
+				626A8EA6558C5F98224AD49C /* EnclaveAppearance.swift in Sources */,
 				CC5247D0FD77098237BD62FA /* EnclaveError.swift in Sources */,
 				A2A04C86BA40325D021A27A4 /* EnclaveMVI.swift in Sources */,
 				FACF3A9ECE3CA7C277EDA462 /* EnclavePreferencesStore.swift in Sources */,
