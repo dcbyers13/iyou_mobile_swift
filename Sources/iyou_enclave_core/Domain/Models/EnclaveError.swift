@@ -36,6 +36,8 @@ public enum EnclaveError: Error, Sendable, Equatable, CustomStringConvertible, L
     case zeroizationFailed
     /// Live relay connectivity failure or handshake timeout.
     case relayUnreachable(String)
+    /// Air gap violation: Level 0 master anchor restricted from routine operations.
+    case airGapViolation(String)
     
     public var errorDescription: String? {
         return description
@@ -77,6 +79,8 @@ public enum EnclaveError: Error, Sendable, Equatable, CustomStringConvertible, L
             return "Failed to zeroize volatile memory."
         case .relayUnreachable(let reason):
             return "Relay unreachable: \(reason)"
+        case .airGapViolation(let reason):
+            return "Air Gap Violation: Master Anchor (Level 0) restricted: \(reason)"
         }
     }
 }

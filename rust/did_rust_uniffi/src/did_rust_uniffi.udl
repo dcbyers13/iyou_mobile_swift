@@ -89,6 +89,21 @@ namespace did_rust_uniffi {
         string target_home_did,
         string signed_delta_json
     );
+
+    [Throws=DidFfiError]
+    string sign_credential_presentation(
+        bytes root_seed,
+        u32 derivation_index,
+        string vc_json,
+        string challenge,
+        string audience
+    );
+
+    [Throws=DidFfiError]
+    string build_session_kill_switch_event(
+        bytes root_seed,
+        sequence<u32> derivation_indices
+    );
 };
 
 dictionary SignedSyncDeltaFfi {
@@ -111,6 +126,7 @@ dictionary PairedVaultManifestFfi {
     bytes root_seed;
     sequence<PairingManifestPersonaFfi> personas;
     sequence<string> contacts_json;
+    sequence<string> credentials_json;
 };
 
 dictionary VerifiedDisclosureCardFfi {
@@ -161,4 +177,5 @@ enum DidFfiError {
     "InvalidInviteToken",
     "DecryptionFailed",
     "InternalError",
+    "AirGapViolation",
 };

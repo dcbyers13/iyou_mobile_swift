@@ -36,6 +36,12 @@ public struct EnclaveSettingsSheetView: View {
     @State private var editingPersonaDid: String? = nil
     @State private var editingPersonaLabel = ""
     
+    // Credentials Pocket & Session Revoke State
+    @State private var showingCredentialsPocket = false
+    @State private var showingRevokeConfirmDialog = false
+    @State private var showingRevokePinPrompt = false
+    @State private var revokePinInput = ""
+    
     public init() {}
     
     public var body: some View {
@@ -52,16 +58,19 @@ public struct EnclaveSettingsSheetView: View {
                         // Section 2: Unlock Gate & Security
                         unlockGateSection
                         
-                        // Section 3: Personas & Accessibility
+                        // Section 3: Credentials Pocket
+                        credentialsPocketSection
+                        
+                        // Section 4: Personas & Accessibility
                         personasAndAccessibilitySection
                         
-                        // Section 4: Relay Endpoints
+                        // Section 5: Relay Endpoints
                         relayEndpointsSection
                         
-                        // Section 5: Desktop Pairing & Sync
+                        // Section 6: Desktop Pairing & Sync
                         desktopPairingAndSyncSection
                         
-                        // Section 6: Backup & Device Transfer
+                        // Section 7: Backup & Device Transfer
                         backupAndDeviceTransferSection
                     }
                     .padding()
@@ -101,6 +110,49 @@ public struct EnclaveSettingsSheetView: View {
                         .environment(env)
                         .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
                 }
+            }
+            .sheet(isPresented: $showingCredentialsPocket) {
+                CredentialsListSheet()
+                    .environment(env)
+                    .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
+            }
+            .confirmationDialog(
+                "Revoke Active Web Sessions?",
+                isPresented: $showingRevokeConfirmDialog,
+                titleVisibility: .visible
+            ) {
+                Button("Revoke All Web Sessions", role: .destructive) {
+                    Task {
+                        await env.handleIntent(.revokeActiveWebSessions(passphrase: nil))
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This will broadcast a signed invalidation event across relays to immediately terminate all active IdP web sessions for your personas.")
+            }
+            .alert("Revoke Web Sessions", isPresented: $showingRevokePinPrompt) {
+                SecureField("PIN / Passphrase", text: $revokePinInput)
+                Button("Revoke Sessions", role: .destructive) {
+                    let pass = revokePinInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                    Task {
+                        await env.handleIntent(.revokeActiveWebSessions(passphrase: pass))
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Enter your local PIN / passphrase to authenticate session revocation.")
+            }
+            .alert("Web Sessions Revoked", isPresented: Binding(
+                get: { env.state.sessionRevokeSuccess },
+                set: { if !$0 { Task { await env.handleIntent(.dismissSessionRevokeSuccess) } } }
+            )) {
+                Button("OK") {
+                    Task {
+                        await env.handleIntent(.dismissSessionRevokeSuccess)
+                    }
+                }
+            } message: {
+                Text("All active browser sessions across relays have been terminated and queued for desktop sync.")
             }
             .alert("New Contextual Persona (L2)", isPresented: $showingNewPersonaAlert) {
                 TextField("Label (e.g. Work, Gaming)", text: $newPersonaNameInput)
@@ -429,6 +481,95 @@ public struct EnclaveSettingsSheetView: View {
                     RoundedRectangle(cornerRadius: 8)
                         .stroke(EcosystemTheme.slate700.opacity(0.6), lineWidth: 1)
                 )
+            }
+            
+            Divider().background(EcosystemTheme.cardBorder)
+            
+            // Remote Session Kill-Switch
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Remote Web Session Revocation")
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(EcosystemTheme.textPrimary)
+                
+                Text("Terminate all active browser sessions across relays for your personas (OMNI-ENCLAVE-SPEC-V1 §4.3). Requires fresh authentication.")
+                    .font(.caption2)
+                    .foregroundStyle(EcosystemTheme.textSecondary)
+                
+                Button {
+                    if env.state.unlockMode.requiresPassphrase {
+                        revokePinInput = ""
+                        showingRevokePinPrompt = true
+                    } else {
+                        showingRevokeConfirmDialog = true
+                    }
+                } label: {
+                    HStack {
+                        if env.state.isRevokingSessions {
+                            ProgressView()
+                                .tint(.white)
+                                .scaleEffect(0.8)
+                            Text("Revoking Sessions...")
+                        } else {
+                            Image(systemName: "bolt.badge.xmark")
+                            Text("Revoke Active Web Sessions")
+                        }
+                    }
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .frame(maxWidth: .infinity, minHeight: 38)
+                    .background(Color.red.opacity(0.85))
+                    .foregroundStyle(.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+                .disabled(env.state.isRevokingSessions)
+            }
+        }
+        .padding()
+        .background(EcosystemTheme.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+        )
+    }
+    
+    // MARK: - Section 3: Credentials Pocket
+    
+    private var credentialsPocketSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Image(systemName: "person.text.rectangle.fill")
+                    .foregroundStyle(EcosystemTheme.accent(for: env.state.accentColor))
+                Text("CREDENTIALS POCKET")
+                    .font(.caption2)
+                    .fontWeight(.bold)
+                    .foregroundStyle(EcosystemTheme.slate300)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Credentials Pocket Section")
+            
+            Button {
+                showingCredentialsPocket = true
+            } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Verifiable Credentials")
+                            .font(.subheadline)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(EcosystemTheme.textPrimary)
+                        Text("\(env.state.storedCredentials.count) credential(s) in pocket")
+                            .font(.caption2)
+                            .foregroundStyle(EcosystemTheme.textSecondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption)
+                        .foregroundStyle(EcosystemTheme.textSecondary)
+                }
+                .padding(12)
+                .background(EcosystemTheme.canvasBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
             }
         }
         .padding()

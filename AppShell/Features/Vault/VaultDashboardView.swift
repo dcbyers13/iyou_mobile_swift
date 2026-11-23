@@ -25,6 +25,7 @@ public struct VaultDashboardView: View {
     
     // Tablet Split-Cockpit Selection
     @State private var selectedTabletPane: TabletDetailPane = .myQr
+    @State private var isShowingCredentialsPocket = false
     
     public enum TabletDetailPane: Hashable {
         case myQr
@@ -32,6 +33,7 @@ public struct VaultDashboardView: View {
         case settings
         case shareCard
         case pairing
+        case credentials
     }
     
     public init() {}
@@ -144,6 +146,31 @@ public struct VaultDashboardView: View {
         )) {
             if let uri = env.state.pendingOfflineSyncUri {
                 OfflineSyncQrSheet(uri: uri)
+                    .environment(env)
+                    .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
+            }
+        }
+        .sheet(isPresented: $isShowingCredentialsPocket) {
+            CredentialsListSheet()
+                .environment(env)
+                .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
+        }
+        .sheet(isPresented: Binding(
+            get: { env.state.pendingCredentialPresentation != nil },
+            set: { if !$0 { Task { await env.handleIntent(.rejectCredentialPresentation) } } }
+        )) {
+            if let req = env.state.pendingCredentialPresentation {
+                CredentialPresentationSheet(request: req)
+                    .environment(env)
+                    .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
+            }
+        }
+        .sheet(isPresented: Binding(
+            get: { env.state.pendingCredentialImport != nil },
+            set: { if !$0 { Task { await env.handleIntent(.dismissCredentialImport) } } }
+        )) {
+            if let proposal = env.state.pendingCredentialImport {
+                CredentialImportSheet(proposal: proposal)
                     .environment(env)
                     .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
             }
@@ -267,6 +294,9 @@ public struct VaultDashboardView: View {
                 .environment(env)
         case .pairing:
             DesktopPairingSheetView()
+                .environment(env)
+        case .credentials:
+            CredentialsListSheet()
                 .environment(env)
         }
     }
@@ -878,6 +908,7 @@ public struct VaultDashboardView: View {
                     myQrButton(isTablet: isTablet)
                     pairDeviceButton(isTablet: isTablet)
                     contactsButton(isTablet: isTablet)
+                    credentialsButton(isTablet: isTablet)
                 }
                 
                 VStack(spacing: 8) {
@@ -889,6 +920,7 @@ public struct VaultDashboardView: View {
                         pairDeviceButton(isTablet: isTablet)
                         contactsButton(isTablet: isTablet)
                     }
+                    credentialsButton(isTablet: isTablet)
                 }
             }
             
@@ -996,6 +1028,29 @@ public struct VaultDashboardView: View {
         }
         .accessibilityLabel("Peer Contacts")
         .accessibilityHint("Opens contacts list and identity cards.")
+    }
+    
+    private func credentialsButton(isTablet: Bool) -> some View {
+        Button {
+            if isTablet {
+                selectedTabletPane = .credentials
+            } else {
+                isShowingCredentialsPocket = true
+            }
+        } label: {
+            Label("Credentials", systemImage: "person.text.rectangle")
+                .frame(maxWidth: .infinity)
+                .padding()
+                .background(EcosystemTheme.cardBackground)
+                .foregroundStyle(EcosystemTheme.textPrimary)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                )
+        }
+        .accessibilityLabel("Credentials Pocket")
+        .accessibilityHint("Opens portable Verifiable Credentials pocket.")
     }
     
     // MARK: - Status & Error

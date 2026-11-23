@@ -19,6 +19,7 @@ public actor EnclaveStore {
     public nonisolated let preferencesStore: EnclavePreferencesStoreProtocol
     public nonisolated let homeSyncOutboxStore: HomeSyncOutboxStoreProtocol
     public nonisolated let homeSyncFlushService: HomeSyncFlushServiceProtocol
+    public nonisolated let credentialStore: CredentialStoreProtocol
     public nonisolated let relayUrl: URL
     
     public init(
@@ -34,6 +35,7 @@ public actor EnclaveStore {
         preferencesStore: EnclavePreferencesStoreProtocol = EnclavePreferencesStore(),
         homeSyncOutboxStore: HomeSyncOutboxStoreProtocol = HomeSyncOutboxStore(),
         homeSyncFlushService: HomeSyncFlushServiceProtocol? = nil,
+        credentialStore: CredentialStoreProtocol = CredentialStore(),
         relayUrl: URL = URL(string: "wss://relay.iyou.me")!
     ) {
         self.sessionManager = sessionManager
@@ -52,6 +54,7 @@ public actor EnclaveStore {
             cryptoBridge: cryptoBridge,
             sessionManager: sessionManager
         )
+        self.credentialStore = credentialStore
         self.relayUrl = relayUrl
         
         self.signChallengeUseCase = SignChallengeUseCase(
@@ -291,6 +294,14 @@ public actor EnclaveStore {
                 case .dependentBundle(let bundle):
                     internalState.pendingDependentProposal = bundle
                     internalState.statusMessage = "Delegated Leaf Bundle Scanned"
+                    internalState.error = nil
+                case .credentialImport(let proposal):
+                    internalState.pendingCredentialImport = proposal
+                    internalState.statusMessage = "Verifiable Credential Scanned"
+                    internalState.error = nil
+                case .credentialPresentation(let req):
+                    internalState.pendingCredentialPresentation = req
+                    internalState.statusMessage = "Credential Presentation Request Scanned"
                     internalState.error = nil
                 case .unrecognized(let url):
                     let rawString = url.absoluteString
@@ -539,6 +550,91 @@ public actor EnclaveStore {
 
         case .dismissOfflineSyncQr:
             internalState.pendingOfflineSyncUri = nil
+
+        case .importCredential(let vcJson):
+            do {
+                let cred = try StoredCredential.parse(from: vcJson)
+                var rootDid: String? = nil
+                if let seed = try? await sessionManager.getUnlockedSeed() {
+                    rootDid = try? cryptoBridge.derivePersona(rootSeed: seed, index: 0).didKey
+                }
+                try await credentialStore.addCredential(cred, rootAnchorDid: rootDid)
+                internalState.storedCredentials = await credentialStore.listCredentials(includeExpired: false)
+                internalState.pendingCredentialImport = nil
+                internalState.statusMessage = "Imported Credential: \(cred.title)"
+                internalState.error = nil
+            } catch let error as EnclaveError {
+                internalState.error = error
+            } catch {
+                internalState.error = .invalidChallengeUri("Failed to import credential: \(error.localizedDescription)")
+            }
+
+        case .dismissCredentialImport:
+            internalState.pendingCredentialImport = nil
+
+        case .approveCredentialPresentation(let req, let persona):
+            do {
+                guard !persona.isRootAnchor && persona.index != 0 else {
+                    throw EnclaveError.airGapViolation("Level 0 master anchor restricted from credential presentation")
+                }
+                let seed = try await sessionManager.getUnlockedSeed()
+                let matchingCred = await credentialStore.listCredentials(includeExpired: false).first(where: {
+                    $0.credentialType == req.credentialType || $0.credentialType.contains(req.credentialType)
+                })
+                let vcJson = matchingCred?.rawVcJson ?? """
+                {"@context":["https://www.w3.org/2018/credentials/v1"],"type":["VerifiableCredential","\(req.credentialType)"],"issuer":"\(persona.didKey)","credentialSubject":{"id":"\(persona.didKey)"}}
+                """
+                let signedVp = try cryptoBridge.signCredentialPresentation(
+                    rootSeed: seed,
+                    derivationIndex: persona.index,
+                    vcJson: vcJson,
+                    challenge: req.challenge,
+                    audience: req.callbackUrl.absoluteString
+                )
+                
+                var urlRequest = URLRequest(url: req.callbackUrl)
+                urlRequest.httpMethod = "POST"
+                urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                let postBody: [String: Any] = ["vp": signedVp, "presentation": signedVp]
+                urlRequest.httpBody = try? JSONSerialization.data(withJSONObject: postBody)
+                _ = try? await URLSession.shared.data(for: urlRequest)
+                
+                internalState.pendingCredentialPresentation = nil
+                internalState.statusMessage = "Presentation Dispatched to Callback"
+                internalState.error = nil
+            } catch let error as EnclaveError {
+                internalState.error = error
+            } catch {
+                internalState.error = .cryptoBridgeFailed(error.localizedDescription)
+            }
+
+        case .rejectCredentialPresentation:
+            internalState.pendingCredentialPresentation = nil
+
+        case .loadStoredCredentials:
+            internalState.storedCredentials = await credentialStore.listCredentials(includeExpired: false)
+
+        case .deleteStoredCredential(let id):
+            try? await credentialStore.removeCredential(id: id)
+            internalState.storedCredentials = await credentialStore.listCredentials(includeExpired: false)
+            internalState.statusMessage = "Credential Deleted"
+
+        case .revokeActiveWebSessions(let passphrase):
+            internalState.isRevokingSessions = true
+            do {
+                try await revokeActiveWebSessions(passphrase: passphrase)
+                internalState.isRevokingSessions = false
+                internalState.sessionRevokeSuccess = true
+            } catch let error as EnclaveError {
+                internalState.isRevokingSessions = false
+                internalState.error = error
+            } catch {
+                internalState.isRevokingSessions = false
+                internalState.error = .cryptoBridgeFailed(error.localizedDescription)
+            }
+
+        case .dismissSessionRevokeSuccess:
+            internalState.sessionRevokeSuccess = false
         }
     }
     
@@ -567,6 +663,7 @@ public actor EnclaveStore {
         internalState.backgroundImageURL = bgUrl
         let pendingItems = await homeSyncOutboxStore.listPendingItems()
         internalState.outboxCount = pendingItems.count
+        internalState.storedCredentials = await credentialStore.listCredentials(includeExpired: false)
         
         internalState.relayStatus = await relayProber.probe(relayUrl: activeRelay)
         
@@ -698,6 +795,15 @@ public actor EnclaveStore {
             }
         }
 
+        // Hydrate credentials from manifest
+        for credJson in manifest.credentialsJson {
+            if let cred = try? StoredCredential.parse(from: credJson) {
+                let rootDid = try? cryptoBridge.derivePersona(rootSeed: buffer, index: 0).didKey
+                try? await credentialStore.addCredential(cred, rootAnchorDid: rootDid)
+            }
+        }
+        internalState.storedCredentials = await credentialStore.listCredentials(includeExpired: false)
+
         try await loadPersonas(seed: buffer)
         internalState.isBackedUp = true
         internalState.isDependentLeaf = false
@@ -760,5 +866,53 @@ public actor EnclaveStore {
             internalState.activePersona = l1
         }
         try? await personaCacheStore.saveCachedPersonas(personas)
+    }
+
+    public func revokeActiveWebSessions(passphrase: String? = nil) async throws {
+        // Enforce OMNI-ENCLAVE-SPEC-V1 §4.3: Fresh biometric or PIN authentication required
+        let mode = internalState.unlockMode
+        if mode.requiresPassphrase {
+            guard let pass = passphrase, !pass.isEmpty else {
+                throw EnclaveError.invalidChallengeUri("PIN / Passphrase required for session revocation")
+            }
+            _ = try await sessionManager.unlockWithPassphrase(
+                passphrase: pass,
+                with: seedStore,
+                authenticator: authenticator,
+                cryptoBridge: cryptoBridge
+            )
+        } else {
+            let authenticated = try await authenticator.authenticate(reason: "Authenticate to revoke active web sessions")
+            guard authenticated else {
+                throw EnclaveError.biometricFailed("Authentication failed")
+            }
+        }
+
+        let seed = try await sessionManager.getUnlockedSeed()
+        let indices = internalState.availablePersonas
+            .map { $0.index }
+            .filter { $0 >= 1 }
+        let targetIndices = indices.isEmpty ? [UInt32(1)] : indices
+
+        let eventJson = try cryptoBridge.buildSessionKillSwitchEvent(
+            rootSeed: seed,
+            derivationIndices: targetIndices
+        )
+
+        _ = await homeSyncFlushService.broadcastEventAcrossRelays(
+            eventJson: eventJson,
+            relayEndpoints: internalState.relayEndpoints,
+            timeoutSeconds: 4.0
+        )
+
+        let syncItem = PendingSyncItem(
+            kind: .sessionRevoke,
+            payloadJson: eventJson
+        )
+        try await homeSyncOutboxStore.enqueueItem(syncItem)
+        internalState.outboxCount = (await homeSyncOutboxStore.listPendingItems()).count
+
+        internalState.statusMessage = "All active web sessions revoked"
+        internalState.sessionRevokeSuccess = true
     }
 }

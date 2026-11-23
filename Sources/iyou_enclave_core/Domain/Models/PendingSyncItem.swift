@@ -5,6 +5,7 @@ public enum SyncItemKind: String, Codable, Sendable {
     case contactUpsert = "contact_upsert"
     case contactDelete = "contact_delete"
     case personaUpdate = "persona_update"
+    case sessionRevoke = "session_revoke"
     case genericAction = "generic_action"
 }
 

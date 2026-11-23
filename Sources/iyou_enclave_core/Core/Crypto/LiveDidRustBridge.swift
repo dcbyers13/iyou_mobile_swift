@@ -385,4 +385,56 @@ public final class LiveDidRustBridge: DidRustBridgeProtocol, @unchecked Sendable
             throw EnclaveError.cryptoBridgeFailed(error.localizedDescription)
         }
     }
+
+    public func signCredentialPresentation(
+        rootSeed: SecureSeedBuffer,
+        derivationIndex: UInt32,
+        vcJson: String,
+        challenge: String,
+        audience: String
+    ) throws -> String {
+        guard rootSeed.isValid else { throw EnclaveError.sessionLocked }
+        let seedBytes = try rootSeed.copyBytes()
+        do {
+            return try iyou_enclave_core.signCredentialPresentation(
+                rootSeed: Data(seedBytes),
+                derivationIndex: derivationIndex,
+                vcJson: vcJson,
+                challenge: challenge,
+                audience: audience
+            )
+        } catch let err as DidFfiError {
+            switch err {
+            case .AirGapViolation(let msg):
+                throw EnclaveError.airGapViolation(msg)
+            default:
+                throw EnclaveError.cryptoBridgeFailed("Sign credential presentation error: \(err)")
+            }
+        } catch {
+            throw EnclaveError.cryptoBridgeFailed(error.localizedDescription)
+        }
+    }
+
+    public func buildSessionKillSwitchEvent(
+        rootSeed: SecureSeedBuffer,
+        derivationIndices: [UInt32]
+    ) throws -> String {
+        guard rootSeed.isValid else { throw EnclaveError.sessionLocked }
+        let seedBytes = try rootSeed.copyBytes()
+        do {
+            return try iyou_enclave_core.buildSessionKillSwitchEvent(
+                rootSeed: Data(seedBytes),
+                derivationIndices: derivationIndices
+            )
+        } catch let err as DidFfiError {
+            switch err {
+            case .AirGapViolation(let msg):
+                throw EnclaveError.airGapViolation(msg)
+            default:
+                throw EnclaveError.cryptoBridgeFailed("Build session kill switch event error: \(err)")
+            }
+        } catch {
+            throw EnclaveError.cryptoBridgeFailed(error.localizedDescription)
+        }
+    }
 }

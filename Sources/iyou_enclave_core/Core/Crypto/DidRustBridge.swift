@@ -69,6 +69,17 @@ public protocol DidRustBridgeProtocol: Sendable {
         targetHomeDid: String,
         signedDeltaJson: String
     ) throws -> String
+    func signCredentialPresentation(
+        rootSeed: SecureSeedBuffer,
+        derivationIndex: UInt32,
+        vcJson: String,
+        challenge: String,
+        audience: String
+    ) throws -> String
+    func buildSessionKillSwitchEvent(
+        rootSeed: SecureSeedBuffer,
+        derivationIndices: [UInt32]
+    ) throws -> String
 }
 
 /// Deterministic mock bridge implementing `DidRustBridgeProtocol`.
@@ -219,7 +230,8 @@ public final class DeterministicMockDidRustBridge: DidRustBridgeProtocol {
         return PairedVaultManifestFfi(
             rootSeed: Data(generateRootSeed()),
             personas: [],
-            contactsJson: []
+            contactsJson: [],
+            credentialsJson: []
         )
     }
 
@@ -276,7 +288,8 @@ public final class DeterministicMockDidRustBridge: DidRustBridgeProtocol {
         return PairedVaultManifestFfi(
             rootSeed: Data(generateRootSeed()),
             personas: [],
-            contactsJson: []
+            contactsJson: [],
+            credentialsJson: []
         )
     }
 
@@ -331,6 +344,35 @@ public final class DeterministicMockDidRustBridge: DidRustBridgeProtocol {
         let escaped = signedDeltaJson.replacingOccurrences(of: "\"", with: "\\\"")
         return """
         {"id":"mockSyncEventId","pubkey":"mockPubkey","created_at":1700000000,"kind":24133,"tags":[["t","iyou-sync-delta"],["p","\(targetHomeDid)"]],"content":"\(escaped)","sig":"mockSigHex"}
+        """
+    }
+
+    public func signCredentialPresentation(
+        rootSeed: SecureSeedBuffer,
+        derivationIndex: UInt32,
+        vcJson: String,
+        challenge: String,
+        audience: String
+    ) throws -> String {
+        guard rootSeed.isValid else { throw EnclaveError.sessionLocked }
+        guard derivationIndex != 0 else { throw EnclaveError.airGapViolation("Derivation index 0 restricted") }
+        let seedBytes = try rootSeed.copyBytes()
+        let shortHex = seedBytes.prefix(4).map { String(format: "%02x", $0) }.joined()
+        let didKey = "did:key:z6Mk\(shortHex)idx\(derivationIndex)"
+        return """
+        {"@context":["https://www.w3.org/2018/credentials/v1"],"type":["VerifiablePresentation"],"holder":"\(didKey)","verifiableCredential":[\(vcJson)],"challenge":"\(challenge)","audience":"\(audience)","proof":{"type":"Ed25519Signature2020","created":"2026-11-22T00:00:00Z","verificationMethod":"\(didKey)#\(didKey)","proofPurpose":"authentication","challenge":"\(challenge)","domain":"\(audience)","proofValue":"mockVpSig"}}
+        """
+    }
+
+    public func buildSessionKillSwitchEvent(
+        rootSeed: SecureSeedBuffer,
+        derivationIndices: [UInt32]
+    ) throws -> String {
+        guard rootSeed.isValid else { throw EnclaveError.sessionLocked }
+        guard !derivationIndices.contains(0) else { throw EnclaveError.airGapViolation("Index 0 restricted") }
+        guard !derivationIndices.isEmpty else { throw EnclaveError.invalidChallengeUri("Indices empty") }
+        return """
+        {"id":"mockSessionRevokeId","pubkey":"mockPubkey","created_at":1700000000,"kind":24133,"tags":[["t","iyou-session-revoke"]],"content":"{\\"action\\":\\"revoke_sessions\\"}","sig":"mockSigHex"}
         """
     }
 }

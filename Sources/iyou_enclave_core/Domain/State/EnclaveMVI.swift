@@ -74,6 +74,11 @@ public struct EnclaveViewState: Sendable, Equatable {
     public var lastSyncedAt: Date?
     public var pendingOfflineSyncUri: String?
     public var outboxCount: Int
+    public var pendingCredentialImport: CredentialImportProposal?
+    public var pendingCredentialPresentation: CredentialPresentationRequest?
+    public var storedCredentials: [StoredCredential]
+    public var isRevokingSessions: Bool
+    public var sessionRevokeSuccess: Bool
     
     public init(
         status: EnclaveStatus = .booting,
@@ -104,7 +109,12 @@ public struct EnclaveViewState: Sendable, Equatable {
         isSyncingOutbox: Bool = false,
         lastSyncedAt: Date? = nil,
         pendingOfflineSyncUri: String? = nil,
-        outboxCount: Int = 0
+        outboxCount: Int = 0,
+        pendingCredentialImport: CredentialImportProposal? = nil,
+        pendingCredentialPresentation: CredentialPresentationRequest? = nil,
+        storedCredentials: [StoredCredential] = [],
+        isRevokingSessions: Bool = false,
+        sessionRevokeSuccess: Bool = false
     ) {
         if isUnlocked && status == .locked {
             self.status = .unlocked(expiresAt: nil)
@@ -138,6 +148,11 @@ public struct EnclaveViewState: Sendable, Equatable {
         self.lastSyncedAt = lastSyncedAt
         self.pendingOfflineSyncUri = pendingOfflineSyncUri
         self.outboxCount = outboxCount
+        self.pendingCredentialImport = pendingCredentialImport
+        self.pendingCredentialPresentation = pendingCredentialPresentation
+        self.storedCredentials = storedCredentials
+        self.isRevokingSessions = isRevokingSessions
+        self.sessionRevokeSuccess = sessionRevokeSuccess
     }
 }
 
@@ -165,6 +180,14 @@ public enum EnclaveIntent: Sendable, Equatable {
     case flushHomeSyncOutbox
     case generateOfflineSyncQr
     case dismissOfflineSyncQr
+    case importCredential(String)
+    case dismissCredentialImport
+    case approveCredentialPresentation(CredentialPresentationRequest, Persona)
+    case rejectCredentialPresentation
+    case loadStoredCredentials
+    case deleteStoredCredential(String)
+    case revokeActiveWebSessions(passphrase: String?)
+    case dismissSessionRevokeSuccess
     case setSimpleMode(Bool)
     case addRelayEndpoint(URL)
     case removeRelayEndpoint(URL)

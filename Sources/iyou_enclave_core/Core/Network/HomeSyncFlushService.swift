@@ -22,6 +22,12 @@ public protocol HomeSyncFlushServiceProtocol: Sendable {
     func buildOfflineSyncQrUri(
         targetHomeDid: String
     ) async throws -> String
+
+    func broadcastEventAcrossRelays(
+        eventJson: String,
+        relayEndpoints: [URL],
+        timeoutSeconds: TimeInterval
+    ) async -> Bool
 }
 
 /// Service that drains and signs queued outbox mutations to iyou_home via relays or offline QR bundle.
@@ -140,6 +146,18 @@ public actor HomeSyncFlushService: HomeSyncFlushServiceProtocol {
             .replacingOccurrences(of: "=", with: "")
         
         return "iyouhome://sync?delta=\(base64url)"
+    }
+    
+    public func broadcastEventAcrossRelays(
+        eventJson: String,
+        relayEndpoints: [URL],
+        timeoutSeconds: TimeInterval = 4.0
+    ) async -> Bool {
+        await deliverEventAcrossRelays(
+            eventJson: eventJson,
+            relayEndpoints: relayEndpoints,
+            timeoutSeconds: timeoutSeconds
+        )
     }
     
     private func deliverEventAcrossRelays(

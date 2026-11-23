@@ -78,6 +78,32 @@ public struct InboundContactProposal: Sendable, Equatable {
     }
 }
 
+/// Inbound Verifiable Credential import proposal.
+public struct CredentialImportProposal: Sendable, Equatable {
+    public let vcJson: String
+    public let rawUri: String
+    
+    public init(vcJson: String, rawUri: String) {
+        self.vcJson = vcJson
+        self.rawUri = rawUri
+    }
+}
+
+/// Inbound Verifiable Credential presentation request.
+public struct CredentialPresentationRequest: Sendable, Equatable {
+    public let challenge: String
+    public let credentialType: String
+    public let callbackUrl: URL
+    public let rawUri: String
+    
+    public init(challenge: String, credentialType: String, callbackUrl: URL, rawUri: String) {
+        self.challenge = challenge
+        self.credentialType = credentialType
+        self.callbackUrl = callbackUrl
+        self.rawUri = rawUri
+    }
+}
+
 /// Parsed routing destination from an inbound URI.
 public enum ParsedRoute: Sendable, Equatable {
     case authChallenge(AuthChallenge)
@@ -88,6 +114,8 @@ public enum ParsedRoute: Sendable, Equatable {
     case contactAdd(InboundContactProposal)
     case disclosureCard(cardJson: String)
     case dependentBundle(DependentProvisioningBundle)
+    case credentialImport(CredentialImportProposal)
+    case credentialPresentation(CredentialPresentationRequest)
     case unrecognized(URL)
 }
 
@@ -251,6 +279,48 @@ public struct DeepLinkRouter: Sendable {
                     return .dependentBundle(bundle)
                 }
             }
+        }
+        
+        // 7. Verifiable Credential Import: iyoucred://import?vc={base64url_vc_json}
+        if components.scheme == "iyoucred" && (components.host == "import" || components.path == "/import" || components.path == "import") {
+            if let rawParam = components.queryItems?.first(where: { $0.name == "vc" || $0.name == "data" })?.value {
+                let jsonString: String
+                var base64 = rawParam
+                    .replacingOccurrences(of: "-", with: "+")
+                    .replacingOccurrences(of: "_", with: "/")
+                while base64.count % 4 != 0 {
+                    base64.append("=")
+                }
+                if let data = Data(base64Encoded: base64),
+                   let utf8 = String(data: data, encoding: .utf8),
+                   utf8.contains("{") {
+                    jsonString = utf8
+                } else {
+                    jsonString = rawParam
+                }
+                return .credentialImport(CredentialImportProposal(vcJson: jsonString, rawUri: url.absoluteString))
+            }
+        }
+        
+        // 8. Verifiable Credential Presentation Request:
+        // iyoucred://present?challenge={nonce}&type={credential_type}&callback={url}
+        if components.scheme == "iyoucred" && (components.host == "present" || components.path == "/present" || components.path == "present") {
+            guard let challenge = components.queryItems?.first(where: { $0.name == "challenge" || $0.name == "ch" })?.value,
+                  !challenge.isEmpty else {
+                throw EnclaveError.invalidChallengeUri("Missing challenge in credential presentation request")
+            }
+            let credType = components.queryItems?.first(where: { $0.name == "type" || $0.name == "credential_type" })?.value ?? "generic"
+            guard let callbackStr = components.queryItems?.first(where: { $0.name == "callback" || $0.name == "url" })?.value,
+                  let callbackUrl = URL(string: callbackStr) else {
+                throw EnclaveError.invalidChallengeUri("Missing or malformed callback URL in presentation request")
+            }
+            try validateOrigin(callbackUrl)
+            return .credentialPresentation(CredentialPresentationRequest(
+                challenge: challenge,
+                credentialType: credType,
+                callbackUrl: callbackUrl,
+                rawUri: url.absoluteString
+            ))
         }
         
         return .unrecognized(url)

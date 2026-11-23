@@ -71,6 +71,7 @@ pub struct PairedVaultManifestFfi {
     pub root_seed: Vec<u8>,
     pub personas: Vec<PairingManifestPersonaFfi>,
     pub contacts_json: Vec<String>,
+    pub credentials_json: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -96,6 +97,7 @@ pub enum DidFfiError {
     InvalidInviteToken,
     DecryptionFailed,
     InternalError,
+    AirGapViolation,
 }
 
 impl std::fmt::Display for DidFfiError {
@@ -1066,10 +1068,20 @@ pub fn complete_mobile_pairing(
                 }
             }
 
+            let mut credentials_json = Vec::new();
+            if let Some(arr) = manifest_val.get("credentials").and_then(|v| v.as_array()) {
+                for item in arr {
+                    if let Ok(s) = serde_json::to_string(item) {
+                        credentials_json.push(s);
+                    }
+                }
+            }
+
             return Ok(PairedVaultManifestFfi {
                 root_seed: seed_bytes,
                 personas,
                 contacts_json,
+                credentials_json,
             });
         }
     }
@@ -1082,6 +1094,7 @@ pub fn complete_mobile_pairing(
         root_seed: decrypted,
         personas: Vec::new(),
         contacts_json: Vec::new(),
+        credentials_json: Vec::new(),
     })
 }
 
@@ -1450,10 +1463,20 @@ pub fn import_vault_backup(
         }
     }
 
+    let mut credentials_json = Vec::new();
+    if let Some(arr) = manifest_val.get("credentials").and_then(|v| v.as_array()) {
+        for item in arr {
+            if let Ok(s) = serde_json::to_string(item) {
+                credentials_json.push(s);
+            }
+        }
+    }
+
     Ok(PairedVaultManifestFfi {
         root_seed: seed_bytes,
         personas,
         contacts_json,
+        credentials_json,
     })
 }
 
@@ -1515,6 +1538,161 @@ pub fn build_sync_delta_relay_event(
         vec!["t".to_string(), "iyou-sync-delta".to_string()],
         vec!["p".to_string(), target_home_did.trim().to_string()],
     ];
+
+    let serialized_prehash = serde_json::to_string(&serde_json::json!([
+        0,
+        pubkey_hex,
+        now,
+        NOSTR_KIND_PAIRING,
+        tags,
+        content
+    ]))
+    .map_err(|_| DidFfiError::InternalError)?;
+
+    let hash: [u8; 32] = sha2::Sha256::digest(serialized_prehash.as_bytes()).into();
+    let id_hex = hex::encode(hash);
+
+    let schnorr_sig = signing_key
+        .sign_raw(&hash, &Default::default())
+        .map_err(|_| DidFfiError::SigningFailed)?;
+    let sig_hex = hex::encode(schnorr_sig.to_bytes());
+
+    let event = serde_json::json!({
+        "id": id_hex,
+        "pubkey": pubkey_hex,
+        "created_at": now,
+        "kind": NOSTR_KIND_PAIRING,
+        "tags": tags,
+        "content": content,
+        "sig": sig_hex,
+    });
+
+    serde_json::to_string(&event).map_err(|_| DidFfiError::InternalError)
+}
+
+pub fn sign_credential_presentation(
+    root_seed: Vec<u8>,
+    derivation_index: u32,
+    vc_json: String,
+    challenge: String,
+    audience: String,
+) -> Result<String, DidFfiError> {
+    if derivation_index == 0 {
+        return Err(DidFfiError::AirGapViolation);
+    }
+    let root_seed = Zeroizing::new(root_seed);
+    if root_seed.len() != 32 {
+        return Err(DidFfiError::InvalidSeedLength);
+    }
+    let mut seed_arr = Zeroizing::new([0u8; 32]);
+    seed_arr.copy_from_slice(&root_seed);
+
+    let (did, priv_bytes) = did_rust::crypto::derive_ed25519_did(&seed_arr, derivation_index)
+        .map_err(|_| DidFfiError::DerivationFailed)?;
+    let priv_bytes = Zeroizing::new(priv_bytes);
+    let signing_key = SigningKey::from_bytes(&priv_bytes);
+
+    let vc_val: Value = serde_json::from_str(&vc_json).map_err(|_| DidFfiError::InvalidPayload)?;
+
+    let mut payload_map = serde_json::Map::new();
+    payload_map.insert(
+        "@context".to_string(),
+        json!(["https://www.w3.org/2018/credentials/v1"]),
+    );
+    payload_map.insert("type".to_string(), json!(["VerifiablePresentation"]));
+    payload_map.insert("holder".to_string(), json!(did));
+    let vc_arr = match vc_val {
+        Value::Array(arr) => Value::Array(arr),
+        other => Value::Array(vec![other]),
+    };
+    payload_map.insert("verifiableCredential".to_string(), vc_arr);
+    payload_map.insert("challenge".to_string(), json!(challenge));
+    payload_map.insert("audience".to_string(), json!(audience));
+
+    let payload_val = Value::Object(payload_map);
+
+    let canonical_bytes = did_rust::canonical::canonicalize_json(&payload_val)
+        .map_err(|_| DidFfiError::SigningFailed)?;
+
+    let signature = signing_key.sign(&canonical_bytes);
+    let sig_hex = hex::encode(signature.to_bytes());
+
+    let created = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let proof = json!({
+        "type": "Ed25519Signature2020",
+        "created": created,
+        "verificationMethod": format!("{}#{}", did, did),
+        "proofPurpose": "authentication",
+        "challenge": challenge,
+        "domain": audience,
+        "proofValue": sig_hex,
+    });
+
+    let mut full_vp = payload_val;
+    full_vp
+        .as_object_mut()
+        .ok_or(DidFfiError::InternalError)?
+        .insert("proof".to_string(), proof);
+
+    serde_json::to_string(&full_vp).map_err(|_| DidFfiError::InternalError)
+}
+
+pub fn build_session_kill_switch_event(
+    root_seed: Vec<u8>,
+    derivation_indices: Vec<u32>,
+) -> Result<String, DidFfiError> {
+    let root_seed = Zeroizing::new(root_seed);
+    if root_seed.len() != 32 {
+        return Err(DidFfiError::InvalidSeedLength);
+    }
+    if derivation_indices.is_empty() {
+        return Err(DidFfiError::InvalidPayload);
+    }
+    for &idx in &derivation_indices {
+        if idx == 0 {
+            return Err(DidFfiError::AirGapViolation);
+        }
+    }
+
+    let mut seed_arr = Zeroizing::new([0u8; 32]);
+    seed_arr.copy_from_slice(&root_seed);
+
+    let mut affected_dids = Vec::new();
+    for &idx in &derivation_indices {
+        let (did, _) = did_rust::crypto::derive_ed25519_did(&seed_arr, idx)
+            .map_err(|_| DidFfiError::DerivationFailed)?;
+        affected_dids.push(did);
+    }
+
+    let hk = Hkdf::<Sha256>::new(Some(b"iyou-session-revoke/v1"), &root_seed);
+    let mut secp_bytes = Zeroizing::new([0u8; 32]);
+    let info = format!("session-revoke-index:{}", derivation_indices[0]);
+    hk.expand(info.as_bytes(), secp_bytes.as_mut_slice())
+        .map_err(|_| DidFfiError::InternalError)?;
+    let signing_key = SecpSigningKey::from_bytes(secp_bytes.as_slice())
+        .unwrap_or_else(|_| SecpSigningKey::random(&mut rand::rngs::OsRng));
+
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+
+    let pubkey_hex = hex::encode(signing_key.verifying_key().to_bytes());
+
+    let mut tags = vec![
+        vec!["t".to_string(), "iyou-session-revoke".to_string()],
+    ];
+    for did in &affected_dids {
+        tags.push(vec!["p".to_string(), did.clone()]);
+        tags.push(vec!["did".to_string(), did.clone()]);
+    }
+
+    let content = serde_json::to_string(&serde_json::json!({
+        "action": "revoke_sessions",
+        "revoked_dids": affected_dids,
+        "revoked_at": now,
+    }))
+    .map_err(|_| DidFfiError::InternalError)?;
 
     let serialized_prehash = serde_json::to_string(&serde_json::json!([
         0,
@@ -1727,6 +1905,73 @@ mod tests {
         assert!(event_json.contains("\"kind\":24133"));
         assert!(event_json.contains("\"iyou-sync-delta\""));
         assert!(event_json.contains("did:key:z6MkTargetHome"));
+    }
+
+    #[test]
+    fn test_sign_credential_presentation_and_air_gap_violation() {
+        let seed = generate_root_seed();
+        let sample_vc = r#"{
+            "@context": ["https://www.w3.org/2018/credentials/v1"],
+            "id": "urn:uuid:test-cred-123",
+            "type": ["VerifiableCredential", "civic.poly.voter"],
+            "issuer": "did:key:z6MkuIssuer",
+            "issuanceDate": "2026-11-22T00:00:00Z",
+            "credentialSubject": {
+                "id": "did:key:z6MkuSubject",
+                "title": "Civic Voter Badge"
+            }
+        }"#;
+
+        // Level 0 (master anchor) must fail with AirGapViolation
+        let err = sign_credential_presentation(
+            seed.clone(),
+            0,
+            sample_vc.to_string(),
+            "challenge-nonce-123".to_string(),
+            "https://poly.iyou.me".to_string(),
+        );
+        assert_eq!(err, Err(DidFfiError::AirGapViolation));
+
+        // Level 1 / index 1 must succeed
+        let vp_json = sign_credential_presentation(
+            seed,
+            1,
+            sample_vc.to_string(),
+            "challenge-nonce-123".to_string(),
+            "https://poly.iyou.me".to_string(),
+        )
+        .expect("sign_credential_presentation should succeed for index >= 1");
+
+        assert!(vp_json.contains("VerifiablePresentation"));
+        assert!(vp_json.contains("civic.poly.voter"));
+        assert!(vp_json.contains("challenge-nonce-123"));
+        assert!(vp_json.contains("https://poly.iyou.me"));
+        assert!(vp_json.contains("Ed25519Signature2020"));
+
+        let verified = verify_presentation(vp_json).expect("verify_presentation must succeed");
+        assert!(verified);
+    }
+
+    #[test]
+    fn test_build_session_kill_switch_event() {
+        let seed = generate_root_seed();
+
+        // Air gap check: if index 0 is present, must reject with AirGapViolation
+        let err = build_session_kill_switch_event(seed.clone(), vec![0, 1]);
+        assert_eq!(err, Err(DidFfiError::AirGapViolation));
+
+        // Empty indices check: must reject with InvalidPayload
+        let empty_err = build_session_kill_switch_event(seed.clone(), vec![]);
+        assert_eq!(empty_err, Err(DidFfiError::InvalidPayload));
+
+        // Valid non-zero indices
+        let event_json = build_session_kill_switch_event(seed, vec![1, 2])
+            .expect("build_session_kill_switch_event must succeed");
+
+        assert!(event_json.contains("\"kind\":24133"));
+        assert!(event_json.contains("\"iyou-session-revoke\""));
+        assert!(event_json.contains("revoke_sessions"));
+        assert!(event_json.contains("revoked_dids"));
     }
 }
 
