@@ -76,6 +76,20 @@ public struct VaultDashboardView: View {
                 .environment(env)
                 .preferredColorScheme(.dark)
         }
+        .sheet(isPresented: Binding(
+            get: { env.state.isUnlocked && !env.state.hasCompletedGraceWindowSetup },
+            set: { isPresented in
+                if !isPresented && !env.state.hasCompletedGraceWindowSetup {
+                    Task {
+                        await env.handleIntent(.completeInitialGraceWindowSetup(env.state.graceWindow))
+                    }
+                }
+            }
+        )) {
+            FirstUseGraceWindowSheet()
+                .environment(env)
+                .preferredColorScheme(.dark)
+        }
         .alert("New Contextual Persona (L2)", isPresented: $isShowingNewPersonaAlert) {
             TextField("Label (e.g. Work, Gaming)", text: $newPersonaLabel)
             Button("Create") {
@@ -257,7 +271,6 @@ public struct VaultDashboardView: View {
             challengeSuccessBanner
             activeSignerCard
             personaSelectorSection
-            graceWindowSection
             actionButtonsSection(isTablet: true)
             statusAndErrorSection
         }
@@ -270,7 +283,6 @@ public struct VaultDashboardView: View {
             challengeSuccessBanner
             activeSignerCard
             personaSelectorSection
-            graceWindowSection
             actionButtonsSection(isTablet: false)
             statusAndErrorSection
         }
@@ -830,28 +842,6 @@ public struct VaultDashboardView: View {
                 }
                 .padding(.horizontal)
             }
-        }
-    }
-    
-    // MARK: - Grace Window Selector
-    
-    private var graceWindowSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("BIOMETRIC GRACE WINDOW")
-                .font(.caption2)
-                .fontWeight(.bold)
-                .foregroundStyle(EcosystemTheme.textMuted)
-                .padding(.horizontal)
-            
-            GraceWindowSelectorView(
-                selected: env.state.graceWindow,
-                onSelect: { newWindow in
-                    Task {
-                        await env.handleIntent(.setGraceWindow(newWindow))
-                    }
-                }
-            )
-            .padding(.horizontal)
         }
     }
     
@@ -1510,63 +1500,6 @@ private struct TabletMyContactQrPane: View {
                 .padding(.horizontal)
             }
             .padding(.bottom, 24)
-        }
-    }
-}
-
-// MARK: - Biometric Grace Window Segmented Selector
-
-private struct GraceWindowSelectorView: View {
-    let selected: GraceWindowDuration
-    let onSelect: (GraceWindowDuration) -> Void
-    @Namespace private var animation
-    
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 4) {
-                buttonsContent
-            }
-            VStack(spacing: 4) {
-                buttonsContent
-            }
-        }
-        .padding(4)
-        .background(EcosystemTheme.cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .stroke(EcosystemTheme.slate700.opacity(0.6), lineWidth: 1)
-        )
-    }
-    
-    @ViewBuilder
-    private var buttonsContent: some View {
-        ForEach(GraceWindowDuration.allCases, id: \.self) { duration in
-            let isSelected = duration == selected
-            Button {
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                    onSelect(duration)
-                }
-            } label: {
-                ZStack {
-                    if isSelected {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(Color.white)
-                            .matchedGeometryEffect(id: "selectedGracePill", in: animation)
-                            .shadow(color: Color.black.opacity(0.18), radius: 2, x: 0, y: 1)
-                    }
-                    
-                    Text(duration.displayName)
-                        .font(.system(size: 13, weight: isSelected ? .bold : .medium))
-                        .foregroundStyle(isSelected ? EcosystemTheme.background : EcosystemTheme.slate200)
-                        .frame(maxWidth: .infinity, minHeight: 38)
-                        .contentShape(Rectangle())
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Biometric Grace Window \(duration.displayName)")
-            .accessibilityHint("Sets the time enclave remains unlocked before zeroizing seed memory.")
-            .accessibilityValue(isSelected ? "Selected" : "Not selected")
         }
     }
 }

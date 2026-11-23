@@ -66,6 +66,7 @@ public struct EnclaveViewState: Sendable, Equatable {
     public var isDependentLeaf: Bool
     public var guardianDid: String?
     public var pendingDependentProposal: DependentProvisioningBundle?
+    public var hasCompletedGraceWindowSetup: Bool
     
     public init(
         status: EnclaveStatus = .booting,
@@ -88,7 +89,8 @@ public struct EnclaveViewState: Sendable, Equatable {
         isBackedUp: Bool = false,
         isDependentLeaf: Bool = false,
         guardianDid: String? = nil,
-        pendingDependentProposal: DependentProvisioningBundle? = nil
+        pendingDependentProposal: DependentProvisioningBundle? = nil,
+        hasCompletedGraceWindowSetup: Bool = false
     ) {
         if isUnlocked && status == .locked {
             self.status = .unlocked(expiresAt: nil)
@@ -114,6 +116,7 @@ public struct EnclaveViewState: Sendable, Equatable {
         self.isDependentLeaf = isDependentLeaf
         self.guardianDid = guardianDid
         self.pendingDependentProposal = pendingDependentProposal
+        self.hasCompletedGraceWindowSetup = hasCompletedGraceWindowSetup
     }
 }
 
@@ -145,6 +148,7 @@ public enum EnclaveIntent: Sendable, Equatable {
     case lockNow
     case lockImmediately
     case setGraceWindow(GraceWindowDuration)
+    case completeInitialGraceWindowSetup(GraceWindowDuration)
     case selectPersona(Persona)
     case handleScannedUri(String)
     case approveChallenge(AuthChallenge, Persona)

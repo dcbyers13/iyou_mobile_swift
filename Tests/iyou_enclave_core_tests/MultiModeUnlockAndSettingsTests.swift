@@ -163,6 +163,59 @@ struct MultiModeUnlockAndSettingsTests {
         #expect(results.count == 2)
         #expect(results[0].1 == .connected(latencyMs: 18.0))
     }
+
+    @Test("EnclavePreferencesStore & EnclaveStore: hasCompletedGraceWindowSetup defaults to false, updates grace window, and persists true once completed")
+    func testFirstUseGraceWindowSetupPersistence() async throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        let prefsFile = tempDir.appendingPathComponent("prefs.json")
+        let prefs = EnclavePreferencesStore(fileUrl: prefsFile)
+        
+        // 1. Initial state defaults to false
+        #expect(await prefs.loadCompletedGraceWindowSetup() == false)
+        
+        // 2. Direct save on preferences store persists true
+        try await prefs.saveCompletedGraceWindowSetup(true)
+        #expect(await prefs.loadCompletedGraceWindowSetup() == true)
+        
+        // Re-hydrate a fresh preferences instance pointing to the same file
+        let reloadedPrefs = EnclavePreferencesStore(fileUrl: prefsFile)
+        #expect(await reloadedPrefs.loadCompletedGraceWindowSetup() == true)
+        
+        // 3. Integration with EnclaveStore
+        let unconfiguredPrefsFile = tempDir.appendingPathComponent("unconfigured_prefs.json")
+        let storePrefs = EnclavePreferencesStore(fileUrl: unconfiguredPrefsFile)
+        let seedStore = MockMultiModeSeedStore()
+        let authenticator = MockBiometricAuthenticator()
+        let bridge = DeterministicMockDidRustBridge()
+        let idpClient = HandshakeMockIdpClient()
+        let personaCache = PersonaCacheStore(fileUrl: tempDir.appendingPathComponent("cache.json"))
+        let contactStore = ContactStore(fileUrl: tempDir.appendingPathComponent("contacts.json"))
+        let syncStore = HomeSyncOutboxStore(fileUrl: tempDir.appendingPathComponent("outbox.json"))
+        
+        let enclaveStore = EnclaveStore(
+            seedStore: seedStore,
+            authenticator: authenticator,
+            cryptoBridge: bridge,
+            idpClient: idpClient,
+            contactStore: contactStore,
+            personaCacheStore: personaCache,
+            preferencesStore: storePrefs,
+            homeSyncOutboxStore: syncStore
+        )
+        
+        await enclaveStore.bootstrap()
+        var state = await enclaveStore.getState()
+        #expect(state.hasCompletedGraceWindowSetup == false)
+        #expect(state.graceWindow == GraceWindowDuration.fiveMinutes)
+        
+        // Dispatch .completeInitialGraceWindowSetup(.fifteenMinutes)
+        await enclaveStore.dispatch(EnclaveIntent.completeInitialGraceWindowSetup(.fifteenMinutes))
+        state = await enclaveStore.getState()
+        #expect(state.hasCompletedGraceWindowSetup == true)
+        #expect(state.graceWindow == GraceWindowDuration.fifteenMinutes)
+        #expect(await storePrefs.loadCompletedGraceWindowSetup() == true)
+    }
 }
 
 /// Helper Mock SeedStore supporting multi-mode testing.

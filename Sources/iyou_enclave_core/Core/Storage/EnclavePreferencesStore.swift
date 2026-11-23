@@ -9,6 +9,8 @@ public protocol EnclavePreferencesStoreProtocol: Sendable {
     func saveBackedUp(_ backedUp: Bool) async throws
     func loadDependentLeafInfo() async -> (isDependent: Bool, guardianDid: String?)
     func saveDependentLeafInfo(isDependent: Bool, guardianDid: String?) async throws
+    func loadCompletedGraceWindowSetup() async -> Bool
+    func saveCompletedGraceWindowSetup(_ completed: Bool) async throws
 }
 
 public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
@@ -18,6 +20,7 @@ public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
     private var isBackedUp: Bool = false
     private var isDependentLeaf: Bool = false
     private var guardianDid: String? = nil
+    private var hasCompletedGraceWindowSetup: Bool = false
     
     public init(fileUrl: URL? = nil) {
         if let fileUrl {
@@ -37,6 +40,7 @@ public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
                 self.isBackedUp = model.isBackedUp ?? false
                 self.isDependentLeaf = model.isDependentLeaf ?? false
                 self.guardianDid = model.guardianDid
+                self.hasCompletedGraceWindowSetup = model.hasCompletedGraceWindowSetup ?? false
             }
         }
     }
@@ -78,6 +82,15 @@ public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
         try persist()
     }
     
+    public func loadCompletedGraceWindowSetup() -> Bool {
+        hasCompletedGraceWindowSetup
+    }
+    
+    public func saveCompletedGraceWindowSetup(_ completed: Bool) throws {
+        self.hasCompletedGraceWindowSetup = completed
+        try persist()
+    }
+    
     private func persist() throws {
         guard let fileUrl else { return }
         let parentDir = fileUrl.deletingLastPathComponent()
@@ -89,7 +102,8 @@ public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
             relayEndpoints: relayEndpoints.map(\.absoluteString),
             isBackedUp: isBackedUp,
             isDependentLeaf: isDependentLeaf,
-            guardianDid: guardianDid
+            guardianDid: guardianDid,
+            hasCompletedGraceWindowSetup: hasCompletedGraceWindowSetup
         )
         let data = try JSONEncoder().encode(model)
         try data.write(to: fileUrl, options: .atomic)
@@ -101,5 +115,6 @@ public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
         let isBackedUp: Bool?
         let isDependentLeaf: Bool?
         let guardianDid: String?
+        let hasCompletedGraceWindowSetup: Bool?
     }
 }

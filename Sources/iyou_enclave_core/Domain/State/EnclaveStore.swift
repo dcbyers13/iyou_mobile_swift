@@ -200,6 +200,17 @@ public actor EnclaveStore {
             if case .unlocked = internalState.status {
                 internalState.status = .unlocked(expiresAt: Date().addingTimeInterval(duration.seconds))
             }
+            internalState.hasCompletedGraceWindowSetup = true
+            try? await preferencesStore.saveCompletedGraceWindowSetup(true)
+            
+        case .completeInitialGraceWindowSetup(let duration):
+            await sessionManager.setGraceWindow(duration)
+            internalState.graceWindow = duration
+            if case .unlocked = internalState.status {
+                internalState.status = .unlocked(expiresAt: Date().addingTimeInterval(duration.seconds))
+            }
+            internalState.hasCompletedGraceWindowSetup = true
+            try? await preferencesStore.saveCompletedGraceWindowSetup(true)
             
         case .selectPersona(let persona):
             guard !internalState.isDependentLeaf else { return }
@@ -453,6 +464,7 @@ public actor EnclaveStore {
         let activeRelay = endpoints.first ?? relayUrl
         let backedUp = await preferencesStore.loadBackedUp()
         let (isDependent, guardianDid) = await preferencesStore.loadDependentLeafInfo()
+        let hasCompletedGraceSetup = await preferencesStore.loadCompletedGraceWindowSetup()
         
         internalState.unlockMode = unlockMode
         internalState.isSimpleMode = isSimple
@@ -461,6 +473,7 @@ public actor EnclaveStore {
         internalState.isBackedUp = backedUp
         internalState.isDependentLeaf = isDependent
         internalState.guardianDid = guardianDid
+        internalState.hasCompletedGraceWindowSetup = hasCompletedGraceSetup
         
         internalState.relayStatus = await relayProber.probe(relayUrl: activeRelay)
         
