@@ -54,6 +54,8 @@ public struct InboundContactProposal: Sendable, Equatable {
     public let level: Int
     public let version: Int
     public let rawUri: String
+    public let handle: String?
+    public let nip05: String?
     
     public init(
         did: String,
@@ -61,7 +63,9 @@ public struct InboundContactProposal: Sendable, Equatable {
         name: String,
         level: Int = 1,
         version: Int = 1,
-        rawUri: String
+        rawUri: String,
+        handle: String? = nil,
+        nip05: String? = nil
     ) {
         self.did = did
         self.nostrPubkeyHex = nostrPubkeyHex
@@ -69,6 +73,8 @@ public struct InboundContactProposal: Sendable, Equatable {
         self.level = level
         self.version = version
         self.rawUri = rawUri
+        self.handle = handle
+        self.nip05 = nip05
     }
 }
 
@@ -203,13 +209,17 @@ public struct DeepLinkRouter: Sendable {
                 let level = Int(levelStr) ?? 1
                 let verStr = components.queryItems?.first(where: { $0.name == "ver" })?.value ?? "1"
                 let ver = Int(verStr) ?? 1
+                let handle = components.queryItems?.first(where: { $0.name == "handle" })?.value
+                let nip05 = components.queryItems?.first(where: { $0.name == "nip05" })?.value
                 let proposal = InboundContactProposal(
                     did: did,
                     nostrPubkeyHex: pubkey,
                     name: name,
                     level: level,
                     version: ver,
-                    rawUri: url.absoluteString
+                    rawUri: url.absoluteString,
+                    handle: handle,
+                    nip05: nip05
                 )
                 return .contactAdd(proposal)
             }

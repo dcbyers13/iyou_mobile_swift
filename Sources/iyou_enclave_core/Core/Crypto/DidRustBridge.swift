@@ -58,6 +58,17 @@ public protocol DidRustBridgeProtocol: Sendable {
     ) throws -> PairedVaultManifestFfi
     func wrapSeedWithPassphrase(seed: [UInt8], passphrase: String) throws -> String
     func unwrapSeedWithPassphrase(wrappedJson: String, passphrase: String) throws -> [UInt8]
+    func signSyncDelta(
+        rootSeed: SecureSeedBuffer,
+        deviceDerivationIndex: UInt32,
+        payloadJson: String
+    ) throws -> SignedSyncDeltaFfi
+    func buildSyncDeltaRelayEvent(
+        rootSeed: SecureSeedBuffer,
+        deviceDerivationIndex: UInt32,
+        targetHomeDid: String,
+        signedDeltaJson: String
+    ) throws -> String
 }
 
 /// Deterministic mock bridge implementing `DidRustBridgeProtocol`.
@@ -293,5 +304,33 @@ public final class DeterministicMockDidRustBridge: DidRustBridgeProtocol {
             throw EnclaveError.pairingDecryptionFailed("Failed to unwrap seed")
         }
         return [UInt8](seedData)
+    }
+
+    public func signSyncDelta(
+        rootSeed: SecureSeedBuffer,
+        deviceDerivationIndex: UInt32,
+        payloadJson: String
+    ) throws -> SignedSyncDeltaFfi {
+        guard rootSeed.isValid else { throw EnclaveError.sessionLocked }
+        let seedBytes = try rootSeed.copyBytes()
+        let shortHex = seedBytes.prefix(4).map { String(format: "%02x", $0) }.joined()
+        return SignedSyncDeltaFfi(
+            deviceDid: "did:key:z6Mk\(shortHex)dev\(deviceDerivationIndex)",
+            payloadJson: payloadJson,
+            signatureB58: "mockSigB58\(shortHex)"
+        )
+    }
+
+    public func buildSyncDeltaRelayEvent(
+        rootSeed: SecureSeedBuffer,
+        deviceDerivationIndex: UInt32,
+        targetHomeDid: String,
+        signedDeltaJson: String
+    ) throws -> String {
+        guard rootSeed.isValid else { throw EnclaveError.sessionLocked }
+        let escaped = signedDeltaJson.replacingOccurrences(of: "\"", with: "\\\"")
+        return """
+        {"id":"mockSyncEventId","pubkey":"mockPubkey","created_at":1700000000,"kind":24133,"tags":[["t","iyou-sync-delta"],["p","\(targetHomeDid)"]],"content":"\(escaped)","sig":"mockSigHex"}
+        """
     }
 }

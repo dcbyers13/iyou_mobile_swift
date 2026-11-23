@@ -78,6 +78,23 @@ namespace did_rust_uniffi {
 
     [Throws=DidFfiError]
     bytes unwrap_seed_with_passphrase(string wrapped_json, string passphrase);
+
+    [Throws=DidFfiError]
+    SignedSyncDeltaFfi sign_sync_delta(bytes root_seed, u32 device_derivation_index, string payload_json);
+
+    [Throws=DidFfiError]
+    string build_sync_delta_relay_event(
+        bytes root_seed,
+        u32 device_derivation_index,
+        string target_home_did,
+        string signed_delta_json
+    );
+};
+
+dictionary SignedSyncDeltaFfi {
+    string device_did;
+    string payload_json;
+    string signature_b58;
 };
 
 dictionary PairingManifestPersonaFfi {
@@ -86,6 +103,8 @@ dictionary PairingManifestPersonaFfi {
     u32 level;
     u32 derivation_index;
     boolean active;
+    string? handle;
+    string? nip05;
 };
 
 dictionary PairedVaultManifestFfi {

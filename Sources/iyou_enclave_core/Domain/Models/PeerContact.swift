@@ -29,6 +29,8 @@ public struct PeerContact: Identifiable, Sendable, Equatable, Codable {
     public var revokedAt: Int64?
     public var createdAt: Int64
     public var updatedAt: Int64
+    public var handle: String?
+    public var nip05: String?
     
     public var isRevoked: Bool {
         revokedAt != nil
@@ -46,6 +48,8 @@ public struct PeerContact: Identifiable, Sendable, Equatable, Codable {
         case revokedAt = "revoked_at"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
+        case handle
+        case nip05
     }
     
     public init(
@@ -59,7 +63,9 @@ public struct PeerContact: Identifiable, Sendable, Equatable, Codable {
         nostrPubkeyHex: String? = nil,
         revokedAt: Int64? = nil,
         createdAt: Int64 = Int64(Date().timeIntervalSince1970),
-        updatedAt: Int64 = Int64(Date().timeIntervalSince1970)
+        updatedAt: Int64 = Int64(Date().timeIntervalSince1970),
+        handle: String? = nil,
+        nip05: String? = nil
     ) {
         self.peerId = peerId
         self.displayName = displayName
@@ -72,6 +78,8 @@ public struct PeerContact: Identifiable, Sendable, Equatable, Codable {
         self.revokedAt = revokedAt
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.handle = handle
+        self.nip05 = nip05
     }
 }
 

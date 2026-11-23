@@ -92,6 +92,16 @@ public struct EnclaveSettingsSheetView: View {
                     .environment(env)
                     .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
             }
+            .sheet(isPresented: Binding(
+                get: { env.state.pendingOfflineSyncUri != nil },
+                set: { if !$0 { Task { await env.handleIntent(.dismissOfflineSyncQr) } } }
+            )) {
+                if let uri = env.state.pendingOfflineSyncUri {
+                    OfflineSyncQrSheet(uri: uri)
+                        .environment(env)
+                        .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
+                }
+            }
             .alert("New Contextual Persona (L2)", isPresented: $showingNewPersonaAlert) {
                 TextField("Label (e.g. Work, Gaming)", text: $newPersonaNameInput)
                 Button("Create") {
@@ -679,47 +689,135 @@ public struct EnclaveSettingsSheetView: View {
         )
     }
     
-    // MARK: - Section 4: Desktop Pairing & Sync
+    // MARK: - Section 4: Desktop Pairing & Outbox Sync
     
     private var desktopPairingAndSyncSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
-                    .foregroundStyle(EcosystemTheme.enclaveAccentViolet)
-                Text("DESKTOP PAIRING & SYNC")
+                    .foregroundStyle(EcosystemTheme.accent(for: env.state.accentColor))
+                Text("DESKTOP PAIRING & OUTBOX SYNC")
                     .font(.caption2)
                     .fontWeight(.bold)
-                    .foregroundStyle(EcosystemTheme.slate300)
+                    .foregroundStyle(EcosystemTheme.textSecondary(for: env.state.themeMode))
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Desktop Pairing and Sync Section")
+            .accessibilityLabel("Desktop Pairing and Outbox Sync Section")
             
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Pending Sync Outbox")
                         .font(.subheadline)
                         .fontWeight(.semibold)
-                        .foregroundStyle(EcosystemTheme.textPrimary)
-                    Text("\(outboxCount) pending mutation(s) queued for iyou_home")
+                        .foregroundStyle(EcosystemTheme.textPrimary(for: env.state.themeMode))
+                    
+                    let count = env.state.outboxCount > 0 ? env.state.outboxCount : outboxCount
+                    Text("\(count) pending mutation(s) queued for iyou_home")
                         .font(.caption2)
-                        .foregroundStyle(EcosystemTheme.textSecondary)
+                        .foregroundStyle(EcosystemTheme.textSecondary(for: env.state.themeMode))
                 }
                 
                 Spacer()
                 
-                Text("\(outboxCount)")
+                let count = env.state.outboxCount > 0 ? env.state.outboxCount : outboxCount
+                Text("\(count)")
                     .font(.headline)
                     .fontWeight(.bold)
-                    .foregroundStyle(outboxCount > 0 ? EcosystemTheme.enclaveAmber : EcosystemTheme.enclaveEmerald)
+                    .foregroundStyle(count > 0 ? EcosystemTheme.enclaveAmber : EcosystemTheme.enclaveEmerald)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
-                    .background(EcosystemTheme.canvasBackground)
+                    .background(EcosystemTheme.subtleWell(for: env.state.themeMode))
                     .clipShape(Capsule())
             }
             .padding(10)
-            .background(EcosystemTheme.canvasBackground)
+            .background(EcosystemTheme.subtleWell(for: env.state.themeMode))
             .clipShape(RoundedRectangle(cornerRadius: 8))
             
+            // Sync status and timestamps
+            if let lastSynced = env.state.lastSyncedAt {
+                HStack(spacing: 6) {
+                    Image(systemName: "clock")
+                        .font(.caption2)
+                    Text("Last synced: \(lastSynced.formatted(date: .omitted, time: .standard))")
+                        .font(.caption2)
+                }
+                .foregroundStyle(EcosystemTheme.textSecondary(for: env.state.themeMode))
+            }
+            
+            let isRelayOffline: Bool = {
+                switch env.state.relayStatus {
+                case .offline: return true
+                default: return false
+                }
+            }()
+            
+            if isRelayOffline {
+                HStack(spacing: 6) {
+                    Image(systemName: "wifi.slash")
+                        .font(.caption2)
+                    Text("Relays unreachable (offline)")
+                        .font(.caption2)
+                        .fontWeight(.semibold)
+                }
+                .foregroundStyle(EcosystemTheme.enclaveRose)
+            }
+            
+            // Action 1: Sync Now Button
+            Button {
+                Task {
+                    await env.handleIntent(.flushHomeSyncOutbox)
+                    await refreshData()
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    if env.state.isSyncingOutbox {
+                        ProgressView()
+                            .tint(.white)
+                            .scaleEffect(0.8)
+                        Text("Syncing with Relays...")
+                            .fontWeight(.semibold)
+                    } else {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                        Text("Sync Now")
+                            .fontWeight(.semibold)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(12)
+                .background(EcosystemTheme.accent(for: env.state.accentColor))
+                .foregroundStyle(.white)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+            }
+            .disabled(env.state.isSyncingOutbox)
+            .accessibilityLabel("Sync Outbox Now")
+            
+            // Action 2: Show Offline Sync QR
+            let totalPending = max(env.state.outboxCount, outboxCount)
+            if totalPending > 0 {
+                Button {
+                    Task {
+                        await env.handleIntent(.generateOfflineSyncQr)
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "qrcode")
+                        Text("Show Offline Sync QR")
+                            .fontWeight(.semibold)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(12)
+                    .background(EcosystemTheme.subtleWell(for: env.state.themeMode))
+                    .foregroundStyle(EcosystemTheme.textPrimary(for: env.state.themeMode))
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10)
+                            .stroke(EcosystemTheme.cardBorder(for: env.state.themeMode), lineWidth: 1)
+                    )
+                }
+                .accessibilityLabel("Show Offline Sync QR")
+            }
+            
+            // Action 3: Pair with Desktop
             Button {
                 showingDesktopPairing = true
             } label: {
@@ -730,18 +828,22 @@ public struct EnclaveSettingsSheetView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(12)
-                .background(EcosystemTheme.enclaveAccentViolet)
-                .foregroundStyle(.white)
+                .background(EcosystemTheme.subtleWell(for: env.state.themeMode))
+                .foregroundStyle(EcosystemTheme.textSecondary(for: env.state.themeMode))
                 .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(EcosystemTheme.cardBorder(for: env.state.themeMode), lineWidth: 1)
+                )
             }
             .accessibilityLabel("Pair with iyou_home Desktop")
         }
         .padding()
-        .background(EcosystemTheme.cardBackground)
+        .background(EcosystemTheme.cardBackground(for: env.state.themeMode))
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .overlay(
             RoundedRectangle(cornerRadius: 14)
-                .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                .stroke(EcosystemTheme.cardBorder(for: env.state.themeMode), lineWidth: 1)
         )
     }
     

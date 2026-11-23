@@ -32,6 +32,7 @@
 		54CB1B668BCFFC29C020F289 /* VaultBackupMigrationSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAA6136C770C61F20A8814C0 /* VaultBackupMigrationSheet.swift */; };
 		55079891B988D5175ABB743A /* EnclaveSessionManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C34C12EDFF7E64036661D7F /* EnclaveSessionManagerTests.swift */; };
 		5B7ADAAC252D71CCA6013899 /* EnclaveSettingsSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA5DA02AC4F4E169C293DA80 /* EnclaveSettingsSheetView.swift */; };
+		5C6306B8B81F6104D0A1237E /* OfflineSyncQrSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = E24C1ACF74E41095AE92C6E2 /* OfflineSyncQrSheet.swift */; };
 		626A8EA6558C5F98224AD49C /* EnclaveAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F33A62CCA6E9E44A6DAD5DC /* EnclaveAppearance.swift */; };
 		651AA5CF4F3DA2C48DCD845F /* iyou_enclave_core.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 317FC0F681DCC06ABFF7622B /* iyou_enclave_core.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		66500E99B02DF40811738260 /* RelayProber.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1226FA3791FA7B27DFE376C /* RelayProber.swift */; };
@@ -66,6 +67,7 @@
 		B066CB4ED9458BD00E0624CF /* BiometricAuthenticator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9471E460C5CCA16D80FBBF42 /* BiometricAuthenticator.swift */; };
 		BA63CAA668749020E061A05C /* RedeemInviteUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2DEEE59A61435D6BD82D30E /* RedeemInviteUseCase.swift */; };
 		C412BACE045A2252EBA42332 /* DualModePairingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4CF293F96ABB259287AE299 /* DualModePairingTests.swift */; };
+		C4578865AEC71352BE8307DD /* HomeSyncFlushService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A048CDB315B33E6B2CB42DA /* HomeSyncFlushService.swift */; };
 		C60B970F8EC439669AAFE32A /* AppEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA6EA83C6BE91423D513362B /* AppEnvironment.swift */; };
 		CC5247D0FD77098237BD62FA /* EnclaveError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72B17C9F3C1AB016BC60D60F /* EnclaveError.swift */; };
 		CD339E76644BD8602D9C9BE2 /* ContactsListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9C47C8AD2EBB86998F4CAB /* ContactsListView.swift */; };
@@ -140,6 +142,7 @@
 		38119CD90520E7AFA2418143 /* DidRust.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = DidRust.xcframework; path = Frameworks/DidRust.xcframework; sourceTree = "<group>"; };
 		3E1C1A4D7969B746EDE5D189 /* PairingHandshakeService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingHandshakeService.swift; sourceTree = "<group>"; };
 		4819201F7AD95C0EDCDD0A80 /* SignChallengeUseCaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignChallengeUseCaseTests.swift; sourceTree = "<group>"; };
+		4A048CDB315B33E6B2CB42DA /* HomeSyncFlushService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeSyncFlushService.swift; sourceTree = "<group>"; };
 		50B39ACEDC113D38F4329717 /* DesktopPairingSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopPairingSheetView.swift; sourceTree = "<group>"; };
 		5511C9AA151C4E8CA06B6672 /* EnclaveMVI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnclaveMVI.swift; sourceTree = "<group>"; };
 		5671E7FF0BA76CD60C914F49 /* iyou_mobile_app.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = iyou_mobile_app.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -183,6 +186,7 @@
 		C8F99E658C1262D34FB52B31 /* Milestone4Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Milestone4Tests.swift; sourceTree = "<group>"; };
 		CAA6136C770C61F20A8814C0 /* VaultBackupMigrationSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultBackupMigrationSheet.swift; sourceTree = "<group>"; };
 		E06720F00A2315351BEE51B6 /* EcosystemTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EcosystemTheme.swift; sourceTree = "<group>"; };
+		E24C1ACF74E41095AE92C6E2 /* OfflineSyncQrSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineSyncQrSheet.swift; sourceTree = "<group>"; };
 		EA345F2C28B07EA2FA10EDAF /* ContactStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactStore.swift; sourceTree = "<group>"; };
 		EA5DA02AC4F4E169C293DA80 /* EnclaveSettingsSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnclaveSettingsSheetView.swift; sourceTree = "<group>"; };
 		EA8C1752EAD5DD223D3CBC92 /* PeerContact.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeerContact.swift; sourceTree = "<group>"; };
@@ -280,6 +284,7 @@
 		36EC5BBBE8D1D7870957749A /* Network */ = {
 			isa = PBXGroup;
 			children = (
+				4A048CDB315B33E6B2CB42DA /* HomeSyncFlushService.swift */,
 				C8409A2B9A2585FB6F9B9B98 /* IdpVerifyClient.swift */,
 				3E1C1A4D7969B746EDE5D189 /* PairingHandshakeService.swift */,
 				F1226FA3791FA7B27DFE376C /* RelayProber.swift */,
@@ -301,6 +306,7 @@
 				5E9C47C8AD2EBB86998F4CAB /* ContactsListView.swift */,
 				934B9204AAC07D3805229D1F /* FirstUseGraceWindowSheet.swift */,
 				AF44F7CC7F0C899EFB5370E9 /* MyContactQrSheet.swift */,
+				E24C1ACF74E41095AE92C6E2 /* OfflineSyncQrSheet.swift */,
 				6FACB11E4DE0B196F6CA9C95 /* ShareIdentityCardSheet.swift */,
 				ABA76371EFB7BDCBBC0CF308 /* VaultDashboardView.swift */,
 			);
@@ -667,6 +673,7 @@
 				F6E069C94D3AB8E213D21889 /* KeychainSeedStore.swift in Sources */,
 				40B1760A28652DFAD1DF94D6 /* LocalBiometricAuthenticator.swift in Sources */,
 				449FE77FA84D387A867B54B3 /* MyContactQrSheet.swift in Sources */,
+				5C6306B8B81F6104D0A1237E /* OfflineSyncQrSheet.swift in Sources */,
 				0D5BA94104C8BF74A5BCA31E /* QRCodeView.swift in Sources */,
 				795367817263CD221F66D32B /* QRScannerSheetView.swift in Sources */,
 				44FB6FE248061143A34DAB17 /* ShareIdentityCardSheet.swift in Sources */,
@@ -694,6 +701,7 @@
 				0F3AF4A427D0A561B75C63A8 /* EnclaveSessionManager.swift in Sources */,
 				D01817D39D21A23E05CFA36F /* EnclaveStore.swift in Sources */,
 				A2E502B4AB30FC9226E5B453 /* EnclaveUnlockMode.swift in Sources */,
+				C4578865AEC71352BE8307DD /* HomeSyncFlushService.swift in Sources */,
 				E22800FD16000C1199115271 /* HomeSyncOutboxStore.swift in Sources */,
 				16F5CE262D9D2996A624D67F /* IdpVerifyClient.swift in Sources */,
 				701628D414CA4B9E85234519 /* LiveDidRustBridge.swift in Sources */,

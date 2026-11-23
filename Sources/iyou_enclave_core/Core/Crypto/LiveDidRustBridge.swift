@@ -343,4 +343,46 @@ public final class LiveDidRustBridge: DidRustBridgeProtocol, @unchecked Sendable
             throw EnclaveError.cryptoBridgeFailed(error.localizedDescription)
         }
     }
+
+    public func signSyncDelta(
+        rootSeed: SecureSeedBuffer,
+        deviceDerivationIndex: UInt32,
+        payloadJson: String
+    ) throws -> SignedSyncDeltaFfi {
+        guard rootSeed.isValid else { throw EnclaveError.sessionLocked }
+        let seedBytes = try rootSeed.copyBytes()
+        do {
+            return try iyou_enclave_core.signSyncDelta(
+                rootSeed: Data(seedBytes),
+                deviceDerivationIndex: deviceDerivationIndex,
+                payloadJson: payloadJson
+            )
+        } catch let err as DidFfiError {
+            throw EnclaveError.cryptoBridgeFailed("Sign sync delta error: \(err)")
+        } catch {
+            throw EnclaveError.cryptoBridgeFailed(error.localizedDescription)
+        }
+    }
+
+    public func buildSyncDeltaRelayEvent(
+        rootSeed: SecureSeedBuffer,
+        deviceDerivationIndex: UInt32,
+        targetHomeDid: String,
+        signedDeltaJson: String
+    ) throws -> String {
+        guard rootSeed.isValid else { throw EnclaveError.sessionLocked }
+        let seedBytes = try rootSeed.copyBytes()
+        do {
+            return try iyou_enclave_core.buildSyncDeltaRelayEvent(
+                rootSeed: Data(seedBytes),
+                deviceDerivationIndex: deviceDerivationIndex,
+                targetHomeDid: targetHomeDid,
+                signedDeltaJson: signedDeltaJson
+            )
+        } catch let err as DidFfiError {
+            throw EnclaveError.cryptoBridgeFailed("Build sync event error: \(err)")
+        } catch {
+            throw EnclaveError.cryptoBridgeFailed(error.localizedDescription)
+        }
+    }
 }

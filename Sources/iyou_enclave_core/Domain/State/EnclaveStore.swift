@@ -18,6 +18,7 @@ public actor EnclaveStore {
     public nonisolated let relayProber: RelayProberProtocol
     public nonisolated let preferencesStore: EnclavePreferencesStoreProtocol
     public nonisolated let homeSyncOutboxStore: HomeSyncOutboxStoreProtocol
+    public nonisolated let homeSyncFlushService: HomeSyncFlushServiceProtocol
     public nonisolated let relayUrl: URL
     
     public init(
@@ -32,6 +33,7 @@ public actor EnclaveStore {
         relayProber: RelayProberProtocol = LiveRelayProber(),
         preferencesStore: EnclavePreferencesStoreProtocol = EnclavePreferencesStore(),
         homeSyncOutboxStore: HomeSyncOutboxStoreProtocol = HomeSyncOutboxStore(),
+        homeSyncFlushService: HomeSyncFlushServiceProtocol? = nil,
         relayUrl: URL = URL(string: "wss://relay.iyou.me")!
     ) {
         self.sessionManager = sessionManager
@@ -45,6 +47,11 @@ public actor EnclaveStore {
         self.relayProber = relayProber
         self.preferencesStore = preferencesStore
         self.homeSyncOutboxStore = homeSyncOutboxStore
+        self.homeSyncFlushService = homeSyncFlushService ?? HomeSyncFlushService(
+            outboxStore: homeSyncOutboxStore,
+            cryptoBridge: cryptoBridge,
+            sessionManager: sessionManager
+        )
         self.relayUrl = relayUrl
         
         self.signChallengeUseCase = SignChallengeUseCase(
@@ -365,14 +372,22 @@ public actor EnclaveStore {
                 try await personaCacheStore.saveCachedPersonas(internalState.availablePersonas)
                 
                 // Enqueue sync item for iyou_home
-                let syncPayload = """
-                {"derivation_index":\(newPersona.index),"label":"\(newPersona.label)","did":"\(newPersona.didKey)","level":\(newPersona.level)}
-                """
+                var personaSyncDict: [String: Any] = [
+                    "derivation_index": newPersona.index,
+                    "label": newPersona.label,
+                    "did": newPersona.didKey,
+                    "level": newPersona.level
+                ]
+                if let h = newPersona.handle { personaSyncDict["handle"] = h }
+                if let n = newPersona.nip05 { personaSyncDict["nip05"] = n }
+                let personaSyncData = try JSONSerialization.data(withJSONObject: personaSyncDict, options: [.sortedKeys])
+                let syncPayload = String(data: personaSyncData, encoding: .utf8) ?? "{}"
                 let syncItem = PendingSyncItem(
                     kind: .personaUpdate,
                     payloadJson: syncPayload
                 )
                 try? await homeSyncOutboxStore.enqueueItem(syncItem)
+                internalState.outboxCount = (await homeSyncOutboxStore.listPendingItems()).count
                 
                 internalState.statusMessage = "Created \(finalLabel)"
                 internalState.error = nil
@@ -393,18 +408,28 @@ public actor EnclaveStore {
                     badge: nil,
                     isMutual: false,
                     nostrPubkeyHex: proposal.nostrPubkeyHex,
-                    revokedAt: nil
+                    revokedAt: nil,
+                    handle: proposal.handle,
+                    nip05: proposal.nip05
                 )
                 try await contactStore.addContact(newContact)
                 
-                let syncPayload = """
-                {"peer_id":"\(newContact.peerId)","display_name":"\(newContact.displayName)","trust_level":"Level1","nostr_pubkey_hex":"\(proposal.nostrPubkeyHex ?? "")"}
-                """
+                var contactSyncDict: [String: Any] = [
+                    "peer_id": newContact.peerId,
+                    "display_name": newContact.displayName,
+                    "trust_level": "Level1",
+                    "nostr_pubkey_hex": proposal.nostrPubkeyHex ?? ""
+                ]
+                if let h = proposal.handle { contactSyncDict["handle"] = h }
+                if let n = proposal.nip05 { contactSyncDict["nip05"] = n }
+                let contactSyncData = try JSONSerialization.data(withJSONObject: contactSyncDict, options: [.sortedKeys])
+                let syncPayload = String(data: contactSyncData, encoding: .utf8) ?? "{}"
                 let syncItem = PendingSyncItem(
                     kind: .contactUpsert,
                     payloadJson: syncPayload
                 )
                 try? await homeSyncOutboxStore.enqueueItem(syncItem)
+                internalState.outboxCount = (await homeSyncOutboxStore.listPendingItems()).count
                 
                 internalState.pendingContactProposal = nil
                 internalState.statusMessage = "Added \(proposal.name) as Level 1 Peer"
@@ -444,6 +469,7 @@ public actor EnclaveStore {
                     payloadJson: syncPayload
                 )
                 try? await homeSyncOutboxStore.enqueueItem(syncItem)
+                internalState.outboxCount = (await homeSyncOutboxStore.listPendingItems()).count
                 
                 internalState.pendingDisclosureCard = nil
                 internalState.statusMessage = "Claimed \(verified.trustTier) Identity Card"
@@ -481,6 +507,38 @@ public actor EnclaveStore {
         case .markVaultBackedUp:
             internalState.isBackedUp = true
             try? await preferencesStore.saveBackedUp(true)
+
+        case .flushHomeSyncOutbox:
+            internalState.isSyncingOutbox = true
+            do {
+                let targetHome = internalState.guardianDid ?? ""
+                let result = try await homeSyncFlushService.flush(
+                    relayEndpoints: internalState.relayEndpoints,
+                    targetHomeDid: targetHome,
+                    timeoutSeconds: 4.0
+                )
+                internalState.isSyncingOutbox = false
+                internalState.lastSyncedAt = Date()
+                internalState.statusMessage = result.message
+                let pending = await homeSyncOutboxStore.listPendingItems()
+                internalState.outboxCount = pending.count
+            } catch {
+                internalState.isSyncingOutbox = false
+                internalState.statusMessage = "Sync failed: \(error.localizedDescription)"
+            }
+
+        case .generateOfflineSyncQr:
+            do {
+                let targetHome = internalState.guardianDid ?? ""
+                let uri = try await homeSyncFlushService.buildOfflineSyncQrUri(targetHomeDid: targetHome)
+                internalState.pendingOfflineSyncUri = uri
+                internalState.statusMessage = "Offline Sync QR Generated"
+            } catch {
+                internalState.error = .cryptoBridgeFailed(error.localizedDescription)
+            }
+
+        case .dismissOfflineSyncQr:
+            internalState.pendingOfflineSyncUri = nil
         }
     }
     
@@ -507,6 +565,8 @@ public actor EnclaveStore {
         internalState.themeMode = themeMode
         internalState.accentColor = accentColor
         internalState.backgroundImageURL = bgUrl
+        let pendingItems = await homeSyncOutboxStore.listPendingItems()
+        internalState.outboxCount = pendingItems.count
         
         internalState.relayStatus = await relayProber.probe(relayUrl: activeRelay)
         
@@ -615,7 +675,14 @@ public actor EnclaveStore {
                 guard p.derivationIndex > 0 else { continue } // Strictly exclude Level 0
                 if let derived = try? cryptoBridge.derivePersona(rootSeed: buffer, index: p.derivationIndex) {
                     let label = !p.name.isEmpty ? p.name : derived.label
-                    personasToCache.append(Persona(level: derived.level, index: derived.index, didKey: derived.didKey, label: label))
+                    personasToCache.append(Persona(
+                        level: derived.level,
+                        index: derived.index,
+                        didKey: derived.didKey,
+                        label: label,
+                        handle: p.handle,
+                        nip05: p.nip05
+                    ))
                 }
             }
             if !personasToCache.isEmpty {
@@ -648,7 +715,16 @@ public actor EnclaveStore {
         let l1Base = try cryptoBridge.derivePersona(rootSeed: seed, index: 1)
         let customL1 = cached.first(where: { $0.didKey == l1Base.didKey || $0.index == 1 })
         let l1Label: String = customL1?.label ?? l1Base.label
-        let l1 = Persona(level: l1Base.level, index: l1Base.index, didKey: l1Base.didKey, label: l1Label)
+        let l1Handle: String? = customL1?.handle
+        let l1Nip05: String? = customL1?.nip05
+        let l1 = Persona(
+            level: l1Base.level,
+            index: l1Base.index,
+            didKey: l1Base.didKey,
+            label: l1Label,
+            handle: l1Handle,
+            nip05: l1Nip05
+        )
         
         var personas: [Persona] = [l1]
         
@@ -657,7 +733,14 @@ public actor EnclaveStore {
         if !extraCached.isEmpty {
             for cp in extraCached {
                 if let derived = try? cryptoBridge.derivePersona(rootSeed: seed, index: cp.index) {
-                    personas.append(Persona(level: derived.level, index: derived.index, didKey: derived.didKey, label: cp.label))
+                    personas.append(Persona(
+                        level: derived.level,
+                        index: derived.index,
+                        didKey: derived.didKey,
+                        label: cp.label,
+                        handle: cp.handle,
+                        nip05: cp.nip05
+                    ))
                 }
             }
         } else {

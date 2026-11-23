@@ -138,6 +138,16 @@ public struct VaultDashboardView: View {
                     .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
             }
         }
+        .sheet(isPresented: Binding(
+            get: { env.state.pendingOfflineSyncUri != nil },
+            set: { if !$0 { Task { await env.handleIntent(.dismissOfflineSyncQr) } } }
+        )) {
+            if let uri = env.state.pendingOfflineSyncUri {
+                OfflineSyncQrSheet(uri: uri)
+                    .environment(env)
+                    .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
+            }
+        }
         .alert("Unlock Enclave", isPresented: $isShowingUnlockPinPrompt) {
             SecureField("PIN / Passphrase", text: $unlockPinInput)
             Button("Unlock") {
@@ -740,9 +750,17 @@ public struct VaultDashboardView: View {
                     .fontWeight(.bold)
                     .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
                 Spacer()
-                Text(env.state.activePersona.label)
-                    .font(.caption2)
-                    .foregroundStyle(EcosystemTheme.textSecondary)
+                HStack(spacing: 6) {
+                    Text(env.state.activePersona.label)
+                        .font(.caption2)
+                        .foregroundStyle(EcosystemTheme.textSecondary)
+                    if let handle = env.state.activePersona.handle, !handle.isEmpty {
+                        Text("@\(handle.hasPrefix("@") ? String(handle.dropFirst()) : handle)")
+                            .font(.caption2)
+                            .fontWeight(.bold)
+                            .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                    }
+                }
             }
             
             Text(env.state.activePersona.didKey)
@@ -792,9 +810,17 @@ public struct VaultDashboardView: View {
                 } label: {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(persona.label)
-                                .font(.subheadline)
-                                .foregroundStyle(EcosystemTheme.textPrimary)
+                            HStack(spacing: 6) {
+                                Text(persona.label)
+                                    .font(.subheadline)
+                                    .foregroundStyle(EcosystemTheme.textPrimary)
+                                if let handle = persona.handle, !handle.isEmpty {
+                                    Text("@\(handle.hasPrefix("@") ? String(handle.dropFirst()) : handle)")
+                                        .font(.caption)
+                                        .fontWeight(.bold)
+                                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                                }
+                            }
                             Text(persona.didKey.prefix(22) + "...")
                                 .font(.caption2)
                                 .foregroundStyle(EcosystemTheme.textMuted)
@@ -1081,11 +1107,20 @@ public struct VaultDashboardView: View {
                 .foregroundStyle(persona.id == env.state.activePersona.id ? EcosystemTheme.enclaveAccentBlue : EcosystemTheme.textSecondary.opacity(0.7))
 
             // Display Label
-            Text(persona.label)
-                .font(.title2)
-                .fontWeight(.bold)
-                .foregroundStyle(EcosystemTheme.textPrimary)
-                .lineLimit(1)
+            VStack(spacing: 2) {
+                Text(persona.label)
+                    .font(.title2)
+                    .fontWeight(.bold)
+                    .foregroundStyle(EcosystemTheme.textPrimary)
+                    .lineLimit(1)
+                
+                if let handle = persona.handle, !handle.isEmpty {
+                    Text("@\(handle.hasPrefix("@") ? String(handle.dropFirst()) : handle)")
+                        .font(.subheadline)
+                        .fontWeight(.bold)
+                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                }
+            }
 
             // Enclave Status
             Text(env.state.isUnlocked ? "Hardware Enclave Unlocked" : "Hardware Enclave Locked")

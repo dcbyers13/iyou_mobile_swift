@@ -22,6 +22,8 @@ public struct PersonaCacheItem: Codable, Sendable, Equatable {
     public let nostrPubkeyHex: String?
     public let isDependentLeaf: Bool
     public let active: Bool
+    public let handle: String?
+    public let nip05: String?
     
     enum CodingKeys: String, CodingKey {
         case profileId = "profile_id"
@@ -32,6 +34,8 @@ public struct PersonaCacheItem: Codable, Sendable, Equatable {
         case nostrPubkeyHex = "nostr_pubkey_hex"
         case isDependentLeaf = "is_dependent_leaf"
         case active
+        case handle
+        case nip05
     }
     
     public init(
@@ -42,7 +46,9 @@ public struct PersonaCacheItem: Codable, Sendable, Equatable {
         didKey: String,
         nostrPubkeyHex: String? = nil,
         isDependentLeaf: Bool = false,
-        active: Bool = false
+        active: Bool = false,
+        handle: String? = nil,
+        nip05: String? = nil
     ) {
         self.profileId = profileId
         self.name = name
@@ -52,6 +58,8 @@ public struct PersonaCacheItem: Codable, Sendable, Equatable {
         self.nostrPubkeyHex = nostrPubkeyHex
         self.isDependentLeaf = isDependentLeaf
         self.active = active
+        self.handle = handle
+        self.nip05 = nip05
     }
 }
 
@@ -95,7 +103,9 @@ public actor PersonaCacheStore: PersonaCacheStoreProtocol {
                     label: item.name,
                     nostrPubkeyHex: item.nostrPubkeyHex,
                     isDependentLeaf: item.isDependentLeaf,
-                    active: item.active
+                    active: item.active,
+                    handle: item.handle,
+                    nip05: item.nip05
                 )
             }
         }
@@ -110,7 +120,9 @@ public actor PersonaCacheStore: PersonaCacheStoreProtocol {
                     label: item.name,
                     nostrPubkeyHex: item.nostrPubkeyHex,
                     isDependentLeaf: item.isDependentLeaf,
-                    active: item.active
+                    active: item.active,
+                    handle: item.handle,
+                    nip05: item.nip05
                 )
             }
         }
@@ -135,7 +147,9 @@ public actor PersonaCacheStore: PersonaCacheStoreProtocol {
                 didKey: p.didKey,
                 nostrPubkeyHex: p.nostrPubkeyHex,
                 isDependentLeaf: p.isDependentLeaf,
-                active: p.active
+                active: p.active,
+                handle: p.handle,
+                nip05: p.nip05
             )
         }
         let payload = CachedPersonasPayload(cachedPersonas: items)

@@ -309,6 +309,117 @@ struct MultiModeUnlockAndSettingsTests {
         #expect(state.backgroundImageURL == nil)
         #expect(state.statusMessage == "Wallpaper Cleared")
     }
+
+    @Test("Universal Handles (RFC-006), signSyncDelta Ed25519 signature generation & HomeSyncFlushService lifecycle")
+    func testUniversalHandleAndSignedSyncFlush() async throws {
+        // 1. DeepLinkRouter parsing handle and nip05
+        let router = DeepLinkRouter()
+        let contactUri = "iyoucontact://add?did=did:key:z6MkpAlice123&name=Alice&pubkey=abcdef0123456789&handle=alice123&nip05=alice%40iyou.me&level=1&ver=1"
+        let parsed = try router.parse(url: URL(string: contactUri)!)
+        guard case .contactAdd(let proposal) = parsed else {
+            Issue.record("Expected .contactAdd route")
+            return
+        }
+        #expect(proposal.did == "did:key:z6MkpAlice123")
+        #expect(proposal.name == "Alice")
+        #expect(proposal.handle == "alice123")
+        #expect(proposal.nip05 == "alice@iyou.me")
+        #expect(proposal.nostrPubkeyHex == "abcdef0123456789")
+
+        // 2. Persona and PersonaCacheStore handle / nip05 persistence
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let cacheFile = tempDir.appendingPathComponent("persona_cache.json")
+        let cacheStore = PersonaCacheStore(fileUrl: cacheFile)
+        let samplePersona = Persona(
+            level: 1,
+            index: 1,
+            didKey: "did:key:z6MkpBob",
+            label: "Bob",
+            nostrPubkeyHex: "11223344",
+            isDependentLeaf: false,
+            active: true,
+            handle: "bob_secure",
+            nip05: "bob@iyou.me"
+        )
+        try await cacheStore.saveCachedPersonas([samplePersona])
+        let reloadedPersonas = try await cacheStore.loadCachedPersonas()
+        #expect(reloadedPersonas.count == 1)
+        #expect(reloadedPersonas.first?.handle == "bob_secure")
+        #expect(reloadedPersonas.first?.nip05 == "bob@iyou.me")
+
+        // 3. LiveDidRustBridge signSyncDelta and buildSyncDeltaRelayEvent
+        let bridge = LiveDidRustBridge()
+        let rootBytes: [UInt8] = (0..<32).map { UInt8(($0 * 7 + 3) % 256) }
+        let seedBuffer = SecureSeedBuffer(bytes: rootBytes)
+
+        let payloadJson = "{\"kind\":\"persona_update\",\"label\":\"Gaming\",\"derivation_index\":2}"
+        let signedDelta = try bridge.signSyncDelta(
+            rootSeed: seedBuffer,
+            deviceDerivationIndex: 1,
+            payloadJson: payloadJson
+        )
+        #expect(signedDelta.deviceDid.starts_with_did_key)
+        #expect(signedDelta.payloadJson == payloadJson)
+        #expect(!signedDelta.signatureB58.isEmpty)
+
+        let signedDeltaJson = "{\"device_did\":\"\(signedDelta.deviceDid)\",\"payload_json\":\"\(signedDelta.payloadJson)\",\"signature_b58\":\"\(signedDelta.signatureB58)\"}"
+        let nostrEvent = try bridge.buildSyncDeltaRelayEvent(
+            rootSeed: seedBuffer,
+            deviceDerivationIndex: 1,
+            targetHomeDid: "did:key:z6MkTargetHomeDesktop",
+            signedDeltaJson: signedDeltaJson
+        )
+        #expect(nostrEvent.contains("\"kind\":24133"))
+        #expect(nostrEvent.contains("iyou-sync-delta"))
+        #expect(nostrEvent.contains("did:key:z6MkTargetHomeDesktop"))
+
+        // 4. HomeSyncFlushService queue drain and offline QR bundle
+        let outboxFile = tempDir.appendingPathComponent("sync_outbox.json")
+        let outboxStore = HomeSyncOutboxStore(fileUrl: outboxFile)
+        let sessionManager = EnclaveSessionManager(defaultGraceWindow: .fiveMinutes)
+        let mockSeedStore = MockMultiModeSeedStore()
+        try await mockSeedStore.saveSeed(seedBuffer)
+        let mockAuth = MockBiometricAuthenticator()
+        try await sessionManager.unlock(with: mockSeedStore, authenticator: mockAuth)
+
+        let flushService = HomeSyncFlushService(
+            outboxStore: outboxStore,
+            cryptoBridge: bridge,
+            sessionManager: sessionManager
+        )
+
+        // Enqueue 2 pending mutations
+        let item1 = PendingSyncItem(kind: .personaUpdate, payloadJson: "{\"derivation_index\":2,\"label\":\"Work\"}")
+        let item2 = PendingSyncItem(kind: .contactUpsert, payloadJson: "{\"peer_id\":\"did:key:z6MkPeerAlice\",\"display_name\":\"Alice\"}")
+        try await outboxStore.enqueueItem(item1)
+        try await outboxStore.enqueueItem(item2)
+
+        #expect((await outboxStore.listPendingItems()).count == 2)
+
+        // Generate offline QR URI
+        let offlineUri = try await flushService.buildOfflineSyncQrUri(targetHomeDid: "did:key:z6MkTargetHomeDesktop")
+        #expect(offlineUri.hasPrefix("iyouhome://sync?delta="))
+        let base64Part = String(offlineUri.dropFirst("iyouhome://sync?delta=".count))
+        #expect(!base64Part.isEmpty)
+
+        // Restore padding and verify JSON bundle
+        var padded = base64Part.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        while padded.count % 4 != 0 { padded.append("=") }
+        let bundleData = Data(base64Encoded: padded)!
+        let jsonArray = try JSONSerialization.jsonObject(with: bundleData) as! [[String: Any]]
+        #expect(jsonArray.count == 2)
+        #expect(jsonArray[0]["signature_b58"] != nil)
+        #expect(jsonArray[1]["signature_b58"] != nil)
+    }
+}
+
+private extension String {
+    var starts_with_did_key: Bool {
+        hasPrefix("did:key:z6Mk")
+    }
 }
 
 /// Helper Mock SeedStore supporting multi-mode testing.

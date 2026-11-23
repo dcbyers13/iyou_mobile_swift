@@ -28,8 +28,17 @@ public struct MyContactQrSheet: View {
         let p = activeSelectedPersona
         let didEncoded = p.didKey.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? p.didKey
         let nameEncoded = p.label.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? p.label
-        // Level 1 or 2
-        return "iyoucontact://add?did=\(didEncoded)&name=\(nameEncoded)&level=\(p.level)&ver=1"
+        var uri = "iyoucontact://add?did=\(didEncoded)&name=\(nameEncoded)&level=\(p.level)&ver=1"
+        if let pubkey = p.nostrPubkeyHex {
+            uri += "&pubkey=\(pubkey)"
+        }
+        if let handle = p.handle, let handleEncoded = handle.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
+            uri += "&handle=\(handleEncoded)"
+        }
+        if let nip05 = p.nip05, let nip05Encoded = nip05.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
+            uri += "&nip05=\(nip05Encoded)"
+        }
+        return uri
     }
     
     public var body: some View {
@@ -82,6 +91,19 @@ public struct MyContactQrSheet: View {
                                 .font(.headline)
                                 .fontWeight(.bold)
                                 .foregroundStyle(EcosystemTheme.textPrimary)
+                            
+                            if let handle = activeSelectedPersona.handle, !handle.isEmpty {
+                                Text("@\(handle.hasPrefix("@") ? String(handle.dropFirst()) : handle)")
+                                    .font(.subheadline)
+                                    .fontWeight(.bold)
+                                    .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                            }
+                            
+                            if let nip05 = activeSelectedPersona.nip05, !nip05.isEmpty {
+                                Text(nip05)
+                                    .font(.caption2)
+                                    .foregroundStyle(EcosystemTheme.textSecondary)
+                            }
                             
                             Text("Level \(activeSelectedPersona.level) · Public Peer Anchor")
                                 .font(.caption)

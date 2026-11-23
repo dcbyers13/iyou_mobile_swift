@@ -15,6 +15,8 @@ public struct Persona: Identifiable, Sendable, Equatable, Codable, Hashable {
     public let nostrPubkeyHex: String?
     public let isDependentLeaf: Bool
     public let active: Bool
+    public let handle: String?
+    public let nip05: String?
     
     public var isRootAnchor: Bool {
         level == 0 || index == 0
@@ -32,6 +34,8 @@ public struct Persona: Identifiable, Sendable, Equatable, Codable, Hashable {
         case nostrPubkeyHex
         case isDependentLeaf
         case active
+        case handle
+        case nip05
     }
     
     public init(
@@ -41,7 +45,9 @@ public struct Persona: Identifiable, Sendable, Equatable, Codable, Hashable {
         label: String,
         nostrPubkeyHex: String? = nil,
         isDependentLeaf: Bool = false,
-        active: Bool = false
+        active: Bool = false,
+        handle: String? = nil,
+        nip05: String? = nil
     ) {
         self.level = level
         self.index = index
@@ -50,6 +56,8 @@ public struct Persona: Identifiable, Sendable, Equatable, Codable, Hashable {
         self.nostrPubkeyHex = nostrPubkeyHex
         self.isDependentLeaf = isDependentLeaf
         self.active = active
+        self.handle = handle
+        self.nip05 = nip05
     }
     
     public init(from decoder: Decoder) throws {
@@ -61,5 +69,7 @@ public struct Persona: Identifiable, Sendable, Equatable, Codable, Hashable {
         nostrPubkeyHex = try container.decodeIfPresent(String.self, forKey: .nostrPubkeyHex)
         isDependentLeaf = try container.decodeIfPresent(Bool.self, forKey: .isDependentLeaf) ?? false
         active = try container.decodeIfPresent(Bool.self, forKey: .active) ?? false
+        handle = try container.decodeIfPresent(String.self, forKey: .handle)
+        nip05 = try container.decodeIfPresent(String.self, forKey: .nip05)
     }
 }

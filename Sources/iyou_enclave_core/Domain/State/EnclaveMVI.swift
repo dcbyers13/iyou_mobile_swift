@@ -70,6 +70,10 @@ public struct EnclaveViewState: Sendable, Equatable {
     public var themeMode: EnclaveThemeMode
     public var accentColor: EnclaveAccentColor
     public var backgroundImageURL: URL?
+    public var isSyncingOutbox: Bool
+    public var lastSyncedAt: Date?
+    public var pendingOfflineSyncUri: String?
+    public var outboxCount: Int
     
     public init(
         status: EnclaveStatus = .booting,
@@ -96,7 +100,11 @@ public struct EnclaveViewState: Sendable, Equatable {
         hasCompletedGraceWindowSetup: Bool = false,
         themeMode: EnclaveThemeMode = .obsidianDark,
         accentColor: EnclaveAccentColor = .violet,
-        backgroundImageURL: URL? = nil
+        backgroundImageURL: URL? = nil,
+        isSyncingOutbox: Bool = false,
+        lastSyncedAt: Date? = nil,
+        pendingOfflineSyncUri: String? = nil,
+        outboxCount: Int = 0
     ) {
         if isUnlocked && status == .locked {
             self.status = .unlocked(expiresAt: nil)
@@ -126,6 +134,10 @@ public struct EnclaveViewState: Sendable, Equatable {
         self.themeMode = themeMode
         self.accentColor = accentColor
         self.backgroundImageURL = backgroundImageURL
+        self.isSyncingOutbox = isSyncingOutbox
+        self.lastSyncedAt = lastSyncedAt
+        self.pendingOfflineSyncUri = pendingOfflineSyncUri
+        self.outboxCount = outboxCount
     }
 }
 
@@ -150,6 +162,9 @@ public enum EnclaveIntent: Sendable, Equatable {
     case importDependentBundle(DependentProvisioningBundle)
     case dismissDependentProposal
     case markVaultBackedUp
+    case flushHomeSyncOutbox
+    case generateOfflineSyncQr
+    case dismissOfflineSyncQr
     case setSimpleMode(Bool)
     case addRelayEndpoint(URL)
     case removeRelayEndpoint(URL)

@@ -838,15 +838,19 @@ public struct PairingManifestPersonaFfi {
     public var level: UInt32
     public var derivationIndex: UInt32
     public var active: Bool
+    public var handle: String?
+    public var nip05: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(profileId: String, name: String, level: UInt32, derivationIndex: UInt32, active: Bool) {
+    public init(profileId: String, name: String, level: UInt32, derivationIndex: UInt32, active: Bool, handle: String?, nip05: String?) {
         self.profileId = profileId
         self.name = name
         self.level = level
         self.derivationIndex = derivationIndex
         self.active = active
+        self.handle = handle
+        self.nip05 = nip05
     }
 }
 
@@ -869,6 +873,12 @@ extension PairingManifestPersonaFfi: Equatable, Hashable {
         if lhs.active != rhs.active {
             return false
         }
+        if lhs.handle != rhs.handle {
+            return false
+        }
+        if lhs.nip05 != rhs.nip05 {
+            return false
+        }
         return true
     }
 
@@ -878,6 +888,8 @@ extension PairingManifestPersonaFfi: Equatable, Hashable {
         hasher.combine(level)
         hasher.combine(derivationIndex)
         hasher.combine(active)
+        hasher.combine(handle)
+        hasher.combine(nip05)
     }
 }
 
@@ -893,7 +905,9 @@ public struct FfiConverterTypePairingManifestPersonaFfi: FfiConverterRustBuffer 
                 name: FfiConverterString.read(from: &buf), 
                 level: FfiConverterUInt32.read(from: &buf), 
                 derivationIndex: FfiConverterUInt32.read(from: &buf), 
-                active: FfiConverterBool.read(from: &buf)
+                active: FfiConverterBool.read(from: &buf), 
+                handle: FfiConverterOptionString.read(from: &buf), 
+                nip05: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -903,6 +917,8 @@ public struct FfiConverterTypePairingManifestPersonaFfi: FfiConverterRustBuffer 
         FfiConverterUInt32.write(value.level, into: &buf)
         FfiConverterUInt32.write(value.derivationIndex, into: &buf)
         FfiConverterBool.write(value.active, into: &buf)
+        FfiConverterOptionString.write(value.handle, into: &buf)
+        FfiConverterOptionString.write(value.nip05, into: &buf)
     }
 }
 
@@ -1001,6 +1017,80 @@ public func FfiConverterTypeSealedEnvelopeFfi_lift(_ buf: RustBuffer) throws -> 
 #endif
 public func FfiConverterTypeSealedEnvelopeFfi_lower(_ value: SealedEnvelopeFfi) -> RustBuffer {
     return FfiConverterTypeSealedEnvelopeFfi.lower(value)
+}
+
+
+public struct SignedSyncDeltaFfi {
+    public var deviceDid: String
+    public var payloadJson: String
+    public var signatureB58: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(deviceDid: String, payloadJson: String, signatureB58: String) {
+        self.deviceDid = deviceDid
+        self.payloadJson = payloadJson
+        self.signatureB58 = signatureB58
+    }
+}
+
+
+
+extension SignedSyncDeltaFfi: Equatable, Hashable {
+    public static func ==(lhs: SignedSyncDeltaFfi, rhs: SignedSyncDeltaFfi) -> Bool {
+        if lhs.deviceDid != rhs.deviceDid {
+            return false
+        }
+        if lhs.payloadJson != rhs.payloadJson {
+            return false
+        }
+        if lhs.signatureB58 != rhs.signatureB58 {
+            return false
+        }
+        return true
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(deviceDid)
+        hasher.combine(payloadJson)
+        hasher.combine(signatureB58)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSignedSyncDeltaFfi: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SignedSyncDeltaFfi {
+        return
+            try SignedSyncDeltaFfi(
+                deviceDid: FfiConverterString.read(from: &buf), 
+                payloadJson: FfiConverterString.read(from: &buf), 
+                signatureB58: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: SignedSyncDeltaFfi, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.deviceDid, into: &buf)
+        FfiConverterString.write(value.payloadJson, into: &buf)
+        FfiConverterString.write(value.signatureB58, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSignedSyncDeltaFfi_lift(_ buf: RustBuffer) throws -> SignedSyncDeltaFfi {
+    return try FfiConverterTypeSignedSyncDeltaFfi.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSignedSyncDeltaFfi_lower(_ value: SignedSyncDeltaFfi) -> RustBuffer {
+    return FfiConverterTypeSignedSyncDeltaFfi.lower(value)
 }
 
 
@@ -1339,6 +1429,16 @@ public func buildPairingRelayEvent(frameId: String, mobileX25519PubHex: String, 
     )
 })
 }
+public func buildSyncDeltaRelayEvent(rootSeed: Data, deviceDerivationIndex: UInt32, targetHomeDid: String, signedDeltaJson: String)throws  -> String {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
+    uniffi_did_rust_uniffi_fn_func_build_sync_delta_relay_event(
+        FfiConverterData.lower(rootSeed),
+        FfiConverterUInt32.lower(deviceDerivationIndex),
+        FfiConverterString.lower(targetHomeDid),
+        FfiConverterString.lower(signedDeltaJson),$0
+    )
+})
+}
 public func completeMobilePairing(sessionId: String, desktopX25519PubHex: String, desktopNonceHex: String, deviceDid: String, sealedPayload: String)throws  -> PairedVaultManifestFfi {
     return try  FfiConverterTypePairedVaultManifestFfi.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
     uniffi_did_rust_uniffi_fn_func_complete_mobile_pairing(
@@ -1432,6 +1532,15 @@ public func signOobChallengeVp(rootSeed: Data, derivationIndex: UInt32, challeng
     )
 })
 }
+public func signSyncDelta(rootSeed: Data, deviceDerivationIndex: UInt32, payloadJson: String)throws  -> SignedSyncDeltaFfi {
+    return try  FfiConverterTypeSignedSyncDeltaFfi.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
+    uniffi_did_rust_uniffi_fn_func_sign_sync_delta(
+        FfiConverterData.lower(rootSeed),
+        FfiConverterUInt32.lower(deviceDerivationIndex),
+        FfiConverterString.lower(payloadJson),$0
+    )
+})
+}
 public func unwrapSeedWithPassphrase(wrappedJson: String, passphrase: String)throws  -> Data {
     return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
     uniffi_did_rust_uniffi_fn_func_unwrap_seed_with_passphrase(
@@ -1484,6 +1593,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_did_rust_uniffi_checksum_func_build_pairing_relay_event() != 55244) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_did_rust_uniffi_checksum_func_build_sync_delta_relay_event() != 64718) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_did_rust_uniffi_checksum_func_complete_mobile_pairing() != 15058) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -1515,6 +1627,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_did_rust_uniffi_checksum_func_sign_oob_challenge_vp() != 40921) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_did_rust_uniffi_checksum_func_sign_sync_delta() != 41672) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_did_rust_uniffi_checksum_func_unwrap_seed_with_passphrase() != 4729) {
