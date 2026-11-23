@@ -467,7 +467,7 @@ public struct VaultDashboardView: View {
             .accessibilityHint(env.state.isUnlocked ? "Locks the hardware enclave and purges volatile seed from memory." : "Authenticates with biometrics or PIN to unlock hardware seed.")
             .accessibilityValue(env.state.isUnlocked ? "Unlocked" : "Locked")
             
-            // Settings Gear Button
+            // Settings Gear Button — high-contrast paired tokens so it never washes out on light canvases
             Button {
                 if isTablet {
                     selectedTabletPane = .settings
@@ -477,12 +477,12 @@ public struct VaultDashboardView: View {
             } label: {
                 Image(systemName: "gearshape.fill")
                     .font(.body)
-                    .foregroundStyle(EcosystemTheme.slate300)
+                    .foregroundStyle(EcosystemTheme.settingsGearIcon(for: env.state.themeMode))
                     .padding(8)
-                    .background(EcosystemTheme.cardBackground)
+                    .background(EcosystemTheme.settingsGearSurface(for: env.state.themeMode))
                     .clipShape(Circle())
                     .overlay(
-                        Circle().stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                        Circle().stroke(EcosystemTheme.settingsGearBorder(for: env.state.themeMode), lineWidth: 1)
                     )
             }
             .accessibilityLabel("Enclave Settings")

@@ -139,6 +139,36 @@ public enum EcosystemTheme {
         }
     }
     
+    /// High-contrast paired tokens for the top-right Settings gear pill.
+    /// Dark: #F8FAFC icon / #1E293B surface / #334155 border.
+    /// Light: #0F172A icon / #FFFFFF surface / #CBD5E1 border (never washes out over a light canvas).
+    public static func settingsGearIcon(for mode: EnclaveThemeMode) -> Color {
+        switch mode {
+        case .obsidianDark:
+            return Color(red: 248/255, green: 250/255, blue: 252/255) // #F8FAFC
+        case .auditorDaylight:
+            return Color(red: 15/255, green: 23/255, blue: 42/255)    // #0F172A
+        }
+    }
+    
+    public static func settingsGearSurface(for mode: EnclaveThemeMode) -> Color {
+        switch mode {
+        case .obsidianDark:
+            return Color(red: 30/255, green: 41/255, blue: 59/255)    // #1E293B
+        case .auditorDaylight:
+            return Color(red: 255/255, green: 255/255, blue: 255/255) // #FFFFFF
+        }
+    }
+    
+    public static func settingsGearBorder(for mode: EnclaveThemeMode) -> Color {
+        switch mode {
+        case .obsidianDark:
+            return Color(red: 51/255, green: 65/255, blue: 85/255)    // #334155
+        case .auditorDaylight:
+            return Color(red: 203/255, green: 213/255, blue: 225/255) // #CBD5E1
+        }
+    }
+    
     public static func accent(for accent: EnclaveAccentColor) -> Color {
         let rgb = accent.rgb
         return Color(red: rgb.r, green: rgb.g, blue: rgb.b)

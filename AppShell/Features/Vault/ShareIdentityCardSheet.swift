@@ -8,7 +8,7 @@ public struct ShareIdentityCardSheet: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
     
-    @State private var trustTier: String = "Level0" // "Level0" or "Level0_5"
+    @State private var trustTier: String = "Level0_5" // "Level0_5" (default) or "Level0"
     @State private var selectedIndices: Set<UInt32> = [1, 2]
     @State private var recipientDid: String = ""
     @State private var signedCardJson: String = ""
@@ -21,6 +21,13 @@ public struct ShareIdentityCardSheet: View {
     
     private var availablePersonas: [Persona] {
         env.state.availablePersonas.filter { !$0.isRootAnchor }
+    }
+    
+    /// Inner Circle (Level 0) always discloses every signable persona (L1 + L2+).
+    private var isInnerCircle: Bool { trustTier == "Level0" }
+    
+    private var allSignableIndices: [UInt32] {
+        availablePersonas.map(\.index)
     }
     
     public var body: some View {
@@ -38,35 +45,7 @@ public struct ShareIdentityCardSheet: View {
                                 .foregroundStyle(EcosystemTheme.textMuted)
                             
                             HStack(spacing: 12) {
-                                Button {
-                                    trustTier = "Level0"
-                                    generateCard()
-                                } label: {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        HStack {
-                                            Text("Inner Circle")
-                                                .font(.headline)
-                                                .fontWeight(.bold)
-                                            Spacer()
-                                            if trustTier == "Level0" {
-                                                Image(systemName: "checkmark.circle.fill")
-                                            }
-                                        }
-                                        Text("Level 0 Root Anchor · Full attestation of all disclosed personas")
-                                            .font(.caption2)
-                                            .multilineTextAlignment(.leading)
-                                    }
-                                    .padding(12)
-                                    .frame(maxWidth: .infinity)
-                                    .background(trustTier == "Level0" ? EcosystemTheme.enclaveRose.opacity(0.15) : EcosystemTheme.cardBackground)
-                                    .foregroundStyle(trustTier == "Level0" ? EcosystemTheme.enclaveRose : EcosystemTheme.textSecondary)
-                                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 12)
-                                            .stroke(trustTier == "Level0" ? EcosystemTheme.enclaveRose : EcosystemTheme.cardBorder, lineWidth: 1)
-                                    )
-                                }
-                                
+                                // Leading (default): Trusted Alliance (Level 0.5) — L0 stays unrevealed
                                 Button {
                                     trustTier = "Level0_5"
                                     generateCard()
@@ -95,9 +74,69 @@ public struct ShareIdentityCardSheet: View {
                                             .stroke(trustTier == "Level0_5" ? EcosystemTheme.enclaveAmber : EcosystemTheme.cardBorder, lineWidth: 1)
                                     )
                                 }
+                                
+                                // Trailing: Inner Circle (Level 0) — irreversible Root Anchor disclosure
+                                Button {
+                                    trustTier = "Level0"
+                                    generateCard()
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        HStack {
+                                            Text("Inner Circle")
+                                                .font(.headline)
+                                                .fontWeight(.bold)
+                                            Spacer()
+                                            if trustTier == "Level0" {
+                                                Image(systemName: "checkmark.circle.fill")
+                                            }
+                                        }
+                                        Text("Level 0 Root Anchor · Full attestation of all disclosed personas")
+                                            .font(.caption2)
+                                            .multilineTextAlignment(.leading)
+                                    }
+                                    .padding(12)
+                                    .frame(maxWidth: .infinity)
+                                    .background(trustTier == "Level0" ? EcosystemTheme.enclaveRose.opacity(0.15) : EcosystemTheme.cardBackground)
+                                    .foregroundStyle(trustTier == "Level0" ? EcosystemTheme.enclaveRose : EcosystemTheme.textSecondary)
+                                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 12)
+                                            .stroke(trustTier == "Level0" ? EcosystemTheme.enclaveRose : EcosystemTheme.cardBorder, lineWidth: 1)
+                                    )
+                                }
                             }
                         }
                         .padding(.horizontal)
+                        
+                        // Prominent inline warning: Level 0 disclosure is irreversible.
+                        if isInnerCircle {
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack(alignment: .top, spacing: 10) {
+                                    Image(systemName: "exclamationmark.triangle.fill")
+                                        .font(.title3)
+                                        .foregroundStyle(EcosystemTheme.enclaveRose)
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        Text("Permanent Level 0 Root Anchor Exposure")
+                                            .font(.subheadline)
+                                            .fontWeight(.bold)
+                                            .foregroundStyle(EcosystemTheme.enclaveRose)
+                                        Text("Inner Circle reveals your permanent Level 0 Root Anchor alongside all personas. Once shared, that link cannot be un-seen—revoking later (Kind 9113) severs future trust, but this peer will still know your Level 0 anchor. Use Trusted Alliance (Level 0.5) to vet peers using only selected Level 2+ aliases.")
+                                            .font(.caption2)
+                                            .foregroundStyle(EcosystemTheme.textSecondary)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                            }
+                            .padding(12)
+                            .background(EcosystemTheme.enclaveRose.opacity(0.12))
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .stroke(EcosystemTheme.enclaveRose.opacity(0.5), lineWidth: 1)
+                            )
+                            .padding(.horizontal)
+                        }
                         
                         // Select which personas to disclose
                         VStack(alignment: .leading, spacing: 8) {
@@ -140,6 +179,15 @@ public struct ShareIdentityCardSheet: View {
                                         .clipShape(RoundedRectangle(cornerRadius: 10))
                                     }
                                 }
+                            }
+                            .opacity(isInnerCircle ? 0.55 : 1.0)
+                            .disabled(isInnerCircle)
+                            
+                            if isInnerCircle {
+                                Text("All personas are included automatically with Inner Circle (Level 0).")
+                                    .font(.caption2)
+                                    .foregroundStyle(EcosystemTheme.slate300)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                         }
                         .padding(.horizontal)
@@ -233,7 +281,9 @@ public struct ShareIdentityCardSheet: View {
             errorMessage = nil
             do {
                 let seed = try await env.sessionManager.getUnlockedSeed()
-                let indices = Array(selectedIndices).sorted()
+                // Inner Circle (Level 0) binds the Root Anchor to every signable persona (L1 + L2+),
+                // regardless of the (disabled) checkbox state in the UI.
+                let indices = isInnerCircle ? allSignableIndices.sorted() : Array(selectedIndices).sorted()
                 let cardJson = try env.cryptoBridge.signDisclosureCard(
                     rootSeed: seed,
                     trustTier: trustTier,
