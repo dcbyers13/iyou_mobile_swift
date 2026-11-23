@@ -362,7 +362,7 @@ public struct VaultDashboardView: View {
     }
     
     private func headerView(isTablet: Bool) -> some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(alignment: .center, spacing: isTablet ? 10 : 6) {
             Image("EcosystemLogo")
                 .resizable()
                 .aspectRatio(contentMode: .fit)
@@ -377,6 +377,8 @@ public struct VaultDashboardView: View {
                 Text("iyou pocket enclave")
                     .font(.headline)
                     .foregroundStyle(EcosystemTheme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                 
                 HStack(spacing: 5) {
                     Circle()
@@ -386,10 +388,11 @@ public struct VaultDashboardView: View {
                     Text(posturePulseText)
                         .font(.system(size: 11, weight: .semibold, design: .monospaced))
                         .foregroundStyle(posturePulseColor)
+                        .lineLimit(1)
                 }
             }
             
-            Spacer()
+            Spacer(minLength: 4)
             
             if !env.state.isSimpleMode {
                 // Relay HUD Pill

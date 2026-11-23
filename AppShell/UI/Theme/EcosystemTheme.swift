@@ -156,24 +156,30 @@ public struct EnclaveCanvasBackground: View {
     }
     
     public var body: some View {
-        ZStack {
-            // Base theme canvas
-            EcosystemTheme.canvasBackground(for: themeMode)
-                .ignoresSafeArea()
-            
-            // Frosted wallpaper if set
-            if let wallpaperURL, let image = loadUIImage(from: wallpaperURL) {
-                Image(uiImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-                    .ignoresSafeArea()
+        GeometryReader { proxy in
+            ZStack {
+                // Base theme canvas
+                EcosystemTheme.canvasBackground(for: themeMode)
+                    .frame(width: proxy.size.width, height: proxy.size.height)
                 
-                // Adaptive contrast scrim:
-                // #0B0F19 @ 0.68 opacity in Obsidian Dark; #F8FAFC @ 0.74 opacity in Auditor Daylight
-                scrimColor
-                    .ignoresSafeArea()
+                // Frosted wallpaper if set
+                if let wallpaperURL, let image = loadUIImage(from: wallpaperURL) {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .clipped()
+                    
+                    // Adaptive contrast scrim:
+                    // #0B0F19 @ 0.68 opacity in Obsidian Dark; #F8FAFC @ 0.74 opacity in Auditor Daylight
+                    scrimColor
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                }
             }
+            .frame(width: proxy.size.width, height: proxy.size.height)
         }
+        .ignoresSafeArea()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     
     private var scrimColor: Color {
