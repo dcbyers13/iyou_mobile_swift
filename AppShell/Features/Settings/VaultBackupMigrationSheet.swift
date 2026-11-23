@@ -35,8 +35,7 @@ public struct VaultBackupMigrationSheet: View {
     public var body: some View {
         NavigationStack {
             ZStack {
-                EcosystemTheme.canvasBackground
-                    .ignoresSafeArea()
+                EnclaveCanvasBackground(themeMode: env.state.themeMode, wallpaperURL: env.state.backgroundImageURL)
                 
                 ScrollView {
                     VStack(spacing: 20) {
@@ -65,10 +64,11 @@ public struct VaultBackupMigrationSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }
-                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        .foregroundStyle(env.accentColor)
                         .keyboardShortcut(.cancelAction)
                 }
             }
+            .tint(env.accentColor)
         }
     }
     
@@ -118,7 +118,7 @@ public struct VaultBackupMigrationSheet: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding()
-                .background(EcosystemTheme.enclaveAccentBlue)
+                .background(env.accentColor)
                 .foregroundStyle(.white)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
             }
@@ -135,7 +135,7 @@ public struct VaultBackupMigrationSheet: View {
             if !encryptedBackupString.isEmpty {
                 VStack(spacing: 16) {
                     QRCodeView(content: encryptedBackupString, size: 220)
-                        .shadow(color: EcosystemTheme.enclaveAccentBlue.opacity(0.2), radius: 16, x: 0, y: 6)
+                        .shadow(color: env.accentColor.opacity(0.2), radius: 16, x: 0, y: 6)
                     
                     Text("Encrypted Phone-to-Phone Transfer QR")
                         .font(.headline)
@@ -242,7 +242,7 @@ public struct VaultBackupMigrationSheet: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding()
-                .background(EcosystemTheme.enclaveAccentViolet)
+                .background(env.accentColor)
                 .foregroundStyle(.white)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
             }

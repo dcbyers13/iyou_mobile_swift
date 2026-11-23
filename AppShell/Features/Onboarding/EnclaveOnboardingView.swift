@@ -27,6 +27,7 @@ public struct EnclaveOnboardingView: View {
                 DesktopPairingInfoSheet(onScanPairingRequested: {
                     showingScanner = true
                 })
+                .environment(env)
                 .preferredColorScheme(.dark)
             }
             .sheet(isPresented: $showingScanner) {
@@ -59,9 +60,9 @@ public struct EnclaveOnboardingView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .stroke(EcosystemTheme.enclaveAccentViolet.opacity(0.4), lineWidth: 1.5)
+                        .stroke(env.accentColor.opacity(0.4), lineWidth: 1.5)
                 )
-                .shadow(color: EcosystemTheme.enclaveAccentViolet.opacity(0.25), radius: 16, x: 0, y: 8)
+                .shadow(color: env.accentColor.opacity(0.25), radius: 16, x: 0, y: 8)
             
             // Title & Description
             VStack(spacing: 8) {
@@ -124,7 +125,7 @@ public struct EnclaveOnboardingView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .stroke(EcosystemTheme.enclaveAccentViolet.opacity(0.4), lineWidth: 1.5)
+                                .stroke(env.accentColor.opacity(0.4), lineWidth: 1.5)
                         )
                     
                     VStack(alignment: .leading, spacing: 4) {
@@ -219,7 +220,7 @@ public struct EnclaveOnboardingView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding()
-                .background(EcosystemTheme.enclaveAccentBlue)
+                .background(env.accentColor)
                 .foregroundStyle(.white)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
             }
@@ -249,6 +250,7 @@ public struct EnclaveOnboardingView: View {
 }
 
 private struct FeatureRow: View {
+    @Environment(AppEnvironment.self) private var env
     let icon: String
     let title: String
     let description: String
@@ -257,7 +259,7 @@ private struct FeatureRow: View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: icon)
                 .font(.title3)
-                .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                .foregroundStyle(env.accentColor)
                 .frame(width: 28)
             
             VStack(alignment: .leading, spacing: 2) {
@@ -275,6 +277,7 @@ private struct FeatureRow: View {
 }
 
 private struct DesktopPairingInfoSheet: View {
+    @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
     var onScanPairingRequested: (() -> Void)? = nil
     
@@ -287,7 +290,7 @@ private struct DesktopPairingInfoSheet: View {
                 VStack(spacing: 24) {
                     Image(systemName: "desktopcomputer.and.arrow.down")
                         .font(.system(size: 64))
-                        .foregroundStyle(EcosystemTheme.enclaveAccentViolet)
+                        .foregroundStyle(env.accentColor)
                     
                     Text("Link Mobile Enclave")
                         .font(.title3)
@@ -298,7 +301,7 @@ private struct DesktopPairingInfoSheet: View {
                         Text("Milestone 4 Pairing Protocol")
                             .font(.subheadline)
                             .fontWeight(.semibold)
-                            .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                            .foregroundStyle(env.accentColor)
                         
                         Text("1. Open iyou_home Desktop on your Mac/Linux workstation.")
                             .font(.footnote)
@@ -331,7 +334,7 @@ private struct DesktopPairingInfoSheet: View {
                             }
                             .frame(maxWidth: .infinity)
                             .padding()
-                            .background(EcosystemTheme.enclaveAccentViolet)
+                            .background(env.accentColor)
                             .foregroundStyle(.white)
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                         }
@@ -364,9 +367,10 @@ private struct DesktopPairingInfoSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }
-                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        .foregroundStyle(env.accentColor)
                 }
             }
+            .tint(env.accentColor)
         }
     }
 }

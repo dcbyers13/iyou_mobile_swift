@@ -44,8 +44,7 @@ public struct MyContactQrSheet: View {
     public var body: some View {
         NavigationStack {
             ZStack {
-                EcosystemTheme.canvasBackground
-                    .ignoresSafeArea()
+                EnclaveCanvasBackground(themeMode: env.state.themeMode, wallpaperURL: env.state.backgroundImageURL)
                 
                 VStack(spacing: 20) {
                     // Persona Switcher Pills
@@ -59,7 +58,7 @@ public struct MyContactQrSheet: View {
                                     } label: {
                                         HStack(spacing: 6) {
                                             Circle()
-                                                .fill(persona.level == 1 ? EcosystemTheme.enclaveAccentBlue : EcosystemTheme.enclaveAccentViolet)
+                                                .fill(isSelected ? env.accentColor : EcosystemTheme.textSecondary)
                                                 .frame(width: 8, height: 8)
                                             Text(persona.label)
                                                 .font(.caption)
@@ -72,7 +71,7 @@ public struct MyContactQrSheet: View {
                                         .clipShape(Capsule())
                                         .overlay(
                                             Capsule()
-                                                .stroke(isSelected ? EcosystemTheme.enclaveAccentBlue : EcosystemTheme.cardBorder, lineWidth: 1)
+                                                .stroke(isSelected ? env.accentColor : EcosystemTheme.cardBorder, lineWidth: 1)
                                         )
                                     }
                                 }
@@ -84,7 +83,7 @@ public struct MyContactQrSheet: View {
                     // High-contrast QR card
                     VStack(spacing: 16) {
                         QRCodeView(content: contactUri, size: 220)
-                            .shadow(color: EcosystemTheme.enclaveAccentBlue.opacity(0.2), radius: 16, x: 0, y: 6)
+                            .shadow(color: env.accentColor.opacity(0.2), radius: 16, x: 0, y: 6)
                         
                         VStack(spacing: 4) {
                             Text(activeSelectedPersona.label)
@@ -96,7 +95,7 @@ public struct MyContactQrSheet: View {
                                 Text("@\(handle.hasPrefix("@") ? String(handle.dropFirst()) : handle)")
                                     .font(.subheadline)
                                     .fontWeight(.bold)
-                                    .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                                    .foregroundStyle(env.accentColor)
                             }
                             
                             if let nip05 = activeSelectedPersona.nip05, !nip05.isEmpty {
@@ -145,7 +144,7 @@ public struct MyContactQrSheet: View {
                         }
                         .frame(maxWidth: .infinity)
                         .padding()
-                        .background(hasCopied ? EcosystemTheme.enclaveEmerald : EcosystemTheme.enclaveAccentBlue)
+                        .background(hasCopied ? EcosystemTheme.enclaveEmerald : env.accentColor)
                         .foregroundStyle(.white)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
@@ -169,10 +168,11 @@ public struct MyContactQrSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
-                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        .foregroundStyle(env.accentColor)
                         .keyboardShortcut(.cancelAction)
                 }
             }
+            .tint(env.accentColor)
             .onAppear {
                 if selectedPersonaDid.isEmpty {
                     selectedPersonaDid = activeSelectedPersona.didKey

@@ -23,6 +23,10 @@ public final class AppEnvironment {
     public var credentialStore: CredentialStoreProtocol { store.credentialStore }
     public let outboxStore: HomeSyncOutboxStoreProtocol = HomeSyncOutboxStore()
     
+    public var accentColor: Color {
+        EcosystemTheme.accent(for: state.accentColor)
+    }
+    
     public init(store: EnclaveStore) {
         self.store = store
         self.state = EnclaveViewState(status: .booting)
@@ -30,6 +34,7 @@ public final class AppEnvironment {
             await self?.store.dispatch(.bootstrap)
             if let self {
                 self.state = await self.store.getState()
+                AppIconManager.shared.updateAppIcon(for: self.state.accentColor, syncEnabled: self.state.syncAppIconToTheme)
             }
         }
     }
@@ -58,5 +63,6 @@ public final class AppEnvironment {
     public func handleIntent(_ intent: EnclaveIntent) async {
         await store.dispatch(intent)
         self.state = await store.getState()
+        AppIconManager.shared.updateAppIcon(for: self.state.accentColor, syncEnabled: self.state.syncAppIconToTheme)
     }
 }

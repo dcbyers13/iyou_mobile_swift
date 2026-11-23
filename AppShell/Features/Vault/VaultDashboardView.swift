@@ -51,31 +51,37 @@ public struct VaultDashboardView: View {
         .sheet(isPresented: $isShowingScanner) {
             QRScannerSheetView()
                 .environment(env)
+                .tint(env.accentColor)
                 .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
         }
         .sheet(isPresented: $isShowingContacts) {
             ContactsListView()
                 .environment(env)
+                .tint(env.accentColor)
                 .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
         }
         .sheet(isPresented: $isShowingMyContactQr) {
             MyContactQrSheet()
                 .environment(env)
+                .tint(env.accentColor)
                 .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
         }
         .sheet(isPresented: $isShowingBackupSheet) {
             VaultBackupMigrationSheet()
                 .environment(env)
+                .tint(env.accentColor)
                 .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
         }
         .sheet(isPresented: $isShowingPairingSheet) {
             DesktopPairingSheetView()
                 .environment(env)
+                .tint(env.accentColor)
                 .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
         }
         .sheet(isPresented: $isShowingSettings) {
             EnclaveSettingsSheetView()
                 .environment(env)
+                .tint(env.accentColor)
                 .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
         }
         .sheet(isPresented: Binding(
@@ -90,6 +96,7 @@ public struct VaultDashboardView: View {
         )) {
             FirstUseGraceWindowSheet()
                 .environment(env)
+                .tint(env.accentColor)
                 .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
         }
         .alert("New Contextual Persona (L2)", isPresented: $isShowingNewPersonaAlert) {
@@ -112,6 +119,7 @@ public struct VaultDashboardView: View {
             if let uri = env.state.pendingPairingUri {
                 DesktopPairingSheetView(payloadUri: uri)
                     .environment(env)
+                    .tint(env.accentColor)
                     .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
             }
         }
@@ -127,6 +135,7 @@ public struct VaultDashboardView: View {
                     }
                 )
                 .environment(env)
+                .tint(env.accentColor)
                 .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
             }
         }
@@ -137,6 +146,7 @@ public struct VaultDashboardView: View {
             if let invite = env.state.pendingInvite {
                 AirlockInviteSheet(invite: invite)
                     .environment(env)
+                    .tint(env.accentColor)
                     .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
             }
         }
@@ -147,12 +157,14 @@ public struct VaultDashboardView: View {
             if let uri = env.state.pendingOfflineSyncUri {
                 OfflineSyncQrSheet(uri: uri)
                     .environment(env)
+                    .tint(env.accentColor)
                     .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
             }
         }
         .sheet(isPresented: $isShowingCredentialsPocket) {
             CredentialsListSheet()
                 .environment(env)
+                .tint(env.accentColor)
                 .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
         }
         .sheet(isPresented: Binding(
@@ -162,6 +174,7 @@ public struct VaultDashboardView: View {
             if let req = env.state.pendingCredentialPresentation {
                 CredentialPresentationSheet(request: req)
                     .environment(env)
+                    .tint(env.accentColor)
                     .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
             }
         }
@@ -172,6 +185,7 @@ public struct VaultDashboardView: View {
             if let proposal = env.state.pendingCredentialImport {
                 CredentialImportSheet(proposal: proposal)
                     .environment(env)
+                    .tint(env.accentColor)
                     .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
             }
         }
@@ -543,7 +557,7 @@ public struct VaultDashboardView: View {
                 HStack(spacing: 12) {
                     Image(systemName: "person.badge.plus")
                         .font(.title2)
-                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        .foregroundStyle(env.accentColor)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Add \(proposal.name) as Level 1 Peer?")
                             .font(.subheadline)
@@ -568,7 +582,7 @@ public struct VaultDashboardView: View {
                             .fontWeight(.semibold)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 8)
-                            .background(EcosystemTheme.enclaveAccentBlue)
+                            .background(env.accentColor)
                             .foregroundStyle(.white)
                             .clipShape(RoundedRectangle(cornerRadius: 8))
                     }
@@ -589,7 +603,7 @@ public struct VaultDashboardView: View {
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(
                 RoundedRectangle(cornerRadius: 12)
-                    .stroke(EcosystemTheme.enclaveAccentBlue, lineWidth: 1)
+                    .stroke(env.accentColor, lineWidth: 1)
             )
             .padding(.horizontal)
         }
@@ -656,7 +670,7 @@ public struct VaultDashboardView: View {
                 HStack(spacing: 12) {
                     Image(systemName: "person.crop.square.filled.and.at.rectangle")
                         .font(.title2)
-                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        .foregroundStyle(env.accentColor)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Import Delegated Leaf Enclave?")
                             .font(.subheadline)
@@ -680,7 +694,7 @@ public struct VaultDashboardView: View {
                             .fontWeight(.semibold)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 8)
-                            .background(EcosystemTheme.enclaveAccentBlue)
+                            .background(env.accentColor)
                             .foregroundStyle(.white)
                             .clipShape(RoundedRectangle(cornerRadius: 8))
                     }
@@ -701,7 +715,7 @@ public struct VaultDashboardView: View {
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(
                 RoundedRectangle(cornerRadius: 12)
-                    .stroke(EcosystemTheme.enclaveAccentBlue, lineWidth: 1)
+                    .stroke(env.accentColor, lineWidth: 1)
             )
             .padding(.horizontal)
         }
@@ -781,7 +795,7 @@ public struct VaultDashboardView: View {
                 Text("ACTIVE SIGNER (LEVEL \(env.state.activePersona.level))")
                     .font(.caption2)
                     .fontWeight(.bold)
-                    .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                    .foregroundStyle(env.accentColor)
                 Spacer()
                 HStack(spacing: 6) {
                     Text(env.state.activePersona.label)
@@ -791,7 +805,7 @@ public struct VaultDashboardView: View {
                         Text("@\(handle.hasPrefix("@") ? String(handle.dropFirst()) : handle)")
                             .font(.caption2)
                             .fontWeight(.bold)
-                            .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                            .foregroundStyle(env.accentColor)
                     }
                 }
             }
@@ -816,11 +830,16 @@ public struct VaultDashboardView: View {
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(EcosystemTheme.cardBackground)
+        .background(
+            ZStack {
+                EcosystemTheme.cardBackground(for: env.state.themeMode, hasWallpaper: env.state.backgroundImageURL != nil)
+                env.accentColor.opacity(0.10)
+            }
+        )
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .overlay(
             RoundedRectangle(cornerRadius: 12)
-                .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                .stroke(env.accentColor.opacity(0.35), lineWidth: 1)
         )
         .padding(.horizontal)
     }
@@ -836,6 +855,7 @@ public struct VaultDashboardView: View {
                 .padding(.horizontal)
             
             ForEach(env.state.availablePersonas) { persona in
+                let isSelected = persona == env.state.activePersona
                 Button {
                     Task {
                         await env.handleIntent(.selectPersona(persona))
@@ -851,7 +871,7 @@ public struct VaultDashboardView: View {
                                     Text("@\(handle.hasPrefix("@") ? String(handle.dropFirst()) : handle)")
                                         .font(.caption)
                                         .fontWeight(.bold)
-                                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                                        .foregroundStyle(env.accentColor)
                                 }
                             }
                             Text(persona.didKey.prefix(22) + "...")
@@ -859,19 +879,30 @@ public struct VaultDashboardView: View {
                                 .foregroundStyle(EcosystemTheme.textMuted)
                         }
                         Spacer()
-                        if persona == env.state.activePersona {
+                        if isSelected {
                             Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                                .foregroundStyle(env.accentColor)
                         }
                     }
                     .padding()
-                    .background(EcosystemTheme.cardBackground)
+                    .background(
+                        ZStack {
+                            EcosystemTheme.cardBackground(for: env.state.themeMode, hasWallpaper: env.state.backgroundImageURL != nil)
+                            if isSelected {
+                                env.accentColor.opacity(0.08)
+                            }
+                        }
+                    )
                     .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(isSelected ? env.accentColor.opacity(0.4) : EcosystemTheme.cardBorder(for: env.state.themeMode), lineWidth: 1)
+                    )
                 }
                 .padding(.horizontal)
                 .accessibilityLabel("\(persona.label), Level \(persona.level) Persona")
-                .accessibilityHint(persona == env.state.activePersona ? "Active signing persona." : "Double tap to select this persona as active signer.")
-                .accessibilityValue(persona == env.state.activePersona ? "Active Signer" : "Inactive")
+                .accessibilityHint(isSelected ? "Active signing persona." : "Double tap to select this persona as active signer.")
+                .accessibilityValue(isSelected ? "Active Signer" : "Inactive")
             }
             
             // "+ New Contextual Persona (L2)" Button (hidden if dependent leaf)
@@ -889,11 +920,11 @@ public struct VaultDashboardView: View {
                     .frame(maxWidth: .infinity)
                     .padding(12)
                     .background(EcosystemTheme.cardBackground)
-                    .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                    .foregroundStyle(env.accentColor)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                     .overlay(
                         RoundedRectangle(cornerRadius: 8)
-                            .stroke(EcosystemTheme.enclaveAccentBlue.opacity(0.4), lineWidth: 1)
+                            .stroke(env.accentColor.opacity(0.4), lineWidth: 1)
                     )
                 }
                 .padding(.horizontal)
@@ -956,7 +987,7 @@ public struct VaultDashboardView: View {
             Label("Scan QR", systemImage: "qrcode.viewfinder")
                 .frame(maxWidth: .infinity)
                 .padding()
-                .background(EcosystemTheme.enclaveAccentBlue)
+                .background(env.accentColor)
                 .foregroundStyle(.white)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
         }
@@ -1146,23 +1177,24 @@ public struct VaultDashboardView: View {
     }
 
     private func simplePersonaCard(persona: Persona) -> some View {
-        VStack(spacing: 12) {
+        let isSelected = persona.id == env.state.activePersona.id
+        return VStack(spacing: 12) {
             // Tier Pill
             Text(personaTierPillText(for: persona))
                 .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(persona.id == env.state.activePersona.id ? EcosystemTheme.enclaveAccentBlue : EcosystemTheme.textSecondary)
+                .foregroundStyle(isSelected ? env.accentColor : EcosystemTheme.textSecondary)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
-                .background(persona.id == env.state.activePersona.id ? EcosystemTheme.enclaveAccentBlue.opacity(0.15) : EcosystemTheme.cardBackground)
+                .background(isSelected ? env.accentColor.opacity(0.15) : EcosystemTheme.cardBackground)
                 .clipShape(Capsule())
                 .overlay(
-                    Capsule().stroke(persona.id == env.state.activePersona.id ? EcosystemTheme.enclaveAccentBlue.opacity(0.4) : EcosystemTheme.cardBorder, lineWidth: 1)
+                    Capsule().stroke(isSelected ? env.accentColor.opacity(0.4) : EcosystemTheme.cardBorder, lineWidth: 1)
                 )
 
             // Friendly Icon with active badge
-            Image(systemName: persona.id == env.state.activePersona.id ? "person.crop.circle.badge.checkmark" : "person.crop.circle")
+            Image(systemName: isSelected ? "person.crop.circle.badge.checkmark" : "person.crop.circle")
                 .font(.system(size: 56))
-                .foregroundStyle(persona.id == env.state.activePersona.id ? EcosystemTheme.enclaveAccentBlue : EcosystemTheme.textSecondary.opacity(0.7))
+                .foregroundStyle(isSelected ? env.accentColor : EcosystemTheme.textSecondary.opacity(0.7))
 
             // Display Label
             VStack(spacing: 2) {
@@ -1176,7 +1208,7 @@ public struct VaultDashboardView: View {
                     Text("@\(handle.hasPrefix("@") ? String(handle.dropFirst()) : handle)")
                         .font(.subheadline)
                         .fontWeight(.bold)
-                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        .foregroundStyle(env.accentColor)
                 }
             }
 
@@ -1186,7 +1218,7 @@ public struct VaultDashboardView: View {
                 .foregroundStyle(env.state.isUnlocked ? EcosystemTheme.enclaveEmerald : EcosystemTheme.enclaveRose)
 
             // Active Signer Pulse / Checkmark
-            if persona.id == env.state.activePersona.id {
+            if isSelected {
                 HStack(spacing: 5) {
                     Circle()
                         .fill(EcosystemTheme.enclaveEmerald)
@@ -1204,15 +1236,22 @@ public struct VaultDashboardView: View {
         }
         .padding(.vertical, 18)
         .frame(maxWidth: .infinity)
-        .background(EcosystemTheme.cardBackground)
+        .background(
+            ZStack {
+                EcosystemTheme.cardBackground(for: env.state.themeMode, hasWallpaper: env.state.backgroundImageURL != nil)
+                if isSelected {
+                    env.accentColor.opacity(0.08)
+                }
+            }
+        )
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .overlay(
             RoundedRectangle(cornerRadius: 16)
-                .stroke(persona.id == env.state.activePersona.id ? EcosystemTheme.enclaveAccentBlue.opacity(0.5) : EcosystemTheme.cardBorder, lineWidth: 1)
+                .stroke(isSelected ? env.accentColor.opacity(0.5) : EcosystemTheme.cardBorder(for: env.state.themeMode), lineWidth: 1)
         )
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(persona.label), \(personaTierPillText(for: persona))")
-        .accessibilityValue(persona.id == env.state.activePersona.id ? "Active Signer" : "Inactive")
+        .accessibilityValue(isSelected ? "Active Signer" : "Inactive")
         .accessibilityHint(signablePersonas.count > 1 ? "Swipe up or down with one finger to cycle personas." : "")
         .accessibilityAdjustableAction { direction in
             switch direction {
@@ -1277,7 +1316,7 @@ public struct VaultDashboardView: View {
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
-                        .background(EcosystemTheme.enclaveAccentBlue)
+                        .background(env.accentColor)
                         .foregroundStyle(.white)
                         .clipShape(RoundedRectangle(cornerRadius: 14))
                     }
@@ -1318,7 +1357,7 @@ public struct VaultDashboardView: View {
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
-                        .background(EcosystemTheme.enclaveAccentBlue)
+                        .background(env.accentColor)
                         .foregroundStyle(.white)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
@@ -1464,7 +1503,7 @@ private struct TabletMyContactQrPane: View {
                                 } label: {
                                     HStack(spacing: 6) {
                                         Circle()
-                                            .fill(persona.level == 1 ? EcosystemTheme.enclaveAccentBlue : EcosystemTheme.enclaveAccentViolet)
+                                            .fill(isSelected ? env.accentColor : EcosystemTheme.textSecondary)
                                             .frame(width: 8, height: 8)
                                         Text(persona.label)
                                             .font(.caption)
@@ -1477,7 +1516,7 @@ private struct TabletMyContactQrPane: View {
                                     .clipShape(Capsule())
                                     .overlay(
                                         Capsule()
-                                            .stroke(isSelected ? EcosystemTheme.enclaveAccentBlue : EcosystemTheme.cardBorder, lineWidth: 1)
+                                            .stroke(isSelected ? env.accentColor : EcosystemTheme.cardBorder, lineWidth: 1)
                                     )
                                 }
                             }
@@ -1489,7 +1528,7 @@ private struct TabletMyContactQrPane: View {
                 // Main QR Card
                 HStack(alignment: .center, spacing: 32) {
                     QRCodeView(content: contactUri, size: 220)
-                        .shadow(color: EcosystemTheme.enclaveAccentBlue.opacity(0.2), radius: 16, x: 0, y: 6)
+                        .shadow(color: env.accentColor.opacity(0.2), radius: 16, x: 0, y: 6)
                     
                     VStack(alignment: .leading, spacing: 14) {
                         VStack(alignment: .leading, spacing: 4) {
@@ -1521,7 +1560,7 @@ private struct TabletMyContactQrPane: View {
                             }
                             .padding(.horizontal, 16)
                             .padding(.vertical, 10)
-                            .background(hasCopied ? EcosystemTheme.enclaveEmerald : EcosystemTheme.enclaveAccentBlue)
+                            .background(hasCopied ? EcosystemTheme.enclaveEmerald : env.accentColor)
                             .foregroundStyle(.white)
                             .clipShape(RoundedRectangle(cornerRadius: 10))
                         }
@@ -1566,7 +1605,7 @@ private struct TabletMyContactQrPane: View {
                             } label: {
                                 Image(systemName: hasCopiedDid ? "checkmark" : "doc.on.doc")
                                     .font(.caption)
-                                    .foregroundStyle(hasCopiedDid ? EcosystemTheme.enclaveEmerald : EcosystemTheme.enclaveAccentBlue)
+                                    .foregroundStyle(hasCopiedDid ? EcosystemTheme.enclaveEmerald : env.accentColor)
                             }
                         }
                     }

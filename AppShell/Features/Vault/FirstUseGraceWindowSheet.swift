@@ -17,19 +17,18 @@ public struct FirstUseGraceWindowSheet: View {
     public var body: some View {
         NavigationStack {
             ZStack {
-                EcosystemTheme.canvasBackground
-                    .ignoresSafeArea()
+                EnclaveCanvasBackground(themeMode: env.state.themeMode, wallpaperURL: env.state.backgroundImageURL)
                 
                 VStack(spacing: 24) {
                     // Header Lock Emblem & Typography
                     VStack(spacing: 12) {
                         ZStack {
                             Circle()
-                                .fill(EcosystemTheme.enclaveAccentViolet.opacity(0.15))
+                                .fill(env.accentColor.opacity(0.15))
                                 .frame(width: 64, height: 64)
                             Image(systemName: "timer")
                                 .font(.system(size: 28, weight: .semibold))
-                                .foregroundStyle(EcosystemTheme.enclaveAccentViolet)
+                                .foregroundStyle(env.accentColor)
                         }
                         .padding(.top, 8)
                         
@@ -85,10 +84,10 @@ public struct FirstUseGraceWindowSheet: View {
                             .fontWeight(.bold)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 16)
-                            .background(EcosystemTheme.enclaveAccentViolet)
+                            .background(env.accentColor)
                             .foregroundStyle(.white)
                             .clipShape(RoundedRectangle(cornerRadius: 14))
-                            .shadow(color: EcosystemTheme.enclaveAccentViolet.opacity(0.3), radius: 8, y: 4)
+                            .shadow(color: env.accentColor.opacity(0.3), radius: 8, y: 4)
                     }
                     .keyboardShortcut(.defaultAction)
                     .padding(.horizontal, 20)
@@ -105,6 +104,7 @@ public struct FirstUseGraceWindowSheet: View {
                     .foregroundStyle(EcosystemTheme.textSecondary)
                 }
             }
+            .tint(env.accentColor)
         }
         .preferredColorScheme(.dark)
         .onAppear {
@@ -140,7 +140,7 @@ public struct FirstUseGraceWindowSheet: View {
                 // Leading Icon
                 Image(systemName: systemImage)
                     .font(.title3)
-                    .foregroundStyle(isSelected ? EcosystemTheme.enclaveAccentViolet : EcosystemTheme.textSecondary)
+                    .foregroundStyle(isSelected ? env.accentColor : EcosystemTheme.textSecondary)
                     .frame(width: 28, height: 28)
                     .padding(.top, 2)
                 
@@ -173,11 +173,11 @@ public struct FirstUseGraceWindowSheet: View {
                 // Selection Radio Indicator
                 ZStack {
                     Circle()
-                        .stroke(isSelected ? EcosystemTheme.enclaveAccentViolet : EcosystemTheme.cardBorder, lineWidth: 2)
+                        .stroke(isSelected ? env.accentColor : EcosystemTheme.cardBorder, lineWidth: 2)
                         .frame(width: 22, height: 22)
                     if isSelected {
                         Circle()
-                            .fill(EcosystemTheme.enclaveAccentViolet)
+                            .fill(env.accentColor)
                             .frame(width: 12, height: 12)
                     }
                 }
@@ -189,7 +189,7 @@ public struct FirstUseGraceWindowSheet: View {
             .clipShape(RoundedRectangle(cornerRadius: 14))
             .overlay(
                 RoundedRectangle(cornerRadius: 14)
-                    .stroke(isSelected ? EcosystemTheme.enclaveAccentViolet : EcosystemTheme.cardBorder, lineWidth: isSelected ? 2 : 1)
+                    .stroke(isSelected ? env.accentColor : EcosystemTheme.cardBorder, lineWidth: isSelected ? 2 : 1)
             )
         }
         .buttonStyle(.plain)

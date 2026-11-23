@@ -48,6 +48,7 @@ public struct CredentialImportSheet: View {
                     }
                 }
             }
+            .tint(env.accentColor)
             .onAppear {
                 parsePayload()
             }
@@ -94,8 +95,8 @@ public struct CredentialImportSheet: View {
                     .fontWeight(.medium)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(EcosystemTheme.enclaveAccentBlue.opacity(0.18))
-                    .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                    .background(env.accentColor.opacity(0.18))
+                    .foregroundStyle(env.accentColor)
                     .clipShape(Capsule())
             }
             

@@ -30,12 +30,12 @@ public struct ChallengeApprovalSheet: View {
                     // Shield Emblem
                     ZStack {
                         Circle()
-                            .fill(EcosystemTheme.enclaveAccentBlue.opacity(0.15))
+                            .fill(env.accentColor.opacity(0.15))
                             .frame(width: 80, height: 80)
                         
                         Image(systemName: "shield.checkered")
                             .font(.system(size: 44))
-                            .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                            .foregroundStyle(env.accentColor)
                     }
                     .padding(.top, 8)
                     
@@ -89,7 +89,7 @@ public struct ChallengeApprovalSheet: View {
                             title: "SIGNER PERSONA",
                             value: "\(env.state.activePersona.label) (Level \(env.state.activePersona.level))",
                             badge: "did:key",
-                            badgeColor: EcosystemTheme.enclaveAccentBlue
+                            badgeColor: env.accentColor
                         )
                     }
                     .padding()
@@ -126,7 +126,7 @@ public struct ChallengeApprovalSheet: View {
                                     .fontWeight(.semibold)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 8)
-                                    .background(EcosystemTheme.enclaveAccentViolet)
+                                    .background(env.accentColor)
                                     .foregroundStyle(.white)
                                     .clipShape(RoundedRectangle(cornerRadius: 8))
                                 }
@@ -171,7 +171,7 @@ public struct ChallengeApprovalSheet: View {
                             .padding()
                             .background(
                                 remainingSeconds > 0
-                                    ? EcosystemTheme.enclaveAccentBlue
+                                    ? env.accentColor
                                     : EcosystemTheme.textMuted
                             )
                             .foregroundStyle(.white)
@@ -225,6 +225,7 @@ public struct ChallengeApprovalSheet: View {
                     remainingSeconds = Int(challenge.remainingTtl())
                 }
             }
+            .tint(env.accentColor)
         }
     }
 }
@@ -233,7 +234,7 @@ private struct DetailRow: View {
     let title: String
     let value: String
     var badge: String? = nil
-    var badgeColor: Color = EcosystemTheme.enclaveAccentBlue
+    var badgeColor: Color = EcosystemTheme.slate300
     var valueColor: Color = EcosystemTheme.textPrimary
     
     var body: some View {

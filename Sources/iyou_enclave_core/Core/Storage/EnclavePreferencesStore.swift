@@ -18,6 +18,8 @@ public protocol EnclavePreferencesStoreProtocol: Sendable {
     func loadBackgroundImageURL() async -> URL?
     func saveBackgroundImageData(_ data: Data) async throws -> URL?
     func clearBackgroundImage() async throws
+    func loadSyncAppIconToTheme() async -> Bool
+    func saveSyncAppIconToTheme(_ enabled: Bool) async throws
 }
 
 public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
@@ -32,6 +34,7 @@ public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
     private var themeMode: EnclaveThemeMode = .obsidianDark
     private var accentColor: EnclaveAccentColor = .violet
     private var backgroundImageFilename: String? = nil
+    private var syncAppIconToTheme: Bool = true
     
     public init(fileUrl: URL? = nil) {
         if let fileUrl {
@@ -59,6 +62,9 @@ public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
                 }
                 if let accent = model.accentColor {
                     self.accentColor = accent
+                }
+                if let sync = model.syncAppIconToTheme {
+                    self.syncAppIconToTheme = sync
                 }
                 self.backgroundImageFilename = model.backgroundImageFilename
             }
@@ -129,6 +135,15 @@ public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
         try persist()
     }
     
+    public func loadSyncAppIconToTheme() -> Bool {
+        syncAppIconToTheme
+    }
+    
+    public func saveSyncAppIconToTheme(_ enabled: Bool) throws {
+        self.syncAppIconToTheme = enabled
+        try persist()
+    }
+    
     public func loadBackgroundImageURL() -> URL? {
         guard let filename = backgroundImageFilename,
               let dir = wallpapersDirectoryUrl else { return nil }
@@ -190,7 +205,8 @@ public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
             hasCompletedGraceWindowSetup: hasCompletedGraceWindowSetup,
             themeMode: themeMode,
             accentColor: accentColor,
-            backgroundImageFilename: backgroundImageFilename
+            backgroundImageFilename: backgroundImageFilename,
+            syncAppIconToTheme: syncAppIconToTheme
         )
         let data = try JSONEncoder().encode(model)
         try data.write(to: fileUrl, options: .atomic)
@@ -206,5 +222,6 @@ public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
         let themeMode: EnclaveThemeMode?
         let accentColor: EnclaveAccentColor?
         let backgroundImageFilename: String?
+        let syncAppIconToTheme: Bool?
     }
 }

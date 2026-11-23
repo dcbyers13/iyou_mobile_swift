@@ -233,6 +233,10 @@ public actor EnclaveStore {
             internalState.accentColor = accent
             try? await preferencesStore.saveAccentColor(accent)
 
+        case .setSyncAppIconToTheme(let enabled):
+            internalState.syncAppIconToTheme = enabled
+            try? await preferencesStore.saveSyncAppIconToTheme(enabled)
+
         case .setBackgroundImageData(let data):
             if let data {
                 let url = try? await preferencesStore.saveBackgroundImageData(data)
@@ -649,6 +653,7 @@ public actor EnclaveStore {
         let themeMode = await preferencesStore.loadThemeMode()
         let accentColor = await preferencesStore.loadAccentColor()
         let bgUrl = await preferencesStore.loadBackgroundImageURL()
+        let syncAppIcon = await preferencesStore.loadSyncAppIconToTheme()
         
         internalState.unlockMode = unlockMode
         internalState.isSimpleMode = isSimple
@@ -661,6 +666,7 @@ public actor EnclaveStore {
         internalState.themeMode = themeMode
         internalState.accentColor = accentColor
         internalState.backgroundImageURL = bgUrl
+        internalState.syncAppIconToTheme = syncAppIcon
         let pendingItems = await homeSyncOutboxStore.listPendingItems()
         internalState.outboxCount = pendingItems.count
         internalState.storedCredentials = await credentialStore.listCredentials(includeExpired: false)

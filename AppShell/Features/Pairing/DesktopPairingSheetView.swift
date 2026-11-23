@@ -37,8 +37,7 @@ public struct DesktopPairingSheetView: View {
     public var body: some View {
         NavigationStack {
             ZStack {
-                EcosystemTheme.canvasBackground
-                    .ignoresSafeArea()
+                EnclaveCanvasBackground(themeMode: env.state.themeMode, wallpaperURL: env.state.backgroundImageURL)
                 
                 ScrollView {
                     VStack(spacing: 22) {
@@ -117,7 +116,7 @@ public struct DesktopPairingSheetView: View {
                                     }
                                     .font(.caption)
                                     .fontWeight(.semibold)
-                                    .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                                    .foregroundStyle(env.accentColor)
                                 }
                                 .padding(12)
                                 .background(EcosystemTheme.cardBackground)
@@ -248,7 +247,7 @@ public struct DesktopPairingSheetView: View {
                                     .tint(EcosystemTheme.enclaveAccentViolet)
                                 Text(statusMsg)
                                     .font(.caption)
-                                    .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                                    .foregroundStyle(env.accentColor)
                             }
                             .padding(.horizontal, 24)
                         }
@@ -306,7 +305,7 @@ public struct DesktopPairingSheetView: View {
                                             .font(.footnote)
                                             .fontWeight(.semibold)
                                     }
-                                    .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                                    .foregroundStyle(env.accentColor)
                                 }
                                 .disabled(isActionDisabled || isProcessing)
                             }
@@ -349,10 +348,11 @@ public struct DesktopPairingSheetView: View {
                             dismiss()
                         }
                     }
-                    .foregroundStyle(EcosystemTheme.enclaveAccentViolet)
+                    .foregroundStyle(env.accentColor)
                     .keyboardShortcut(.cancelAction)
                 }
             }
+            .tint(env.accentColor)
             .sheet(isPresented: $isShowingScanner) {
                 QRScannerSheetView { scannedString in
                     if isScanningStep3 {

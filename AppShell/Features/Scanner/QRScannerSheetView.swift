@@ -24,8 +24,7 @@ public struct QRScannerSheetView: View {
     public var body: some View {
         NavigationStack {
             ZStack {
-                EcosystemTheme.canvasBackground
-                    .ignoresSafeArea()
+                EnclaveCanvasBackground(themeMode: env.state.themeMode, wallpaperURL: env.state.backgroundImageURL)
                 
                 VStack(spacing: 16) {
                     // Camera Viewfinder or Simulator Fallback
@@ -35,7 +34,7 @@ public struct QRScannerSheetView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 16))
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 16)
-                                        .stroke(EcosystemTheme.enclaveAccentBlue.opacity(0.6), lineWidth: 2)
+                                        .stroke(env.accentColor.opacity(0.6), lineWidth: 2)
                                 )
                             
                             // Viewfinder Reticle
@@ -43,7 +42,7 @@ public struct QRScannerSheetView: View {
                                 Spacer()
                                 RoundedRectangle(cornerRadius: 12)
                                     .strokeBorder(
-                                        EcosystemTheme.enclaveAccentBlue,
+                                        env.accentColor,
                                         style: StrokeStyle(lineWidth: 3, dash: [16, 8])
                                     )
                                     .frame(width: 220, height: 220)
@@ -71,7 +70,7 @@ public struct QRScannerSheetView: View {
                                 VStack(spacing: 12) {
                                     Image(systemName: isCameraAvailable ? "camera.badge.ellipsis" : "simulator")
                                         .font(.system(size: 52))
-                                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                                        .foregroundStyle(env.accentColor)
                                     
                                     if !isCameraAvailable {
                                         Text("Camera Hardware Unavailable")
@@ -92,7 +91,7 @@ public struct QRScannerSheetView: View {
                                             requestCameraAccess()
                                         }
                                         .font(.footnote)
-                                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                                        .foregroundStyle(env.accentColor)
                                     }
                                 }
                                 .padding()
@@ -128,7 +127,7 @@ public struct QRScannerSheetView: View {
                             .padding(.vertical, 6)
                             .padding(.horizontal, 8)
                             .background(EcosystemTheme.cardBackground)
-                            .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                            .foregroundStyle(env.accentColor)
                             .clipShape(RoundedRectangle(cornerRadius: 6))
                             
                             Button("Sample Airlock") {
@@ -139,7 +138,7 @@ public struct QRScannerSheetView: View {
                             .padding(.vertical, 6)
                             .padding(.horizontal, 8)
                             .background(EcosystemTheme.cardBackground)
-                            .foregroundStyle(EcosystemTheme.enclaveAccentViolet)
+                            .foregroundStyle(env.accentColor)
                             .clipShape(RoundedRectangle(cornerRadius: 6))
                             
                             Button("Sample Contact") {
@@ -164,7 +163,7 @@ public struct QRScannerSheetView: View {
                             .fontWeight(.semibold)
                             .frame(maxWidth: .infinity)
                             .padding()
-                            .background(EcosystemTheme.enclaveAccentBlue)
+                            .background(env.accentColor)
                             .foregroundStyle(.white)
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
@@ -183,7 +182,7 @@ public struct QRScannerSheetView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }
-                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        .foregroundStyle(env.accentColor)
                         .keyboardShortcut(.cancelAction)
                 }
                 

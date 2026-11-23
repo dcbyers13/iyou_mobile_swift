@@ -62,6 +62,7 @@ public struct CredentialPresentationSheet: View {
                     }
                 }
             }
+            .tint(env.accentColor)
             .onAppear {
                 if let current = signablePersonas.first(where: { $0.didKey == env.state.activePersona.didKey }) {
                     selectedPersona = current
@@ -106,7 +107,7 @@ public struct CredentialPresentationSheet: View {
                     
                     Text(request.credentialType)
                         .font(.caption)
-                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        .foregroundStyle(env.accentColor)
                 }
                 
                 Spacer()

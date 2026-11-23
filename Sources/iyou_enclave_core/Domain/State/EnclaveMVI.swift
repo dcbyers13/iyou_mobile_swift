@@ -70,6 +70,7 @@ public struct EnclaveViewState: Sendable, Equatable {
     public var themeMode: EnclaveThemeMode
     public var accentColor: EnclaveAccentColor
     public var backgroundImageURL: URL?
+    public var syncAppIconToTheme: Bool
     public var isSyncingOutbox: Bool
     public var lastSyncedAt: Date?
     public var pendingOfflineSyncUri: String?
@@ -106,6 +107,7 @@ public struct EnclaveViewState: Sendable, Equatable {
         themeMode: EnclaveThemeMode = .obsidianDark,
         accentColor: EnclaveAccentColor = .violet,
         backgroundImageURL: URL? = nil,
+        syncAppIconToTheme: Bool = true,
         isSyncingOutbox: Bool = false,
         lastSyncedAt: Date? = nil,
         pendingOfflineSyncUri: String? = nil,
@@ -144,6 +146,7 @@ public struct EnclaveViewState: Sendable, Equatable {
         self.themeMode = themeMode
         self.accentColor = accentColor
         self.backgroundImageURL = backgroundImageURL
+        self.syncAppIconToTheme = syncAppIconToTheme
         self.isSyncingOutbox = isSyncingOutbox
         self.lastSyncedAt = lastSyncedAt
         self.pendingOfflineSyncUri = pendingOfflineSyncUri
@@ -198,6 +201,7 @@ public enum EnclaveIntent: Sendable, Equatable {
     case completeInitialGraceWindowSetup(GraceWindowDuration)
     case setThemeMode(EnclaveThemeMode)
     case setAccentColor(EnclaveAccentColor)
+    case setSyncAppIconToTheme(Bool)
     case setBackgroundImageData(Data?)
     case clearBackgroundImage
     case selectPersona(Persona)

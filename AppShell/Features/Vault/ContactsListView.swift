@@ -82,7 +82,7 @@ public struct ContactsListView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Done") { dismiss() }
-                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        .foregroundStyle(env.accentColor)
                         .keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .primaryAction) {
@@ -92,7 +92,7 @@ public struct ContactsListView: View {
                         } label: {
                             Image(systemName: "person.text.rectangle")
                         }
-                        .foregroundStyle(EcosystemTheme.enclaveAccentViolet)
+                        .foregroundStyle(env.accentColor)
                         .accessibilityLabel("Share Identity Card")
 
                         Button {
@@ -100,17 +100,18 @@ public struct ContactsListView: View {
                         } label: {
                             Image(systemName: "square.and.arrow.up")
                         }
-                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        .foregroundStyle(env.accentColor)
                         
                         Button {
                             isShowingAddSheet = true
                         } label: {
                             Image(systemName: "person.badge.plus")
                         }
-                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        .foregroundStyle(env.accentColor)
                     }
                 }
             }
+            .tint(env.accentColor)
             .task {
                 await loadContacts()
             }
@@ -182,6 +183,7 @@ public struct ContactsListView: View {
 }
 
 private struct ContactRowView: View {
+    @Environment(AppEnvironment.self) private var env
     let contact: PeerContact
     var onRevoke: (() -> Void)? = nil
     
@@ -248,7 +250,7 @@ private struct ContactRowView: View {
         switch contact.trustLevel {
         case .level0: return EcosystemTheme.enclaveRose
         case .level0_5: return EcosystemTheme.enclaveAmber
-        case .level1: return EcosystemTheme.enclaveAccentBlue
+        case .level1: return env.accentColor
         }
     }
 }
@@ -267,8 +269,7 @@ private struct AddContactSheet: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                EcosystemTheme.canvasBackground
-                    .ignoresSafeArea()
+                EnclaveCanvasBackground(themeMode: env.state.themeMode, wallpaperURL: env.state.backgroundImageURL)
                 
                 VStack(spacing: 20) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -317,7 +318,7 @@ private struct AddContactSheet: View {
                             .font(.footnote)
                             .foregroundStyle(EcosystemTheme.textPrimary)
                     }
-                    .tint(EcosystemTheme.enclaveAccentBlue)
+                    .tint(env.accentColor)
                     .padding(.top, 4)
                     
                     Spacer()
@@ -339,7 +340,7 @@ private struct AddContactSheet: View {
                             .fontWeight(.semibold)
                             .frame(maxWidth: .infinity)
                             .padding()
-                            .background(EcosystemTheme.enclaveAccentBlue)
+                            .background(env.accentColor)
                             .foregroundStyle(.white)
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
@@ -348,6 +349,7 @@ private struct AddContactSheet: View {
                 .padding()
             }
             .navigationTitle("Add Contact")
+            .tint(env.accentColor)
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbarBackground(EcosystemTheme.background, for: .navigationBar)

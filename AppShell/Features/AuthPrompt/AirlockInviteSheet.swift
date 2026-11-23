@@ -16,19 +16,18 @@ public struct AirlockInviteSheet: View {
     public var body: some View {
         NavigationStack {
             ZStack {
-                EcosystemTheme.canvasBackground
-                    .ignoresSafeArea()
+                EnclaveCanvasBackground(themeMode: env.state.themeMode, wallpaperURL: env.state.backgroundImageURL)
                 
                 VStack(spacing: 20) {
                     // Emblem
                     ZStack {
                         Circle()
-                            .fill(EcosystemTheme.enclaveAccentViolet.opacity(0.15))
+                            .fill(env.accentColor.opacity(0.15))
                             .frame(width: 80, height: 80)
                         
                         Image(systemName: "key.radiowaves.forward")
                             .font(.system(size: 40))
-                            .foregroundStyle(EcosystemTheme.enclaveAccentViolet)
+                            .foregroundStyle(env.accentColor)
                     }
                     .padding(.top, 8)
                     
@@ -49,7 +48,7 @@ public struct AirlockInviteSheet: View {
                             title: "SPONSOR DID",
                             value: invite.sponsorDid,
                             badge: "SPONSOR",
-                            badgeColor: EcosystemTheme.enclaveAccentViolet
+                            badgeColor: env.accentColor
                         )
                         
                         Divider().background(EcosystemTheme.cardBorder)
@@ -96,7 +95,7 @@ public struct AirlockInviteSheet: View {
                             }
                             .frame(maxWidth: .infinity)
                             .padding()
-                            .background(EcosystemTheme.enclaveAccentViolet)
+                            .background(env.accentColor)
                             .foregroundStyle(.white)
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                         }
@@ -148,6 +147,7 @@ public struct AirlockInviteSheet: View {
                     .foregroundStyle(EcosystemTheme.slate300)
                 }
             }
+            .tint(env.accentColor)
         }
     }
 }
@@ -156,7 +156,7 @@ private struct DetailRow: View {
     let title: String
     let value: String
     var badge: String? = nil
-    var badgeColor: Color = EcosystemTheme.enclaveAccentBlue
+    var badgeColor: Color = EcosystemTheme.slate300
     var valueColor: Color = EcosystemTheme.textPrimary
     
     var body: some View {

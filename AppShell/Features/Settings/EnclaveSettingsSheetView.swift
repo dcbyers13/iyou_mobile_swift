@@ -88,6 +88,7 @@ public struct EnclaveSettingsSheetView: View {
                         .keyboardShortcut(.cancelAction)
                 }
             }
+            .tint(EcosystemTheme.accent(for: env.state.accentColor))
             .task {
                 await refreshData()
             }
@@ -302,6 +303,30 @@ public struct EnclaveSettingsSheetView: View {
             
             Divider().background(EcosystemTheme.cardBorder(for: env.state.themeMode))
             
+            // Match Home Screen Icon to Accent Toggle
+            Toggle(isOn: Binding(
+                get: { env.state.syncAppIconToTheme },
+                set: { enabled in
+                    Task {
+                        await env.handleIntent(.setSyncAppIconToTheme(enabled))
+                    }
+                }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Match Home Screen Icon to Accent")
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(EcosystemTheme.textPrimary(for: env.state.themeMode))
+                    Text("Automatically syncs your iOS home screen icon with the selected signature accent.")
+                        .font(.caption2)
+                        .foregroundStyle(EcosystemTheme.textSecondary(for: env.state.themeMode))
+                }
+            }
+            .tint(EcosystemTheme.accent(for: env.state.accentColor))
+            .accessibilityLabel("Match Home Screen Icon to Accent")
+            
+            Divider().background(EcosystemTheme.cardBorder(for: env.state.themeMode))
+            
             // Background Wallpaper Picker & Clear
             VStack(alignment: .leading, spacing: 10) {
                 Text("Background Wallpaper")
@@ -393,7 +418,7 @@ public struct EnclaveSettingsSheetView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Image(systemName: "shield.lefthalf.filled")
-                    .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                    .foregroundStyle(EcosystemTheme.accent(for: env.state.accentColor))
                 Text("UNLOCK GATE & SECURITY")
                     .font(.caption2)
                     .fontWeight(.bold)
@@ -436,7 +461,7 @@ public struct EnclaveSettingsSheetView: View {
                             Spacer()
                             if env.state.unlockMode == mode {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                                    .foregroundStyle(EcosystemTheme.accent(for: env.state.accentColor))
                             }
                         }
                         .padding(10)
@@ -615,7 +640,7 @@ public struct EnclaveSettingsSheetView: View {
                         .foregroundStyle(EcosystemTheme.textSecondary)
                 }
             }
-            .tint(EcosystemTheme.enclaveAccentBlue)
+            .tint(EcosystemTheme.accent(for: env.state.accentColor))
             .accessibilityLabel("Simple Mode Toggle")
             
             Divider().background(EcosystemTheme.cardBorder)
@@ -647,7 +672,7 @@ public struct EnclaveSettingsSheetView: View {
                         } label: {
                             Image(systemName: "pencil.circle.fill")
                                 .font(.title3)
-                                .foregroundStyle(EcosystemTheme.enclaveAccentViolet)
+                                .foregroundStyle(EcosystemTheme.accent(for: env.state.accentColor))
                         }
                         .accessibilityLabel("Edit label for \(persona.label)")
                     }
@@ -674,7 +699,7 @@ public struct EnclaveSettingsSheetView: View {
                                 }
                             }
                         }
-                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        .foregroundStyle(EcosystemTheme.accent(for: env.state.accentColor))
                         
                         Button("Cancel") {
                             editingPersonaDid = nil
@@ -701,11 +726,11 @@ public struct EnclaveSettingsSheetView: View {
                     .frame(maxWidth: .infinity)
                     .padding(8)
                     .background(EcosystemTheme.cardBackground)
-                    .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                    .foregroundStyle(EcosystemTheme.accent(for: env.state.accentColor))
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                     .overlay(
                         RoundedRectangle(cornerRadius: 8)
-                            .stroke(EcosystemTheme.enclaveAccentBlue.opacity(0.4), lineWidth: 1)
+                            .stroke(EcosystemTheme.accent(for: env.state.accentColor).opacity(0.4), lineWidth: 1)
                     )
                 }
             }
@@ -737,7 +762,7 @@ public struct EnclaveSettingsSheetView: View {
                 } label: {
                     Image(systemName: "plus.circle.fill")
                         .font(.subheadline)
-                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        .foregroundStyle(EcosystemTheme.accent(for: env.state.accentColor))
                 }
                 .accessibilityLabel("Add Relay URL")
             }
@@ -781,7 +806,7 @@ public struct EnclaveSettingsSheetView: View {
                             }
                         }
                         .font(.caption)
-                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        .foregroundStyle(EcosystemTheme.accent(for: env.state.accentColor))
                         
                         if env.state.relayEndpoints.count > 1 {
                             Button {
@@ -809,7 +834,7 @@ public struct EnclaveSettingsSheetView: View {
             } label: {
                 HStack(spacing: 6) {
                     if isProbingRelays {
-                        ProgressView().tint(EcosystemTheme.enclaveAccentBlue)
+                        ProgressView().tint(EcosystemTheme.accent(for: env.state.accentColor))
                     } else {
                         Image(systemName: "arrow.triangle.2.circlepath")
                     }
@@ -817,7 +842,7 @@ public struct EnclaveSettingsSheetView: View {
                 }
                 .font(.footnote)
                 .fontWeight(.medium)
-                .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                .foregroundStyle(EcosystemTheme.accent(for: env.state.accentColor))
             }
             .disabled(isProbingRelays)
         }

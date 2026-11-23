@@ -10,6 +10,7 @@ struct iyou_mobile_app: App {
         WindowGroup {
             VaultDashboardView()
                 .environment(environment)
+                .tint(environment.accentColor)
                 .preferredColorScheme(environment.state.themeMode == .obsidianDark ? .dark : .light)
                 .onOpenURL { url in
                     Task {

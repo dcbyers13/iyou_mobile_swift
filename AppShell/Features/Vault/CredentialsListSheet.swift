@@ -37,6 +37,7 @@ public struct CredentialsListSheet: View {
                     .foregroundStyle(EcosystemTheme.accent(for: env.state.accentColor))
                 }
             }
+            .tint(env.accentColor)
             .sheet(item: $inspectingCredential) { cred in
                 CredentialDetailSheet(credential: cred)
                     .environment(env)
@@ -118,8 +119,8 @@ public struct CredentialsListSheet: View {
                         .fontWeight(.medium)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
-                        .background(EcosystemTheme.enclaveAccentBlue.opacity(0.18))
-                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        .background(env.accentColor.opacity(0.18))
+                        .foregroundStyle(env.accentColor)
                         .clipShape(Capsule())
                 }
                 

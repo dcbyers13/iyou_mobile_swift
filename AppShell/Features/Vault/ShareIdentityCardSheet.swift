@@ -26,8 +26,7 @@ public struct ShareIdentityCardSheet: View {
     public var body: some View {
         NavigationStack {
             ZStack {
-                EcosystemTheme.canvasBackground
-                    .ignoresSafeArea()
+                EnclaveCanvasBackground(themeMode: env.state.themeMode, wallpaperURL: env.state.backgroundImageURL)
                 
                 ScrollView {
                     VStack(spacing: 20) {
@@ -122,7 +121,7 @@ public struct ShareIdentityCardSheet: View {
                                     } label: {
                                         HStack {
                                             Image(systemName: isDisclosed ? "checkmark.square.fill" : "square")
-                                                .foregroundStyle(isDisclosed ? EcosystemTheme.enclaveAccentBlue : EcosystemTheme.slate300)
+                                                .foregroundStyle(isDisclosed ? env.accentColor : EcosystemTheme.slate300)
                                             
                                             VStack(alignment: .leading, spacing: 2) {
                                                 Text(persona.label)
@@ -214,10 +213,11 @@ public struct ShareIdentityCardSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }
-                        .foregroundStyle(EcosystemTheme.enclaveAccentBlue)
+                        .foregroundStyle(env.accentColor)
                         .keyboardShortcut(.cancelAction)
                 }
             }
+            .tint(env.accentColor)
             .task {
                 if selectedIndices.isEmpty {
                     selectedIndices = Set(availablePersonas.map(\.index))

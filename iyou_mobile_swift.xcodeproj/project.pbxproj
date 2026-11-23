@@ -11,6 +11,7 @@
 		0D5BA94104C8BF74A5BCA31E /* QRCodeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21EFB008511C32B173C6E770 /* QRCodeView.swift */; };
 		0E1AF70F46A41927B75FDDAD /* PairDesktopEnclaveUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8066CD33FA9E6B7BF90D193 /* PairDesktopEnclaveUseCase.swift */; };
 		0F3AF4A427D0A561B75C63A8 /* EnclaveSessionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5B4F24113F5E834869FBA56 /* EnclaveSessionManager.swift */; };
+		10FA00B96BD5E64DDEF1383E /* AppIconManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C0E4BDA15ED6E7291ECBB37 /* AppIconManager.swift */; };
 		11FC1945726BAE408E23582B /* iyou_enclave_core.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 317FC0F681DCC06ABFF7622B /* iyou_enclave_core.framework */; };
 		15E064E4D18B8E629DE8DFBC /* DidRust.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 38119CD90520E7AFA2418143 /* DidRust.xcframework */; };
 		16B1A4CB8CA896B0BC56DB7A /* DependentProvisioningBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79CD06626DEE728F58B61556 /* DependentProvisioningBundle.swift */; };
@@ -71,6 +72,7 @@
 		ACEF1EB08FEE747940B7EB7E /* did_rust_uniffi.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D3DF6DC1D26BFE1906AC599 /* did_rust_uniffi.swift */; };
 		B066CB4ED9458BD00E0624CF /* BiometricAuthenticator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9471E460C5CCA16D80FBBF42 /* BiometricAuthenticator.swift */; };
 		BA63CAA668749020E061A05C /* RedeemInviteUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2DEEE59A61435D6BD82D30E /* RedeemInviteUseCase.swift */; };
+		C0C0471C90846096BC1C1A7D /* ThemeAccentAndAppIconTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8E529C8FE874A2D7D269B0E /* ThemeAccentAndAppIconTests.swift */; };
 		C412BACE045A2252EBA42332 /* DualModePairingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4CF293F96ABB259287AE299 /* DualModePairingTests.swift */; };
 		C4578865AEC71352BE8307DD /* HomeSyncFlushService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A048CDB315B33E6B2CB42DA /* HomeSyncFlushService.swift */; };
 		C60B970F8EC439669AAFE32A /* AppEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA6EA83C6BE91423D513362B /* AppEnvironment.swift */; };
@@ -173,6 +175,7 @@
 		87F5F1BFB0E54ECCCA55B990 /* PortableVcAndSessionKillSwitchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortableVcAndSessionKillSwitchTests.swift; sourceTree = "<group>"; };
 		88BB08EB00576D6A5509E19E /* iyou_mobile_app.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iyou_mobile_app.swift; sourceTree = "<group>"; };
 		89A69D1F7BC327B3DA2B341E /* EnclaveStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnclaveStore.swift; sourceTree = "<group>"; };
+		8C0E4BDA15ED6E7291ECBB37 /* AppIconManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconManager.swift; sourceTree = "<group>"; };
 		8ECBE98CE1297A98B15392D1 /* DidRustBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DidRustBridge.swift; sourceTree = "<group>"; };
 		90797A6C50F61B46E1B80613 /* AirlockInvite.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirlockInvite.swift; sourceTree = "<group>"; };
 		934B9204AAC07D3805229D1F /* FirstUseGraceWindowSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirstUseGraceWindowSheet.swift; sourceTree = "<group>"; };
@@ -186,6 +189,7 @@
 		A4C4596DAC14AB9F83D297F0 /* QRScannerSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScannerSheetView.swift; sourceTree = "<group>"; };
 		A4CF293F96ABB259287AE299 /* DualModePairingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DualModePairingTests.swift; sourceTree = "<group>"; };
 		A730E068B5586DF10092154D /* AirlockInviteSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirlockInviteSheet.swift; sourceTree = "<group>"; };
+		A8E529C8FE874A2D7D269B0E /* ThemeAccentAndAppIconTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeAccentAndAppIconTests.swift; sourceTree = "<group>"; };
 		ABA76371EFB7BDCBBC0CF308 /* VaultDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultDashboardView.swift; sourceTree = "<group>"; };
 		AF44F7CC7F0C899EFB5370E9 /* MyContactQrSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyContactQrSheet.swift; sourceTree = "<group>"; };
 		AFAADB40C92A0883F7D067AE /* DeepLinkRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepLinkRouter.swift; sourceTree = "<group>"; };
@@ -390,6 +394,7 @@
 				18906E3461AAE0A68E43A738 /* MultiModeUnlockAndSettingsTests.swift */,
 				87F5F1BFB0E54ECCCA55B990 /* PortableVcAndSessionKillSwitchTests.swift */,
 				4819201F7AD95C0EDCDD0A80 /* SignChallengeUseCaseTests.swift */,
+				A8E529C8FE874A2D7D269B0E /* ThemeAccentAndAppIconTests.swift */,
 				70356B524067F31B4D6530CB /* V2ManifestAndDisclosureCardTests.swift */,
 			);
 			name = iyou_enclave_core_tests;
@@ -399,6 +404,7 @@
 		9B0F66C7E6774CCFA5B40E95 /* Theme */ = {
 			isa = PBXGroup;
 			children = (
+				8C0E4BDA15ED6E7291ECBB37 /* AppIconManager.swift */,
 				E06720F00A2315351BEE51B6 /* EcosystemTheme.swift */,
 			);
 			path = Theme;
@@ -672,6 +678,7 @@
 				43DFE759A6476D3B687F523D /* MultiModeUnlockAndSettingsTests.swift in Sources */,
 				90615AE42C4191017792ABCC /* PortableVcAndSessionKillSwitchTests.swift in Sources */,
 				96315CD41146852EE17733A2 /* SignChallengeUseCaseTests.swift in Sources */,
+				C0C0471C90846096BC1C1A7D /* ThemeAccentAndAppIconTests.swift in Sources */,
 				23A7149508152933AD6027F2 /* V2ManifestAndDisclosureCardTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -682,6 +689,7 @@
 			files = (
 				964A8C7300659DBD9AE00DC0 /* AirlockInviteSheet.swift in Sources */,
 				C60B970F8EC439669AAFE32A /* AppEnvironment.swift in Sources */,
+				10FA00B96BD5E64DDEF1383E /* AppIconManager.swift in Sources */,
 				7B1671D4F15F5F8A72CDA36C /* ChallengeApprovalSheet.swift in Sources */,
 				CD339E76644BD8602D9C9BE2 /* ContactsListView.swift in Sources */,
 				65D334D6159F3F1FDF508BAF /* CredentialImportSheet.swift in Sources */,
@@ -765,6 +773,13 @@
 		1C1550641B941E810700D4F0 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = (
+					"AppIcon-Indigo",
+					"AppIcon-Emerald",
+					"AppIcon-Teal",
+					"AppIcon-Amber",
+					"AppIcon-Rose",
+				);
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = AppShell/iyou_mobile_swift.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
@@ -961,6 +976,13 @@
 		B89DD83D110FD8E9ADE6EB44 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = (
+					"AppIcon-Indigo",
+					"AppIcon-Emerald",
+					"AppIcon-Teal",
+					"AppIcon-Amber",
+					"AppIcon-Rose",
+				);
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = AppShell/iyou_mobile_swift.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
