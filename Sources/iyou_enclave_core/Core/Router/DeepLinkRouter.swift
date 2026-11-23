@@ -116,6 +116,7 @@ public enum ParsedRoute: Sendable, Equatable {
     case dependentBundle(DependentProvisioningBundle)
     case credentialImport(CredentialImportProposal)
     case credentialPresentation(CredentialPresentationRequest)
+    case recoveryShard(bundle: String)
     case unrecognized(URL)
 }
 
@@ -323,6 +324,15 @@ public struct DeepLinkRouter: Sendable {
             ))
         }
         
+        // 9. Inner Circle social recovery shard: iyourecover://shard?bundle=...
+        if components.scheme == "iyourecover" {
+            guard let bundle = components.queryItems?.first(where: { $0.name == "bundle" || $0.name == "data" })?.value,
+                  !bundle.isEmpty else {
+                throw EnclaveError.invalidChallengeUri("Missing 'bundle' parameter in recovery shard URI")
+            }
+            return .recoveryShard(bundle: bundle)
+        }
+
         return .unrecognized(url)
     }
     

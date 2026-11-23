@@ -318,6 +318,10 @@ public actor EnclaveStore {
                     internalState.pendingCredentialPresentation = req
                     internalState.statusMessage = "Credential Presentation Request Scanned"
                     internalState.error = nil
+                case .recoveryShard(let bundle):
+                    internalState.pendingRecoveryShardUri = url.absoluteString
+                    internalState.statusMessage = "Inner Circle Recovery Shard Scanned"
+                    internalState.error = nil
                 case .unrecognized(let url):
                     let rawString = url.absoluteString
                     if (rawString.hasPrefix("{") || rawString.contains("dependent_id")),
@@ -379,6 +383,38 @@ public actor EnclaveStore {
             await sessionManager.onBackground()
             internalState.status = .locked
             internalState.statusMessage = "Volatile Seed Purged"
+            
+        case .issueRecoveryShards(let passphrase):
+            do {
+                let bundles = try await issueRecoveryShards(passphrase: passphrase)
+                internalState.recoveryShardBundles = bundles
+                internalState.statusMessage = "3 Inner Circle Guardian Shards Sealed (2-of-3)"
+                internalState.error = nil
+            } catch let error as EnclaveError {
+                internalState.error = error
+            } catch {
+                internalState.error = .cryptoBridgeFailed(error.localizedDescription)
+            }
+            
+        case .recoverFromShards(let shards):
+            do {
+                try await recoverFromShards(shards)
+                internalState.pendingRecoveryShardUri = nil
+                internalState.statusMessage = "Sovereign Enclave Recovered from Inner Circle"
+                internalState.error = nil
+            } catch let error as EnclaveError {
+                internalState.error = error
+            } catch {
+                internalState.error = .cryptoBridgeFailed(error.localizedDescription)
+            }
+            
+        case .dismissRecoveryShards:
+            internalState.recoveryShardBundles = []
+            
+        case .captureRecoveryShardUri(let uri):
+            internalState.pendingRecoveryShardUri = uri
+            internalState.statusMessage = "Recovery Shard Captured"
+            internalState.error = nil
 
         case .createContextualPersona(let label):
             guard !internalState.isDependentLeaf else {
@@ -816,6 +852,8 @@ public actor EnclaveStore {
         internalState.hasConfiguredPin = false
         internalState.statusMessage = "Enclave Unpaired & Wiped"
         internalState.error = nil
+        internalState.recoveryShardBundles = []
+        internalState.pendingRecoveryShardUri = nil
     }
     
     public func createNewEnclave() async throws {
@@ -843,6 +881,88 @@ public actor EnclaveStore {
         internalState.status = .unlocked(expiresAt: Date().addingTimeInterval(internalState.graceWindow.seconds))
         internalState.statusMessage = "Seed Imported Successfully"
         internalState.error = nil
+    }
+    
+    // MARK: - 2-of-3 Inner Circle Social Recovery
+    
+    /// Force a fresh biometric / passphrase prompt before any Shamir material is produced.
+    private func reauthenticateForRecovery(passphrase: String?) async throws {
+        let mode = await seedStore.getUnlockMode()
+        if mode.requiresPassphrase {
+            guard let passphrase, !passphrase.isEmpty else {
+                throw EnclaveError.cryptoBridgeFailed("Passphrase required to issue recovery shards")
+            }
+            try await sessionManager.unlockWithPassphrase(
+                passphrase: passphrase,
+                with: seedStore,
+                authenticator: authenticator,
+                cryptoBridge: cryptoBridge,
+                reason: "Re-authenticate to issue Inner Circle recovery shards"
+            )
+        } else {
+            try await sessionManager.unlock(
+                with: seedStore,
+                authenticator: authenticator,
+                reason: "Re-authenticate to issue Inner Circle recovery shards"
+            )
+        }
+    }
+    
+    /// Split the root seed into 3 sealed guardian shards. Requires >= 3 Level 0 contacts.
+    public func issueRecoveryShards(passphrase: String?) async throws -> [RecoveryShardBundle] {
+        let guardians = (try await contactStore.listContacts())
+            .filter { $0.trustLevel == .level0 && !$0.isRevoked }
+        guard guardians.count >= 3 else {
+            throw EnclaveError.cryptoBridgeFailed(
+                "Inner Circle recovery requires at least 3 Level 0 contacts (found \(guardians.count))"
+            )
+        }
+        
+        try await reauthenticateForRecovery(passphrase: passphrase)
+        let seed = try await sessionManager.getUnlockedSeed()
+        let shares = try cryptoBridge.splitRootSeedShards(rootSeed: seed)
+        guard shares.count == 3 else {
+            throw EnclaveError.cryptoBridgeFailed("Rust FFI must return exactly 3 recovery shares")
+        }
+        
+        let selected = Array(guardians.prefix(3))
+        var bundles: [RecoveryShardBundle] = []
+        bundles.reserveCapacity(3)
+        for (index, guardian) in selected.enumerated() {
+            let share = shares[index]
+            let sealed = try cryptoBridge.encryptRecoveryShard(
+                shareHex: share,
+                guardianDid: guardian.peerId
+            )
+            let presentation = RecoverySharePresentation(
+                guardianDid: guardian.peerId,
+                share: share
+            )
+            bundles.append(RecoveryShardBundle(
+                guardianDid: guardian.peerId,
+                guardianName: guardian.displayName,
+                shareUri: presentation.uri,
+                encryptedBundle: sealed
+            ))
+        }
+        return bundles
+    }
+    
+    /// Reconstruct the 32-byte root seed from any 2 presented guardian shards.
+    public func recoverFromShards(_ inputs: [String]) async throws {
+        guard inputs.count >= 2 else {
+            throw EnclaveError.cryptoBridgeFailed("At least 2 guardian shards are required")
+        }
+        var shares: [String] = []
+        for input in inputs {
+            let presentation = try RecoverySharePresentation.decode(from: input)
+            guard presentation.threshold == 2, presentation.totalShares == 3 else {
+                throw EnclaveError.cryptoBridgeFailed("Unsupported recovery shard threshold")
+            }
+            shares.append(presentation.share)
+        }
+        let seedBytes = try cryptoBridge.reconstructRootSeedFromShards(shards: shares)
+        try await importSeed(bytes: seedBytes)
     }
 
     public func importManifest(_ manifest: PairedVaultManifestFfi) async throws {

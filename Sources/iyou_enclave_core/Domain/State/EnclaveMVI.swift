@@ -82,6 +82,10 @@ public struct EnclaveViewState: Sendable, Equatable {
     public var sessionRevokeSuccess: Bool
     public var isStepUpLockActive: Bool
     public var hasConfiguredPin: Bool
+    /// Guardian presentation bundles produced by the 2-of-3 issuance ceremony.
+    public var recoveryShardBundles: [RecoveryShardBundle]
+    /// Shard URI received via deep link (scanned QR / universal link) for recovery.
+    public var pendingRecoveryShardUri: String?
     
     public init(
         status: EnclaveStatus = .booting,
@@ -120,7 +124,9 @@ public struct EnclaveViewState: Sendable, Equatable {
         isRevokingSessions: Bool = false,
         sessionRevokeSuccess: Bool = false,
         isStepUpLockActive: Bool = false,
-        hasConfiguredPin: Bool = false
+        hasConfiguredPin: Bool = false,
+        recoveryShardBundles: [RecoveryShardBundle] = [],
+        pendingRecoveryShardUri: String? = nil
     ) {
         if isUnlocked && status == .locked {
             self.status = .unlocked(expiresAt: nil)
@@ -162,6 +168,8 @@ public struct EnclaveViewState: Sendable, Equatable {
         self.sessionRevokeSuccess = sessionRevokeSuccess
         self.isStepUpLockActive = isStepUpLockActive
         self.hasConfiguredPin = hasConfiguredPin
+        self.recoveryShardBundles = recoveryShardBundles
+        self.pendingRecoveryShardUri = pendingRecoveryShardUri
     }
 }
 
@@ -221,4 +229,10 @@ public enum EnclaveIntent: Sendable, Equatable {
     case dismissChallengeSuccess
     case probeRelay
     case purgeMemory
+    
+    // 2-of-3 Inner Circle social recovery
+    case issueRecoveryShards(passphrase: String?)
+    case recoverFromShards([String])
+    case dismissRecoveryShards
+    case captureRecoveryShardUri(String)
 }

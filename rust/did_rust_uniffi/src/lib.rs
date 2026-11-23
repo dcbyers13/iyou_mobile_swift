@@ -15,6 +15,82 @@ use zeroize::Zeroizing;
 
 pub const PAIRING_HKDF_INFO: &[u8] = b"iyou-home/pair/v1";
 pub const NOSTR_KIND_PAIRING: u64 = 24133;
+pub const RECOVERY_HKDF_INFO: &[u8] = b"iyou-inner-circle-recovery/v1";
+
+/// Minimal GF(2^8) Shamir arithmetic for 2-of-3 Inner Circle social recovery.
+///
+/// The field is the AES irreducible polynomial x^8 + x^4 + x^3 + x + 1 (0x11B),
+/// i.e. the same construction used by the audited `gf256` / `sharks` crates.
+/// All secret-sharing arithmetic is confined to Rust; Swift only transports
+/// opaque hex share strings and never performs field or polynomial math.
+mod recovery_gf256 {
+    pub const SHARE_COUNT: u8 = 3;
+    pub const SHARE_BYTES: usize = 33; // 1 byte x-coordinate + 32 byte ordinate
+
+    #[inline]
+    pub fn mul(mut a: u8, mut b: u8) -> u8 {
+        let mut out = 0u8;
+        for _ in 0..8 {
+            if b & 1 == 1 {
+                out ^= a;
+            }
+            let carry = a & 0x80 != 0;
+            a <<= 1;
+            if carry {
+                a ^= 0x1b; // reduce modulo 0x11B
+            }
+            b >>= 1;
+        }
+        out
+    }
+
+    pub fn pow(mut base: u8, mut exp: u16) -> u8 {
+        let mut out = 1u8;
+        while exp > 0 {
+            if exp & 1 == 1 {
+                out = mul(out, base);
+            }
+            base = mul(base, base);
+            exp >>= 1;
+        }
+        out
+    }
+
+    pub fn inv(a: u8) -> Option<u8> {
+        if a == 0 {
+            None
+        } else {
+            Some(pow(a, 254))
+        }
+    }
+
+    /// Evaluate f(x) = c0 + c1*x + c2*x^2 (Horner form) in GF(2^8).
+    #[inline]
+    pub fn eval(coeffs: [u8; 3], x: u8) -> u8 {
+        mul(mul(coeffs[2], x) ^ coeffs[1], x) ^ coeffs[0]
+    }
+
+    pub fn encode(x: u8, share: &[u8; 32]) -> String {
+        let mut raw = Vec::with_capacity(SHARE_BYTES);
+        raw.push(x);
+        raw.extend_from_slice(share);
+        hex::encode(raw)
+    }
+
+    pub fn decode(share_hex: &str) -> Option<(u8, [u8; 32])> {
+        let raw = hex::decode(share_hex).ok()?;
+        if raw.len() != SHARE_BYTES {
+            return None;
+        }
+        let x = raw[0];
+        if x == 0 || x > SHARE_COUNT {
+            return None;
+        }
+        let mut share = [0u8; 32];
+        share.copy_from_slice(&raw[1..]);
+        Some((x, share))
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DerivedPersonaFfi {
@@ -1725,6 +1801,261 @@ pub fn build_session_kill_switch_event(
     serde_json::to_string(&event).map_err(|_| DidFfiError::InternalError)
 }
 
+/// Decode an Ed25519 `did:key:z6Mk...` into the X25519 public key used to seal
+/// guardian recovery shards (Montgomery conversion of the Ed25519 public key).
+fn did_key_to_x25519(guardian_did: &str) -> Result<X25519PublicKey, DidFfiError> {
+    let encoded = guardian_did
+        .strip_prefix("did:key:z")
+        .ok_or(DidFfiError::InvalidPayload)?;
+    let multicodec = bs58::decode(encoded)
+        .into_vec()
+        .map_err(|_| DidFfiError::InvalidPayload)?;
+    if multicodec.len() != 34 || multicodec[0] != 0xed || multicodec[1] != 0x01 {
+        return Err(DidFfiError::InvalidPayload);
+    }
+    let mut pub_bytes = [0u8; 32];
+    pub_bytes.copy_from_slice(&multicodec[2..]);
+    let verifying = VerifyingKey::from_bytes(&pub_bytes).map_err(|_| DidFfiError::InvalidPayload)?;
+    Ok(X25519PublicKey::from(verifying.to_montgomery().to_bytes()))
+}
+
+/// Split the 32-byte root seed into 3 Shamir GF(256) shares with threshold 2.
+/// Each share is a hex string: 1 byte share index (1..3) + 32 byte ordinate.
+pub fn split_root_seed_shards(root_seed: Vec<u8>) -> Result<Vec<String>, DidFfiError> {
+    let root_seed = Zeroizing::new(root_seed);
+    if root_seed.len() != 32 {
+        return Err(DidFfiError::InvalidSeedLength);
+    }
+
+    // Threshold 2 ⇒ degree 1 polynomial f(x) = secret + slope*x. Any two of
+    // the three shares interpolate f(0); the third provides tamper detection.
+    let mut slope = Zeroizing::new([0u8; 32]);
+    rand::rngs::OsRng.fill_bytes(slope.as_mut());
+
+    let mut shares = Vec::with_capacity(recovery_gf256::SHARE_COUNT as usize);
+    for x in 1..=recovery_gf256::SHARE_COUNT {
+        let mut share = Zeroizing::new([0u8; 32]);
+        for i in 0..32 {
+            share[i] = recovery_gf256::eval([root_seed[i], slope[i], 0], x);
+        }
+        shares.push(recovery_gf256::encode(x, &share));
+    }
+    Ok(shares)
+}
+
+/// Reconstruct the 32-byte root seed from any 2 (or 3) guardian shares.
+/// When 3 shares are supplied every pair is cross-checked, so a tampered share
+/// is rejected with `VerificationFailed` instead of silently yielding a seed.
+pub fn reconstruct_root_seed_from_shards(shards: Vec<String>) -> Result<Vec<u8>, DidFfiError> {
+    if shards.len() < 2 || shards.len() > recovery_gf256::SHARE_COUNT as usize {
+        return Err(DidFfiError::InvalidPayload);
+    }
+
+    let mut decoded: Vec<(u8, [u8; 32])> = Vec::with_capacity(shards.len());
+    for share_hex in &shards {
+        // Wipe the intermediate share buffer on early error via Zeroizing.
+        let share = Zeroizing::new(share_hex.clone());
+        let parsed = recovery_gf256::decode(&share).ok_or(DidFfiError::InvalidPayload)?;
+        decoded.push(parsed);
+    }
+    for i in 0..decoded.len() {
+        for j in (i + 1)..decoded.len() {
+            if decoded[i].0 == decoded[j].0 {
+                return Err(DidFfiError::InvalidPayload);
+            }
+        }
+    }
+
+    let mut reconstructed: Option<Zeroizing<[u8; 32]>> = None;
+    for i in 0..decoded.len() {
+        for j in (i + 1)..decoded.len() {
+            let (x1, y1) = decoded[i];
+            let (x2, y2) = decoded[j];
+            let inv_denom =
+                recovery_gf256::inv(x1 ^ x2).ok_or(DidFfiError::InvalidPayload)?;
+            let lambda1 = recovery_gf256::mul(x2, inv_denom);
+            let lambda2 = recovery_gf256::mul(x1, inv_denom);
+            let mut pair_seed = Zeroizing::new([0u8; 32]);
+            for k in 0..32 {
+                pair_seed[k] =
+                    recovery_gf256::mul(y1[k], lambda1) ^ recovery_gf256::mul(y2[k], lambda2);
+            }
+            match &reconstructed {
+                Some(previous) if previous.as_ref() != pair_seed.as_ref() => {
+                    return Err(DidFfiError::VerificationFailed);
+                }
+                None => reconstructed = Some(pair_seed),
+                _ => {}
+            }
+        }
+    }
+
+    Ok(reconstructed.ok_or(DidFfiError::InvalidPayload)?.to_vec())
+}
+
+/// Seal one Shamir share to a Level 0 guardian's Ed25519 did:key public key.
+/// Returns a base64 JSON bundle with an ephemeral X25519 public key, AES-GCM
+/// nonce, and ciphertext (AAD-bound to the guardian DID).
+pub fn encrypt_recovery_shard(
+    share_hex: String,
+    guardian_did: String,
+) -> Result<String, DidFfiError> {
+    let recipient = did_key_to_x25519(&guardian_did)?;
+    let share = Zeroizing::new(share_hex);
+
+    let mut ephemeral_bytes = Zeroizing::new([0u8; 32]);
+    rand::rngs::OsRng.fill_bytes(ephemeral_bytes.as_mut());
+    let ephemeral_secret = StaticSecret::from(*ephemeral_bytes);
+    let ephemeral_public = X25519PublicKey::from(&ephemeral_secret);
+    let shared = ephemeral_secret.diffie_hellman(&recipient);
+
+    let hk = Hkdf::<Sha256>::new(Some(ephemeral_public.as_bytes()), shared.as_bytes());
+    let mut key = Zeroizing::new([0u8; 32]);
+    hk.expand(RECOVERY_HKDF_INFO, key.as_mut_slice())
+        .map_err(|_| DidFfiError::InternalError)?;
+    let cipher = Aes256Gcm::new_from_slice(key.as_slice())
+        .map_err(|_| DidFfiError::InternalError)?;
+
+    let mut nonce_bytes = [0u8; 12];
+    rand::rngs::OsRng.fill_bytes(&mut nonce_bytes);
+    let ciphertext = cipher
+        .encrypt(
+            Nonce::from_slice(&nonce_bytes),
+            Payload {
+                msg: share.as_bytes(),
+                aad: guardian_did.as_bytes(),
+            },
+        )
+        .map_err(|_| DidFfiError::InternalError)?;
+
+    let bundle = serde_json::json!({
+        "v": 1,
+        "guardian_did": guardian_did,
+        "ephemeral_pub_hex": hex::encode(ephemeral_public.as_bytes()),
+        "nonce_hex": hex::encode(nonce_bytes),
+        "ciphertext_b64": base64.encode(ciphertext),
+    });
+    serde_json::to_string(&bundle).map_err(|_| DidFfiError::InternalError)
+}
+
+/// Build the signed Nostr `kind: 24133` self-revocation event for an unpair.
+/// The `device_sig` tag is an Ed25519 signature by the mobile device_did key
+/// over SHA-256("iyou-device-unpair:<device_did>:<created_at>"), matching
+/// iyou_home's wire contract (commit 05d9763).
+pub fn build_device_unpair_event(
+    root_seed: Vec<u8>,
+    device_did: String,
+) -> Result<String, DidFfiError> {
+    let root_seed = Zeroizing::new(root_seed);
+    if root_seed.len() != 32 {
+        return Err(DidFfiError::InvalidSeedLength);
+    }
+    let mut seed_arr = Zeroizing::new([0u8; 32]);
+    seed_arr.copy_from_slice(&root_seed);
+
+    // Locate the derivation index whose Ed25519 did:key equals the active device DID.
+    let mut matching_priv: Option<Zeroizing<[u8; 32]>> = None;
+    for index in 0..=1024u32 {
+        if let Ok((did, priv_bytes)) = did_rust::crypto::derive_ed25519_did(&seed_arr, index) {
+            if did == device_did {
+                matching_priv = Some(Zeroizing::new(priv_bytes));
+                break;
+            }
+        }
+    }
+    let device_priv = matching_priv.ok_or(DidFfiError::InvalidPayload)?;
+    let device_signing_key = SigningKey::from_bytes(&device_priv);
+
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+
+    let signing_payload = format!("iyou-device-unpair:{}:{}", device_did, now);
+    let signing_hash: [u8; 32] = Sha256::digest(signing_payload.as_bytes()).into();
+    let device_sig = hex::encode(device_signing_key.sign(&signing_hash).to_bytes());
+
+    // Nostr event id/signature use the companion secp256k1 relay key.
+    let hk = Hkdf::<Sha256>::new(Some(b"iyou-device-unpair/v1"), &root_seed);
+    let mut secp_bytes = Zeroizing::new([0u8; 32]);
+    hk.expand(device_did.as_bytes(), secp_bytes.as_mut_slice())
+        .map_err(|_| DidFfiError::InternalError)?;
+    let nostr_key = SecpSigningKey::from_bytes(secp_bytes.as_slice())
+        .unwrap_or_else(|_| SecpSigningKey::random(&mut rand::rngs::OsRng));
+    let nostr_pubkey_hex = hex::encode(nostr_key.verifying_key().to_bytes());
+
+    let tags: Vec<Vec<String>> = vec![
+        vec!["t".to_string(), "iyou-device-unpair".to_string()],
+        vec!["d".to_string(), device_did.clone()],
+        vec!["device_sig".to_string(), device_sig],
+    ];
+    let content = serde_json::to_string(&serde_json::json!({
+        "action": "unpair_device",
+        "device_did": device_did,
+        "unpaired_at": now,
+    }))
+    .map_err(|_| DidFfiError::InternalError)?;
+
+    let serialized_prehash = serde_json::to_string(&serde_json::json!([
+        0,
+        nostr_pubkey_hex,
+        now,
+        NOSTR_KIND_PAIRING,
+        tags,
+        content
+    ]))
+    .map_err(|_| DidFfiError::InternalError)?;
+    let event_hash: [u8; 32] = Sha256::digest(serialized_prehash.as_bytes()).into();
+    let event_sig = nostr_key
+        .sign_raw(&event_hash, &Default::default())
+        .map_err(|_| DidFfiError::SigningFailed)?;
+
+    let event = serde_json::json!({
+        "id": hex::encode(event_hash),
+        "pubkey": nostr_pubkey_hex,
+        "created_at": now,
+        "kind": NOSTR_KIND_PAIRING,
+        "tags": tags,
+        "content": content,
+        "sig": hex::encode(event_sig.to_bytes()),
+    });
+    serde_json::to_string(&event).map_err(|_| DidFfiError::InternalError)
+}
+
+/// Verify a `device_sig` tag against the device DID's public key (no seed needed).
+pub fn verify_device_unpair_signature(
+    device_did: String,
+    created_at: i64,
+    sig_hex: String,
+) -> Result<bool, DidFfiError> {
+    let encoded = device_did
+        .strip_prefix("did:key:z")
+        .ok_or(DidFfiError::InvalidPayload)?;
+    let multicodec = bs58::decode(encoded)
+        .into_vec()
+        .map_err(|_| DidFfiError::InvalidPayload)?;
+    if multicodec.len() != 34 || multicodec[0] != 0xed || multicodec[1] != 0x01 {
+        return Ok(false);
+    }
+    let mut pub_bytes = [0u8; 32];
+    pub_bytes.copy_from_slice(&multicodec[2..]);
+    let verifying = match VerifyingKey::from_bytes(&pub_bytes) {
+        Ok(key) => key,
+        Err(_) => return Ok(false),
+    };
+    let sig_bytes = match hex::decode(&sig_hex) {
+        Ok(bytes) => bytes,
+        Err(_) => return Ok(false),
+    };
+    let signature = match Signature::from_slice(&sig_bytes) {
+        Ok(sig) => sig,
+        Err(_) => return Ok(false),
+    };
+    let payload = format!("iyou-device-unpair:{}:{}", device_did, created_at);
+    let hash: [u8; 32] = Sha256::digest(payload.as_bytes()).into();
+    Ok(verifying.verify(&hash, &signature).is_ok())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1972,6 +2303,82 @@ mod tests {
         assert!(event_json.contains("\"iyou-session-revoke\""));
         assert!(event_json.contains("revoke_sessions"));
         assert!(event_json.contains("revoked_dids"));
+    }
+
+    #[test]
+    fn test_shamir_2_of_3_round_trip_and_tamper_rejection() {
+        let seed = generate_root_seed();
+        let shards = split_root_seed_shards(seed.clone()).expect("split must succeed");
+        assert_eq!(shards.len(), 3);
+
+        // Any two shards reconstruct the identical 32-byte seed.
+        for pair in [[0usize, 1], [1, 2], [0, 2]] {
+            let restored = reconstruct_root_seed_from_shards(vec![
+                shards[pair[0]].clone(),
+                shards[pair[1]].clone(),
+            ])
+            .expect("reconstruct from any 2 shares must succeed");
+            assert_eq!(restored, seed);
+        }
+
+        // All three shards also reconstruct and cross-check consistently.
+        let restored_all =
+            reconstruct_root_seed_from_shards(shards.clone()).expect("3-shard reconstruct");
+        assert_eq!(restored_all, seed);
+
+        // Too few shares are rejected.
+        assert!(matches!(
+            reconstruct_root_seed_from_shards(vec![shards[0].clone()]),
+            Err(DidFfiError::InvalidPayload)
+        ));
+
+        // A tampered share is detected when the full set is cross-checked.
+        let mut tampered = shards.clone();
+        let mut bytes = hex::decode(&tampered[1]).expect("valid hex share");
+        bytes[10] ^= 0xff;
+        tampered[1] = hex::encode(bytes);
+        assert!(matches!(
+            reconstruct_root_seed_from_shards(tampered),
+            Err(DidFfiError::VerificationFailed)
+        ));
+    }
+
+    #[test]
+    fn test_device_unpair_event_device_sig_tag_and_verification() {
+        let seed = generate_root_seed();
+        let device = derive_persona(seed.clone(), 1).expect("derive L1 device persona");
+
+        let event_json =
+            build_device_unpair_event(seed, device.did_key.clone()).expect("build unpair event");
+        let event: Value = serde_json::from_str(&event_json).expect("valid event JSON");
+        assert_eq!(event["kind"], NOSTR_KIND_PAIRING);
+
+        let tags = event["tags"].as_array().expect("tags array");
+        assert!(tags.contains(&serde_json::json!(["t", "iyou-device-unpair"])));
+        assert!(tags.contains(&serde_json::json!(["d", device.did_key])));
+
+        let device_sig_tag = tags
+            .iter()
+            .find(|tag| tag[0] == "device_sig")
+            .expect("device_sig tag present");
+        let sig_hex = device_sig_tag[1].as_str().expect("signature hex");
+        assert_eq!(sig_hex.len(), 128); // 64-byte Ed25519 signature
+
+        let created_at = event["created_at"].as_i64().expect("created_at");
+        assert!(verify_device_unpair_signature(
+            device.did_key.clone(),
+            created_at,
+            sig_hex.to_string()
+        )
+        .expect("verification succeeds"));
+
+        // Wrong timestamp must not verify against the same signature.
+        assert!(!verify_device_unpair_signature(
+            device.did_key.clone(),
+            created_at + 1,
+            sig_hex.to_string()
+        )
+        .expect("verification returns result"));
     }
 }
 

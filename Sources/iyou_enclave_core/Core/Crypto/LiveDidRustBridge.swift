@@ -443,10 +443,84 @@ public final class LiveDidRustBridge: DidRustBridgeProtocol, @unchecked Sendable
         deviceDid: String
     ) throws -> String {
         guard rootSeed.isValid else { throw EnclaveError.sessionLocked }
-        let now = Int64(Date().timeIntervalSince1970)
-        let contentJson = "{\"action\":\"unpair_device\",\"device_did\":\"\(deviceDid)\",\"unpaired_at\":\(now)}"
-        return """
-        {"id":"unpair_\(UUID().uuidString.prefix(16))","pubkey":"\(deviceDid)","created_at":\(now),"kind":24133,"tags":[["t","iyou-device-unpair"],["d","\(deviceDid)"]],"content":"\(contentJson.replacingOccurrences(of: "\"", with: "\\\""))","sig":"sig_unpair_\(now)"}
-        """
+        let seedBytes = try rootSeed.copyBytes()
+        do {
+            // Event assembly and the device_sig Ed25519 signature both execute in Rust.
+            return try iyou_enclave_core.buildDeviceUnpairEvent(
+                rootSeed: Data(seedBytes),
+                deviceDid: deviceDid
+            )
+        } catch let err as DidFfiError {
+            throw EnclaveError.cryptoBridgeFailed("Build device unpair event failed: \(err)")
+        } catch {
+            throw EnclaveError.cryptoBridgeFailed(error.localizedDescription)
+        }
+    }
+    
+    public func verifyDeviceUnpairSignature(
+        deviceDid: String,
+        createdAt: Int64,
+        sigHex: String
+    ) throws -> Bool {
+        do {
+            return try iyou_enclave_core.verifyDeviceUnpairSignature(
+                deviceDid: deviceDid,
+                createdAt: createdAt,
+                sigHex: sigHex
+            )
+        } catch let err as DidFfiError {
+            throw EnclaveError.cryptoBridgeFailed("Verify device signature failed: \(err)")
+        } catch {
+            throw EnclaveError.cryptoBridgeFailed(error.localizedDescription)
+        }
+    }
+    
+    // MARK: - 2-of-3 Inner Circle Social Recovery (Rust FFI only)
+    
+    public func splitRootSeedShards(rootSeed: SecureSeedBuffer) throws -> [String] {
+        guard rootSeed.isValid else { throw EnclaveError.sessionLocked }
+        let seedBytes = try rootSeed.copyBytes()
+        do {
+            return try iyou_enclave_core.splitRootSeedShards(rootSeed: Data(seedBytes))
+        } catch let err as DidFfiError {
+            throw EnclaveError.cryptoBridgeFailed("Split recovery shards failed: \(err)")
+        } catch {
+            throw EnclaveError.cryptoBridgeFailed(error.localizedDescription)
+        }
+    }
+    
+    public func reconstructRootSeedFromShards(shards: [String]) throws -> [UInt8] {
+        do {
+            let data = try iyou_enclave_core.reconstructRootSeedFromShards(shards: shards)
+            let bytes = Array(data)
+            guard bytes.count == 32 else {
+                throw EnclaveError.cryptoBridgeFailed("Reconstructed seed must be 32 bytes")
+            }
+            return bytes
+        } catch let err as DidFfiError {
+            switch err {
+            case .VerificationFailed:
+                throw EnclaveError.cryptoBridgeFailed("Recovery shard verification failed: inconsistent shares")
+            case .InvalidPayload:
+                throw EnclaveError.cryptoBridgeFailed("Invalid or duplicate recovery shards")
+            default:
+                throw EnclaveError.cryptoBridgeFailed("Reconstruct seed failed: \(err)")
+            }
+        } catch {
+            throw EnclaveError.cryptoBridgeFailed(error.localizedDescription)
+        }
+    }
+    
+    public func encryptRecoveryShard(shareHex: String, guardianDid: String) throws -> String {
+        do {
+            return try iyou_enclave_core.encryptRecoveryShard(
+                shareHex: shareHex,
+                guardianDid: guardianDid
+            )
+        } catch let err as DidFfiError {
+            throw EnclaveError.cryptoBridgeFailed("Encrypt recovery shard failed: \(err)")
+        } catch {
+            throw EnclaveError.cryptoBridgeFailed(error.localizedDescription)
+        }
     }
 }

@@ -84,6 +84,12 @@ public protocol DidRustBridgeProtocol: Sendable {
         rootSeed: SecureSeedBuffer,
         deviceDid: String
     ) throws -> String
+    func verifyDeviceUnpairSignature(deviceDid: String, createdAt: Int64, sigHex: String) throws -> Bool
+    
+    // MARK: - 2-of-3 Inner Circle Social Recovery (all GF(256) math in Rust FFI)
+    func splitRootSeedShards(rootSeed: SecureSeedBuffer) throws -> [String]
+    func reconstructRootSeedFromShards(shards: [String]) throws -> [UInt8]
+    func encryptRecoveryShard(shareHex: String, guardianDid: String) throws -> String
 }
 
 /// Deterministic mock bridge implementing `DidRustBridgeProtocol`.
@@ -386,8 +392,62 @@ public final class DeterministicMockDidRustBridge: DidRustBridgeProtocol {
     ) throws -> String {
         guard rootSeed.isValid else { throw EnclaveError.sessionLocked }
         let now = Int64(Date().timeIntervalSince1970)
+        let deviceSig = String(repeating: "a", count: 128) // deterministic mock Ed25519 sig hex
         return """
-        {"id":"mockUnpairEventId","pubkey":"mockPubkey","created_at":\(now),"kind":24133,"tags":[["t","iyou-device-unpair"],["d","\(deviceDid)"]],"content":"{\\"action\\":\\"unpair_device\\",\\"device_did\\":\\"\(deviceDid)\\"}","sig":"mockSigHex"}
+        {"id":"mockUnpairEventId","pubkey":"mockPubkey","created_at":\(now),"kind":24133,"tags":[["t","iyou-device-unpair"],["d","\(deviceDid)"],["device_sig","\(deviceSig)"]],"content":"{\\"action\\":\\"unpair_device\\",\\"device_did\\":\\"\(deviceDid)\\"}","sig":"mockSigHex"}
         """
+    }
+    
+    public func verifyDeviceUnpairSignature(
+        deviceDid: String,
+        createdAt: Int64,
+        sigHex: String
+    ) throws -> Bool {
+        return sigHex.count == 128
+    }
+    
+    // MARK: - Mock 2-of-3 recovery (opaque wire doubles; real GF(256) math lives in Rust)
+    
+    public func splitRootSeedShards(rootSeed: SecureSeedBuffer) throws -> [String] {
+        guard rootSeed.isValid else { throw EnclaveError.sessionLocked }
+        let seed = try rootSeed.copyBytes()
+        // Mock shares carry the seed verbatim after a 1-byte share index. No field math in Swift.
+        return (1...3).map { index in
+            ([UInt8(index)] + seed).map { String(format: "%02x", $0) }.joined()
+        }
+    }
+    
+    public func reconstructRootSeedFromShards(shards: [String]) throws -> [UInt8] {
+        guard shards.count >= 2 else {
+            throw EnclaveError.cryptoBridgeFailed("At least two shards are required")
+        }
+        guard let first = shards.first,
+              let raw = [UInt8](hex: first),
+              raw.count == 33 else {
+            throw EnclaveError.cryptoBridgeFailed("Malformed recovery shard")
+        }
+        return Array(raw[1...])
+    }
+    
+    public func encryptRecoveryShard(shareHex: String, guardianDid: String) throws -> String {
+        let json = ["v": 1, "guardian_did": guardianDid, "ciphertext_b64": "bW9ja19zaGFyZA=="] as [String: Any]
+        let data = try JSONSerialization.data(withJSONObject: json)
+        return data.base64EncodedString()
+    }
+}
+
+private extension Array where Element == UInt8 {
+    init?(hex: String) {
+        guard hex.count % 2 == 0 else { return nil }
+        var bytes: [UInt8] = []
+        bytes.reserveCapacity(hex.count / 2)
+        var index = hex.startIndex
+        while index < hex.endIndex {
+            let next = hex.index(index, offsetBy: 2)
+            guard let byte = UInt8(hex[index..<next], radix: 16) else { return nil }
+            bytes.append(byte)
+            index = next
+        }
+        self = bytes
     }
 }

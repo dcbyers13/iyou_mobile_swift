@@ -104,6 +104,23 @@ namespace did_rust_uniffi {
         bytes root_seed,
         sequence<u32> derivation_indices
     );
+
+    // 2-of-3 Inner Circle social recovery — all GF(256) math lives in Rust.
+    [Throws=DidFfiError]
+    sequence<string> split_root_seed_shards(bytes root_seed);
+
+    [Throws=DidFfiError]
+    bytes reconstruct_root_seed_from_shards(sequence<string> shards);
+
+    [Throws=DidFfiError]
+    string encrypt_recovery_shard(string share_hex, string guardian_did);
+
+    // iyou-device-unpair wire parity (commit 05d9763).
+    [Throws=DidFfiError]
+    string build_device_unpair_event(bytes root_seed, string device_did);
+
+    [Throws=DidFfiError]
+    boolean verify_device_unpair_signature(string device_did, i64 created_at, string sig_hex);
 };
 
 dictionary SignedSyncDeltaFfi {

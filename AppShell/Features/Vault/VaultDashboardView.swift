@@ -16,6 +16,7 @@ public struct VaultDashboardView: View {
     @State private var isShowingMyContactQr = false
     @State private var isShowingBackupSheet = false
     @State private var isShowingPairingSheet = false
+    @State private var isShowingSocialRecovery = false
     @State private var isBackupReminderDismissed = false
     @State private var isShowingNewPersonaAlert = false
     @State private var newPersonaLabel = ""
@@ -80,6 +81,12 @@ public struct VaultDashboardView: View {
         }
         .sheet(isPresented: $isShowingSettings) {
             EnclaveSettingsSheetView()
+                .environment(env)
+                .tint(env.accentColor)
+                .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
+        }
+        .sheet(isPresented: $isShowingSocialRecovery) {
+            SocialRecoverySheetView()
                 .environment(env)
                 .tint(env.accentColor)
                 .preferredColorScheme(env.state.themeMode == .obsidianDark ? .dark : .light)
@@ -1044,6 +1051,25 @@ public struct VaultDashboardView: View {
                     .accessibilityHint("Triggers biometric scan or passphrase entry to unlock sovereign session")
                 }
             }
+            
+            Button {
+                isShowingSocialRecovery = true
+            } label: {
+                Label("Social Recovery (2-of-3)", systemImage: "person.3.sequence.fill")
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .frame(maxWidth: .infinity)
+                    .padding(12)
+                    .background(EcosystemTheme.cardBackground)
+                    .foregroundStyle(EcosystemTheme.textPrimary)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10)
+                            .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                    )
+            }
+            .accessibilityLabel("Inner Circle Social Recovery")
+            .accessibilityHint("Seal Shamir guardian shards to at least three Level 0 Inner Circle contacts.")
         }
         .padding(.horizontal)
     }

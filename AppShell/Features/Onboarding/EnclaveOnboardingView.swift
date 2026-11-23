@@ -8,6 +8,10 @@ public struct EnclaveOnboardingView: View {
     @State private var isCreating = false
     @State private var showingPairingSheet = false
     @State private var showingScanner = false
+    @State private var showingRecoverySheet = false
+    @State private var isScanningShard = false
+    @State private var shardInputs = ["", ""]
+    @State private var isRecovering = false
     
     public init() {}
     
@@ -43,6 +47,25 @@ public struct EnclaveOnboardingView: View {
                     DesktopPairingSheetView(payloadUri: uri)
                         .environment(env)
                         .preferredColorScheme(.dark)
+                }
+            }
+            .sheet(isPresented: $showingRecoverySheet) {
+                innerCircleRecoverySheet
+            }
+            .sheet(isPresented: $isScanningShard) {
+                QRScannerSheetView { uri in
+                    if let emptyIndex = shardInputs.firstIndex(where: { $0.isEmpty }) {
+                        shardInputs[emptyIndex] = uri
+                    }
+                    isScanningShard = false
+                }
+                .environment(env)
+                .preferredColorScheme(.dark)
+            }
+            .onChange(of: env.state.pendingRecoveryShardUri) { _, uri in
+                guard let uri else { return }
+                if let emptyIndex = shardInputs.firstIndex(where: { $0.isEmpty }) {
+                    shardInputs[emptyIndex] = uri
                 }
             }
         }
@@ -245,7 +268,131 @@ public struct EnclaveOnboardingView: View {
                         .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
                 )
             }
+            
+            Button {
+                showingRecoverySheet = true
+            } label: {
+                HStack {
+                    Image(systemName: "person.3.sequence.fill")
+                    Text("Recover via Inner Circle (2-of-3 Shards)")
+                        .fontWeight(.semibold)
+                }
+                .frame(maxWidth: .infinity)
+                .padding()
+                .background(EcosystemTheme.cardBackground)
+                .foregroundStyle(EcosystemTheme.textPrimary)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                )
+            }
         }
+    }
+    
+    private var innerCircleRecoverySheet: some View {
+        NavigationStack {
+            ZStack {
+                EcosystemTheme.canvasBackground
+                    .ignoresSafeArea()
+                
+                ScrollView {
+                    VStack(spacing: 18) {
+                        VStack(spacing: 8) {
+                            Image(systemName: "person.3.sequence.fill")
+                                .font(.system(size: 48))
+                                .foregroundStyle(env.accentColor)
+                            Text("Recover via Inner Circle")
+                                .font(.headline)
+                                .fontWeight(.bold)
+                                .foregroundStyle(EcosystemTheme.textPrimary)
+                            Text("Scan or paste any two guardian recovery shards. The 32-byte root seed is reconstructed inside the Rust enclave and sealed into this device's hardware Keychain.")
+                                .font(.caption2)
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(EcosystemTheme.textSecondary)
+                                .padding(.horizontal)
+                        }
+                        
+                        ForEach(0..<2, id: \.self) { index in
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("GUARDIAN SHARD \(index + 1)")
+                                    .font(.caption2)
+                                    .fontWeight(.bold)
+                                    .foregroundStyle(EcosystemTheme.textMuted)
+                                TextField("iyourecover://shard?bundle=...", text: $shardInputs[index])
+                                    .textFieldStyle(.roundedBorder)
+                                    .font(.system(.caption2, design: .monospaced))
+                                    .autocorrectionDisabled()
+                            }
+                        }
+                        
+                        Button {
+                            isScanningShard = true
+                        } label: {
+                            Label("Scan Shard QR", systemImage: "qrcode.viewfinder")
+                                .font(.subheadline)
+                                .fontWeight(.semibold)
+                                .frame(maxWidth: .infinity)
+                                .padding()
+                                .background(EcosystemTheme.cardBackground)
+                                .foregroundStyle(EcosystemTheme.textPrimary)
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12)
+                                        .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                                )
+                        }
+                        
+                        if let error = env.state.error {
+                            Text(error.description)
+                                .font(.caption2)
+                                .foregroundStyle(EcosystemTheme.enclaveRose)
+                                .multilineTextAlignment(.center)
+                        }
+                        
+                        Button {
+                            isRecovering = true
+                            Task {
+                                let inputs = shardInputs.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                                await env.handleIntent(.recoverFromShards(inputs))
+                                isRecovering = false
+                            }
+                        } label: {
+                            HStack {
+                                if isRecovering { ProgressView().tint(.white) }
+                                Image(systemName: "key.fill")
+                                Text("Reconstruct & Initialize Vault")
+                                    .fontWeight(.semibold)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(canRecover ? env.accentColor : EcosystemTheme.slate300)
+                            .foregroundStyle(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
+                        .disabled(!canRecover)
+                    }
+                    .padding()
+                }
+            }
+            .navigationTitle("Inner Circle Recovery")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbarBackground(EcosystemTheme.background, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { showingRecoverySheet = false }
+                        .foregroundStyle(env.accentColor)
+                }
+            }
+            .tint(env.accentColor)
+            .preferredColorScheme(.dark)
+        }
+    }
+    
+    private var canRecover: Bool {
+        !isRecovering && shardInputs.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.count >= 2
     }
 }
 

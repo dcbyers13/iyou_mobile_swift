@@ -1434,6 +1434,14 @@ public func beginMobilePairing(frameId: String, deviceDid: String, deviceName: S
     )
 })
 }
+public func buildDeviceUnpairEvent(rootSeed: Data, deviceDid: String)throws  -> String {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
+    uniffi_did_rust_uniffi_fn_func_build_device_unpair_event(
+        FfiConverterData.lower(rootSeed),
+        FfiConverterString.lower(deviceDid),$0
+    )
+})
+}
 public func buildPairingRelayEvent(frameId: String, mobileX25519PubHex: String, deviceDid: String, deviceName: String, verificationCode: String)throws  -> String {
     return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
     uniffi_did_rust_uniffi_fn_func_build_pairing_relay_event(
@@ -1498,6 +1506,14 @@ public func encryptPairingPayload(seed: Data, passphraseOrPin: String)throws  ->
     )
 })
 }
+public func encryptRecoveryShard(shareHex: String, guardianDid: String)throws  -> String {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
+    uniffi_did_rust_uniffi_fn_func_encrypt_recovery_shard(
+        FfiConverterString.lower(shareHex),
+        FfiConverterString.lower(guardianDid),$0
+    )
+})
+}
 public func exportVaultBackup(rootSeed: Data, personasJson: String, contactsJson: String, passphrase: String)throws  -> String {
     return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
     uniffi_did_rust_uniffi_fn_func_export_vault_backup(
@@ -1533,6 +1549,13 @@ public func parseAirlockInvite(inviteToken: String)throws  -> AirlockInviteFfi {
     return try  FfiConverterTypeAirlockInviteFfi.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
     uniffi_did_rust_uniffi_fn_func_parse_airlock_invite(
         FfiConverterString.lower(inviteToken),$0
+    )
+})
+}
+public func reconstructRootSeedFromShards(shards: [String])throws  -> Data {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
+    uniffi_did_rust_uniffi_fn_func_reconstruct_root_seed_from_shards(
+        FfiConverterSequenceString.lower(shards),$0
     )
 })
 }
@@ -1576,11 +1599,27 @@ public func signSyncDelta(rootSeed: Data, deviceDerivationIndex: UInt32, payload
     )
 })
 }
+public func splitRootSeedShards(rootSeed: Data)throws  -> [String] {
+    return try  FfiConverterSequenceString.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
+    uniffi_did_rust_uniffi_fn_func_split_root_seed_shards(
+        FfiConverterData.lower(rootSeed),$0
+    )
+})
+}
 public func unwrapSeedWithPassphrase(wrappedJson: String, passphrase: String)throws  -> Data {
     return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
     uniffi_did_rust_uniffi_fn_func_unwrap_seed_with_passphrase(
         FfiConverterString.lower(wrappedJson),
         FfiConverterString.lower(passphrase),$0
+    )
+})
+}
+public func verifyDeviceUnpairSignature(deviceDid: String, createdAt: Int64, sigHex: String)throws  -> Bool {
+    return try  FfiConverterBool.lift(try rustCallWithError(FfiConverterTypeDidFfiError.lift) {
+    uniffi_did_rust_uniffi_fn_func_verify_device_unpair_signature(
+        FfiConverterString.lower(deviceDid),
+        FfiConverterInt64.lower(createdAt),
+        FfiConverterString.lower(sigHex),$0
     )
 })
 }
@@ -1625,6 +1664,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_did_rust_uniffi_checksum_func_begin_mobile_pairing() != 4874) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_did_rust_uniffi_checksum_func_build_device_unpair_event() != 20022) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_did_rust_uniffi_checksum_func_build_pairing_relay_event() != 55244) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -1646,6 +1688,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_did_rust_uniffi_checksum_func_encrypt_pairing_payload() != 1889) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_did_rust_uniffi_checksum_func_encrypt_recovery_shard() != 50505) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_did_rust_uniffi_checksum_func_export_vault_backup() != 22283) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -1661,6 +1706,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_did_rust_uniffi_checksum_func_parse_airlock_invite() != 34833) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_did_rust_uniffi_checksum_func_reconstruct_root_seed_from_shards() != 59607) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_did_rust_uniffi_checksum_func_sign_credential_presentation() != 51827) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -1673,7 +1721,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_did_rust_uniffi_checksum_func_sign_sync_delta() != 41672) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_did_rust_uniffi_checksum_func_split_root_seed_shards() != 15654) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_did_rust_uniffi_checksum_func_unwrap_seed_with_passphrase() != 4729) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_did_rust_uniffi_checksum_func_verify_device_unpair_signature() != 59135) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_did_rust_uniffi_checksum_func_verify_disclosure_card() != 61458) {

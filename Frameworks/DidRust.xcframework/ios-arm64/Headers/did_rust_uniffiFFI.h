@@ -256,6 +256,11 @@ typedef void (*UniffiForeignFutureCompleteVoid)(uint64_t, UniffiForeignFutureStr
 RustBuffer uniffi_did_rust_uniffi_fn_func_begin_mobile_pairing(RustBuffer frame_id, RustBuffer device_did, RustBuffer device_name, RustBuffer verification_code, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_BUILD_DEVICE_UNPAIR_EVENT
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_BUILD_DEVICE_UNPAIR_EVENT
+RustBuffer uniffi_did_rust_uniffi_fn_func_build_device_unpair_event(RustBuffer root_seed, RustBuffer device_did, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_BUILD_PAIRING_RELAY_EVENT
 #define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_BUILD_PAIRING_RELAY_EVENT
 RustBuffer uniffi_did_rust_uniffi_fn_func_build_pairing_relay_event(RustBuffer frame_id, RustBuffer mobile_x25519_pub_hex, RustBuffer device_did, RustBuffer device_name, RustBuffer verification_code, RustCallStatus *_Nonnull out_status
@@ -291,6 +296,11 @@ RustBuffer uniffi_did_rust_uniffi_fn_func_derive_persona(RustBuffer root_seed, u
 RustBuffer uniffi_did_rust_uniffi_fn_func_encrypt_pairing_payload(RustBuffer seed, RustBuffer passphrase_or_pin, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_ENCRYPT_RECOVERY_SHARD
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_ENCRYPT_RECOVERY_SHARD
+RustBuffer uniffi_did_rust_uniffi_fn_func_encrypt_recovery_shard(RustBuffer share_hex, RustBuffer guardian_did, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_EXPORT_VAULT_BACKUP
 #define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_EXPORT_VAULT_BACKUP
 RustBuffer uniffi_did_rust_uniffi_fn_func_export_vault_backup(RustBuffer root_seed, RustBuffer personas_json, RustBuffer contacts_json, RustBuffer passphrase, RustCallStatus *_Nonnull out_status
@@ -317,6 +327,11 @@ RustBuffer uniffi_did_rust_uniffi_fn_func_import_vault_backup(RustBuffer backup_
 RustBuffer uniffi_did_rust_uniffi_fn_func_parse_airlock_invite(RustBuffer invite_token, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_RECONSTRUCT_ROOT_SEED_FROM_SHARDS
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_RECONSTRUCT_ROOT_SEED_FROM_SHARDS
+RustBuffer uniffi_did_rust_uniffi_fn_func_reconstruct_root_seed_from_shards(RustBuffer shards, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_SIGN_CREDENTIAL_PRESENTATION
 #define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_SIGN_CREDENTIAL_PRESENTATION
 RustBuffer uniffi_did_rust_uniffi_fn_func_sign_credential_presentation(RustBuffer root_seed, uint32_t derivation_index, RustBuffer vc_json, RustBuffer challenge, RustBuffer audience, RustCallStatus *_Nonnull out_status
@@ -337,9 +352,19 @@ RustBuffer uniffi_did_rust_uniffi_fn_func_sign_oob_challenge_vp(RustBuffer root_
 RustBuffer uniffi_did_rust_uniffi_fn_func_sign_sync_delta(RustBuffer root_seed, uint32_t device_derivation_index, RustBuffer payload_json, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_SPLIT_ROOT_SEED_SHARDS
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_SPLIT_ROOT_SEED_SHARDS
+RustBuffer uniffi_did_rust_uniffi_fn_func_split_root_seed_shards(RustBuffer root_seed, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_UNWRAP_SEED_WITH_PASSPHRASE
 #define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_UNWRAP_SEED_WITH_PASSPHRASE
 RustBuffer uniffi_did_rust_uniffi_fn_func_unwrap_seed_with_passphrase(RustBuffer wrapped_json, RustBuffer passphrase, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_VERIFY_DEVICE_UNPAIR_SIGNATURE
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_VERIFY_DEVICE_UNPAIR_SIGNATURE
+int8_t uniffi_did_rust_uniffi_fn_func_verify_device_unpair_signature(RustBuffer device_did, int64_t created_at, RustBuffer sig_hex, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_FN_FUNC_VERIFY_DISCLOSURE_CARD
@@ -643,6 +668,12 @@ uint16_t uniffi_did_rust_uniffi_checksum_func_begin_mobile_pairing(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_BUILD_DEVICE_UNPAIR_EVENT
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_BUILD_DEVICE_UNPAIR_EVENT
+uint16_t uniffi_did_rust_uniffi_checksum_func_build_device_unpair_event(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_BUILD_PAIRING_RELAY_EVENT
 #define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_BUILD_PAIRING_RELAY_EVENT
 uint16_t uniffi_did_rust_uniffi_checksum_func_build_pairing_relay_event(void
@@ -685,6 +716,12 @@ uint16_t uniffi_did_rust_uniffi_checksum_func_encrypt_pairing_payload(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_ENCRYPT_RECOVERY_SHARD
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_ENCRYPT_RECOVERY_SHARD
+uint16_t uniffi_did_rust_uniffi_checksum_func_encrypt_recovery_shard(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_EXPORT_VAULT_BACKUP
 #define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_EXPORT_VAULT_BACKUP
 uint16_t uniffi_did_rust_uniffi_checksum_func_export_vault_backup(void
@@ -715,6 +752,12 @@ uint16_t uniffi_did_rust_uniffi_checksum_func_parse_airlock_invite(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_RECONSTRUCT_ROOT_SEED_FROM_SHARDS
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_RECONSTRUCT_ROOT_SEED_FROM_SHARDS
+uint16_t uniffi_did_rust_uniffi_checksum_func_reconstruct_root_seed_from_shards(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_SIGN_CREDENTIAL_PRESENTATION
 #define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_SIGN_CREDENTIAL_PRESENTATION
 uint16_t uniffi_did_rust_uniffi_checksum_func_sign_credential_presentation(void
@@ -739,9 +782,21 @@ uint16_t uniffi_did_rust_uniffi_checksum_func_sign_sync_delta(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_SPLIT_ROOT_SEED_SHARDS
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_SPLIT_ROOT_SEED_SHARDS
+uint16_t uniffi_did_rust_uniffi_checksum_func_split_root_seed_shards(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_UNWRAP_SEED_WITH_PASSPHRASE
 #define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_UNWRAP_SEED_WITH_PASSPHRASE
 uint16_t uniffi_did_rust_uniffi_checksum_func_unwrap_seed_with_passphrase(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_VERIFY_DEVICE_UNPAIR_SIGNATURE
+#define UNIFFI_FFIDEF_UNIFFI_DID_RUST_UNIFFI_CHECKSUM_FUNC_VERIFY_DEVICE_UNPAIR_SIGNATURE
+uint16_t uniffi_did_rust_uniffi_checksum_func_verify_device_unpair_signature(void
     
 );
 #endif

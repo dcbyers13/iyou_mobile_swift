@@ -43,6 +43,7 @@ targets:
               - iyouauth
               - iyoupair
               - iyouhome
+              - iyourecover
         NSCameraUsageDescription: "iyou uses the camera to scan authentication QR codes and peer identity keys."
     entitlements:
       path: AppShell/iyou_mobile_swift.entitlements
