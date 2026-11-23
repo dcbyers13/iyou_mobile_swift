@@ -1322,7 +1322,7 @@ class PKCEAuthenticationBackend(ModelBackend):
 # JID-Anchored OIDC Backend (for XMPP / nodeprep-enforced satellites)
 # ---------------------------------------------------------------------------
 
-class iyou_oidc_authentication_backend(OIDCAuthenticationBackend):
+class IYouOIDCAuthenticationBackend(OIDCAuthenticationBackend):
     """Secretless PKCE OIDC backend whose user identity is the canonical JID.
 
     Supports both Sovereign ``did:key:z...`` and Tier 1 Managed ``did:web:...``
