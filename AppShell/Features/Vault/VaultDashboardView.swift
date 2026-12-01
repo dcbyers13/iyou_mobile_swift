@@ -20,6 +20,7 @@ public struct VaultDashboardView: View {
     @State private var isBackupReminderDismissed = false
     @State private var isShowingNewPersonaAlert = false
     @State private var newPersonaLabel = ""
+    @State private var newPersonaHandle = ""
     @State private var isShowingUnlockPinPrompt = false
     @State private var unlockPinInput = ""
     @State private var simpleModeSelectedPersonaId = ""
@@ -108,16 +109,21 @@ public struct VaultDashboardView: View {
         }
         .alert("New Contextual Persona (L2)", isPresented: $isShowingNewPersonaAlert) {
             TextField("Label (e.g. Work, Gaming)", text: $newPersonaLabel)
+            TextField("@handle (optional, 3–30 chars)", text: $newPersonaHandle)
             Button("Create") {
                 let name = newPersonaLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+                let handle = newPersonaHandle.trimmingCharacters(in: .whitespacesAndNewlines)
                 Task {
-                    await env.handleIntent(.createContextualPersona(label: name.isEmpty ? nil : name))
+                    await env.handleIntent(.createContextualPersona(
+                        label: name.isEmpty ? nil : name,
+                        handle: handle.isEmpty ? nil : handle
+                    ))
                 }
             }
             .keyboardShortcut(.defaultAction)
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Derives next sovereign persona index from root seed.")
+            Text("Derives next sovereign persona index from root seed. Optional @handle derives <handle>@iyou.me and queues for iyou_home delta sync.")
         }
         .sheet(isPresented: Binding(
             get: { env.state.pendingPairingUri != nil },
@@ -498,50 +504,80 @@ public struct VaultDashboardView: View {
         .padding(.horizontal)
     }
     
-    // MARK: - Unbacked Vault Gentle Reminder Pill
+    // MARK: - Standalone / Unbacked Vault Gentle Reminder Pill
     
     @ViewBuilder
     private var unbackedVaultPill: some View {
-        if !env.state.isBackedUp && !isBackupReminderDismissed && env.state.isUnlocked && !env.state.isDependentLeaf {
-            HStack(alignment: .center, spacing: 12) {
-                Image(systemName: "exclamationmark.shield.fill")
-                    .font(.title3)
-                    .foregroundStyle(EcosystemTheme.enclaveAmber)
-                
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Vault Not Backed Up")
-                        .font(.subheadline)
-                        .fontWeight(.bold)
-                        .foregroundStyle(EcosystemTheme.textPrimary)
-                    Text("Export an encrypted .iyoubackup or pair with iyou_home.")
-                        .font(.caption2)
-                        .foregroundStyle(EcosystemTheme.textSecondary)
+        let isStandaloneUnpaired = env.state.pairedHomeDeviceDid == nil
+        let shouldShow = (isStandaloneUnpaired || !env.state.isBackedUp) && !isBackupReminderDismissed && env.state.isUnlocked && !env.state.isDependentLeaf
+        if shouldShow {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: env.state.isBackedUp ? "laptopcomputer.and.iphone" : "exclamationmark.shield.fill")
+                        .font(.title3)
+                        .foregroundStyle(EcosystemTheme.enclaveAmber)
+                    
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(isStandaloneUnpaired ? "Standalone Mobile Vault" : "Vault Not Backed Up")
+                            .font(.subheadline)
+                            .fontWeight(.bold)
+                            .foregroundStyle(EcosystemTheme.textPrimary)
+                        Text(isStandaloneUnpaired
+                             ? "Export an encrypted .iyoubackup (can also bootstrap a fresh iyou_home desktop) or pair with iyou_home."
+                             : "Export an encrypted .iyoubackup or pair with iyou_home.")
+                            .font(.caption2)
+                            .foregroundStyle(EcosystemTheme.textSecondary)
+                    }
+                    
+                    Spacer()
+                    
+                    Button {
+                        isBackupReminderDismissed = true
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(EcosystemTheme.textSecondary)
+                            .padding(4)
+                    }
+                    .accessibilityLabel("Dismiss backup reminder")
                 }
                 
-                Spacer()
-                
-                Button {
-                    isShowingBackupSheet = true
-                } label: {
-                    Text("Back Up")
-                        .font(.caption2)
-                        .fontWeight(.bold)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(EcosystemTheme.enclaveAmber)
-                        .foregroundStyle(.black)
-                        .clipShape(Capsule())
+                HStack(spacing: 8) {
+                    Button {
+                        isShowingBackupSheet = true
+                    } label: {
+                        Text("Export .iyoubackup")
+                            .font(.caption2)
+                            .fontWeight(.bold)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(EcosystemTheme.enclaveAmber)
+                            .foregroundStyle(.black)
+                            .clipShape(Capsule())
+                    }
+                    
+                    if isStandaloneUnpaired {
+                        Button {
+                            if horizontalSizeClass == .regular {
+                                selectedTabletPane = .pairing
+                            } else {
+                                isShowingPairingSheet = true
+                            }
+                        } label: {
+                            Text("Pair iyou_home")
+                                .font(.caption2)
+                                .fontWeight(.semibold)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(EcosystemTheme.cardBackground)
+                                .foregroundStyle(EcosystemTheme.textPrimary)
+                                .clipShape(Capsule())
+                                .overlay(
+                                    Capsule().stroke(EcosystemTheme.enclaveAmber.opacity(0.45), lineWidth: 1)
+                                )
+                        }
+                    }
                 }
-                
-                Button {
-                    isBackupReminderDismissed = true
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(EcosystemTheme.textSecondary)
-                        .padding(4)
-                }
-                .accessibilityLabel("Dismiss backup reminder")
             }
             .padding(10)
             .background(EcosystemTheme.enclaveAmber.opacity(0.12))
@@ -916,6 +952,7 @@ public struct VaultDashboardView: View {
             if !env.state.isDependentLeaf {
                 Button {
                     newPersonaLabel = ""
+                    newPersonaHandle = ""
                     isShowingNewPersonaAlert = true
                 } label: {
                     HStack(spacing: 8) {
@@ -1564,7 +1601,19 @@ private struct TabletMyContactQrPane: View {
         let p = activeSelectedPersona
         let didEncoded = p.didKey.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? p.didKey
         let nameEncoded = p.label.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? p.label
-        return "iyoucontact://add?did=\(didEncoded)&name=\(nameEncoded)&level=\(p.level)&ver=1"
+        var uri = "iyoucontact://add?did=\(didEncoded)&name=\(nameEncoded)&level=\(p.level)&ver=1"
+        if let pubkey = p.nostrPubkeyHex {
+            uri += "&pubkey=\(pubkey)"
+        }
+        if let handle = p.handle, !handle.isEmpty,
+           let handleEncoded = handle.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
+            uri += "&handle=\(handleEncoded)"
+        }
+        if let nip05 = p.nip05, !nip05.isEmpty,
+           let nip05Encoded = nip05.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) {
+            uri += "&nip05=\(nip05Encoded)"
+        }
+        return uri
     }
     
     var body: some View {
@@ -1630,6 +1679,19 @@ private struct TabletMyContactQrPane: View {
                                 .font(.title3)
                                 .fontWeight(.bold)
                                 .foregroundStyle(EcosystemTheme.textPrimary)
+                            
+                            if let handle = activeSelectedPersona.handle, !handle.isEmpty {
+                                Text("@\(handle.hasPrefix("@") ? String(handle.dropFirst()) : handle)")
+                                    .font(.subheadline)
+                                    .fontWeight(.bold)
+                                    .foregroundStyle(env.accentColor)
+                            }
+                            
+                            if let nip05 = activeSelectedPersona.nip05, !nip05.isEmpty {
+                                Text(nip05)
+                                    .font(.caption2)
+                                    .foregroundStyle(EcosystemTheme.textSecondary)
+                            }
                             
                             Text("Level \(activeSelectedPersona.level) · Public Peer Anchor")
                                 .font(.subheadline)

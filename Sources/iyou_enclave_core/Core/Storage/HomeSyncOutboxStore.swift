@@ -4,8 +4,26 @@ import Foundation
 public protocol HomeSyncOutboxStoreProtocol: Sendable {
     func listPendingItems() async -> [PendingSyncItem]
     func enqueueItem(_ item: PendingSyncItem) async throws
+    func enqueuePersonaUpdate(_ persona: Persona) async throws
     func markItemDelivered(id: String) async throws
     func clearOutbox() async throws
+}
+
+extension HomeSyncOutboxStoreProtocol {
+    public func enqueuePersonaUpdate(_ persona: Persona) async throws {
+        guard !persona.isRootAnchor && persona.index > 0 else {
+            throw EnclaveError.rootAnchorRestricted
+        }
+        let item = try PendingSyncItem.personaUpdate(
+            derivationIndex: persona.index,
+            level: persona.level,
+            did: persona.didKey,
+            label: persona.label,
+            handle: persona.handle,
+            nip05: persona.nip05
+        )
+        try await enqueueItem(item)
+    }
 }
 
 /// Thread-safe actor persisting queued outbox items to JSON in Application Support.

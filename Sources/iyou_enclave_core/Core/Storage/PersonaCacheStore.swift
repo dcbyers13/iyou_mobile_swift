@@ -71,6 +71,8 @@ public protocol PersonaCacheStoreProtocol: Sendable {
     func loadCachedPersonas() async throws -> [Persona]
     func saveCachedPersonas(_ personas: [Persona]) async throws
     func updatePersonaLabel(didKey: String, newLabel: String) async throws
+    func updatePersonaProfile(didKey: String, newLabel: String, handle: String?, nip05: String?) async throws
+    func upsertManifestPersonas(_ incoming: [Persona], replaceAll: Bool) async throws -> [Persona]
     func clearCachedPersonas() async throws
 }
 
@@ -167,17 +169,79 @@ public actor PersonaCacheStore: PersonaCacheStoreProtocol {
         guard !personas[idx].isRootAnchor else {
             throw EnclaveError.rootAnchorRestricted
         }
+        let existing = personas[idx]
         let updated = Persona(
-            level: personas[idx].level,
-            index: personas[idx].index,
-            didKey: personas[idx].didKey,
+            level: existing.level,
+            index: existing.index,
+            didKey: existing.didKey,
             label: newLabel.trimmingCharacters(in: .whitespacesAndNewlines),
-            nostrPubkeyHex: personas[idx].nostrPubkeyHex,
-            isDependentLeaf: personas[idx].isDependentLeaf,
-            active: personas[idx].active
+            nostrPubkeyHex: existing.nostrPubkeyHex,
+            isDependentLeaf: existing.isDependentLeaf,
+            active: existing.active,
+            handle: existing.handle,
+            nip05: existing.nip05
         )
         personas[idx] = updated
         try saveCachedPersonas(personas)
+    }
+    
+    public func updatePersonaProfile(
+        didKey: String,
+        newLabel: String,
+        handle: String?,
+        nip05: String?
+    ) throws {
+        guard let fileUrl, FileManager.default.fileExists(atPath: fileUrl.path) else { return }
+        var personas = try loadCachedPersonas()
+        guard let idx = personas.firstIndex(where: { $0.didKey == didKey }) else { return }
+        guard !personas[idx].isRootAnchor else {
+            throw EnclaveError.rootAnchorRestricted
+        }
+        let existing = personas[idx]
+        let cleanLabel = newLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+        let updated = Persona(
+            level: existing.level,
+            index: existing.index,
+            didKey: existing.didKey,
+            label: cleanLabel.isEmpty ? existing.label : cleanLabel,
+            nostrPubkeyHex: existing.nostrPubkeyHex,
+            isDependentLeaf: existing.isDependentLeaf,
+            active: existing.active,
+            handle: handle,
+            nip05: nip05
+        )
+        personas[idx] = updated
+        try saveCachedPersonas(personas)
+    }
+    
+    /// Hydrates or updates persona records in place from a `PairingManifestV2` or sync acknowledgment.
+    /// Strictly excludes Level 0 (`derivationIndex == 0` / `level == 0`).
+    public func upsertManifestPersonas(_ incoming: [Persona], replaceAll: Bool = false) throws -> [Persona] {
+        let filteredIncoming = incoming.filter { !$0.isRootAnchor && $0.index > 0 }
+        var merged: [Persona] = replaceAll ? [] : ((try? loadCachedPersonas()) ?? []).filter { !$0.isRootAnchor && $0.index > 0 }
+        
+        for item in filteredIncoming {
+            if let existingIdx = merged.firstIndex(where: { $0.didKey == item.didKey || $0.index == item.index }) {
+                let existing = merged[existingIdx]
+                merged[existingIdx] = Persona(
+                    level: item.level,
+                    index: item.index,
+                    didKey: item.didKey,
+                    label: item.label.isEmpty ? existing.label : item.label,
+                    nostrPubkeyHex: item.nostrPubkeyHex ?? existing.nostrPubkeyHex,
+                    isDependentLeaf: item.isDependentLeaf,
+                    active: item.active,
+                    handle: item.handle,
+                    nip05: item.nip05
+                )
+            } else {
+                merged.append(item)
+            }
+        }
+        
+        merged.sort { $0.index < $1.index }
+        try saveCachedPersonas(merged)
+        return merged
     }
 
     public func clearCachedPersonas() throws {

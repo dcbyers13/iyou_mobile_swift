@@ -7,19 +7,22 @@ public struct DesktopPairingFrame: Sendable, Equatable {
     public let nonceHex: String
     public let relayUrl: URL
     public let rawUri: String
+    public let homeDid: String?
     
     public init(
         frameId: String,
         desktopX25519Hex: String,
         nonceHex: String,
         relayUrl: URL = URL(string: "wss://relay.iyou.me")!,
-        rawUri: String
+        rawUri: String,
+        homeDid: String? = nil
     ) {
         self.frameId = frameId
         self.desktopX25519Hex = desktopX25519Hex
         self.nonceHex = nonceHex
         self.relayUrl = relayUrl
         self.rawUri = rawUri
+        self.homeDid = homeDid
     }
 }
 
@@ -165,6 +168,7 @@ public struct DeepLinkRouter: Sendable {
                 let nonce = components.queryItems?.first(where: { $0.name == "nonce" })?.value ?? ""
                 let relayStr = components.queryItems?.first(where: { $0.name == "relay" })?.value ?? "wss://relay.iyou.me"
                 let relayUrl = URL(string: relayStr) ?? URL(string: "wss://relay.iyou.me")!
+                let homeDid = components.queryItems?.first(where: { $0.name == "home_did" || $0.name == "desktop_did" || $0.name == "did" })?.value
                 
                 if !hasCiphertext && !frameId.isEmpty && !x25519.isEmpty && !nonce.isEmpty {
                     let frame = DesktopPairingFrame(
@@ -172,7 +176,8 @@ public struct DeepLinkRouter: Sendable {
                         desktopX25519Hex: x25519,
                         nonceHex: nonce,
                         relayUrl: relayUrl,
-                        rawUri: url.absoluteString
+                        rawUri: url.absoluteString,
+                        homeDid: homeDid
                     )
                     return .pairingFrame1(frame)
                 }

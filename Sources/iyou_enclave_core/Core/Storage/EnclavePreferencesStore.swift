@@ -22,6 +22,8 @@ public protocol EnclavePreferencesStoreProtocol: Sendable {
     func saveSyncAppIconToTheme(_ enabled: Bool) async throws
     func loadStepUpLockActive() async -> Bool
     func saveStepUpLockActive(_ active: Bool) async throws
+    func loadPairedHomeDeviceDid() async -> String?
+    func savePairedHomeDeviceDid(_ deviceDid: String?) async throws
 }
 
 public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
@@ -38,6 +40,7 @@ public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
     private var backgroundImageFilename: String? = nil
     private var syncAppIconToTheme: Bool = false
     private var isStepUpLockActive: Bool = false
+    private var pairedHomeDeviceDid: String? = nil
     
     public init(fileUrl: URL? = nil) {
         if let fileUrl {
@@ -72,6 +75,7 @@ public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
                 if let stepUp = model.isStepUpLockActive {
                     self.isStepUpLockActive = stepUp
                 }
+                self.pairedHomeDeviceDid = model.pairedHomeDeviceDid
                 self.backgroundImageFilename = model.backgroundImageFilename
             }
         }
@@ -159,6 +163,16 @@ public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
         try persist()
     }
     
+    public func loadPairedHomeDeviceDid() -> String? {
+        pairedHomeDeviceDid
+    }
+    
+    public func savePairedHomeDeviceDid(_ deviceDid: String?) throws {
+        let trimmed = deviceDid?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.pairedHomeDeviceDid = (trimmed?.isEmpty == false) ? trimmed : nil
+        try persist()
+    }
+    
     public func loadBackgroundImageURL() -> URL? {
         guard let filename = backgroundImageFilename,
               let dir = wallpapersDirectoryUrl else { return nil }
@@ -222,7 +236,8 @@ public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
             accentColor: accentColor,
             backgroundImageFilename: backgroundImageFilename,
             syncAppIconToTheme: syncAppIconToTheme,
-            isStepUpLockActive: isStepUpLockActive
+            isStepUpLockActive: isStepUpLockActive,
+            pairedHomeDeviceDid: pairedHomeDeviceDid
         )
         let data = try JSONEncoder().encode(model)
         try data.write(to: fileUrl, options: .atomic)
@@ -240,5 +255,6 @@ public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
         let backgroundImageFilename: String?
         let syncAppIconToTheme: Bool?
         let isStepUpLockActive: Bool?
+        let pairedHomeDeviceDid: String?
     }
 }

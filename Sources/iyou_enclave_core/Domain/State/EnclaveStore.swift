@@ -166,13 +166,36 @@ public actor EnclaveStore {
 
         case .updatePersonaLabel(let didKey, let newLabel):
             do {
-                try await personaCacheStore.updatePersonaLabel(didKey: didKey, newLabel: newLabel)
+                var existing = internalState.availablePersonas.first(where: { $0.didKey == didKey })
+                if existing == nil {
+                    let cached = (try? await personaCacheStore.loadCachedPersonas()) ?? []
+                    existing = cached.first(where: { $0.didKey == didKey })
+                }
+                if let existing, existing.isRootAnchor {
+                    throw EnclaveError.rootAnchorRestricted
+                }
+                let cleanLabel = newLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+                try await personaCacheStore.updatePersonaLabel(didKey: didKey, newLabel: cleanLabel)
                 if let idx = internalState.availablePersonas.firstIndex(where: { $0.didKey == didKey }) {
                     let p = internalState.availablePersonas[idx]
-                    let updated = Persona(level: p.level, index: p.index, didKey: p.didKey, label: newLabel.trimmingCharacters(in: .whitespacesAndNewlines))
+                    let updated = Persona(
+                        level: p.level,
+                        index: p.index,
+                        didKey: p.didKey,
+                        label: cleanLabel.isEmpty ? p.label : cleanLabel,
+                        nostrPubkeyHex: p.nostrPubkeyHex,
+                        isDependentLeaf: p.isDependentLeaf,
+                        active: p.active,
+                        handle: p.handle,
+                        nip05: p.nip05
+                    )
                     internalState.availablePersonas[idx] = updated
                     if internalState.activePersona.didKey == didKey {
                         internalState.activePersona = updated
+                    }
+                    if updated.index >= 2 {
+                        try? await homeSyncOutboxStore.enqueuePersonaUpdate(updated)
+                        internalState.outboxCount = (await homeSyncOutboxStore.listPendingItems()).count
                     }
                 }
                 internalState.statusMessage = "Persona Label Updated"
@@ -182,6 +205,16 @@ public actor EnclaveStore {
             } catch {
                 internalState.error = .cryptoBridgeFailed(error.localizedDescription)
             }
+
+        case .updatePersonaProfile(let didKey, let newLabel, let handle):
+            await updatePersonaProfile(didKey: didKey, newLabel: newLabel, handle: handle)
+
+        case .updatePersonaHandle(let didKey, let handle):
+            let existingLabel = internalState.availablePersonas.first(where: { $0.didKey == didKey })?.label ?? ""
+            await updatePersonaProfile(didKey: didKey, newLabel: existingLabel, handle: handle)
+
+        case .refreshPersonasFromManifest(let manifestPersonas):
+            await refreshPersonasFromManifest(manifestPersonas)
 
         case .setSimpleMode(let enabled):
             internalState.isSimpleMode = enabled
@@ -416,39 +449,34 @@ public actor EnclaveStore {
             internalState.statusMessage = "Recovery Shard Captured"
             internalState.error = nil
 
-        case .createContextualPersona(let label):
+        case .createContextualPersona(let label, let handle):
             guard !internalState.isDependentLeaf else {
                 internalState.error = .rootAnchorRestricted
                 return
             }
             do {
+                let (cleanHandle, derivedNip05) = try Persona.normalizeHandle(handle)
                 let seed = try await sessionManager.getUnlockedSeed()
                 let maxIndex = internalState.availablePersonas.map(\.index).max() ?? 1
                 let nextIndex = max(maxIndex + 1, 2)
                 let derived = try cryptoBridge.derivePersona(rootSeed: seed, index: nextIndex)
                 let customLabel = label?.trimmingCharacters(in: .whitespacesAndNewlines)
                 let finalLabel = (customLabel != nil && !customLabel!.isEmpty) ? customLabel! : "Contextual Persona (L\(nextIndex))"
-                let newPersona = Persona(level: derived.level, index: derived.index, didKey: derived.didKey, label: finalLabel)
+                let newPersona = Persona(
+                    level: derived.level,
+                    index: derived.index,
+                    didKey: derived.didKey,
+                    label: finalLabel,
+                    nostrPubkeyHex: derived.nostrPubkeyHex,
+                    handle: cleanHandle,
+                    nip05: derivedNip05
+                )
                 
                 internalState.availablePersonas.append(newPersona)
                 try await personaCacheStore.saveCachedPersonas(internalState.availablePersonas)
                 
-                // Enqueue sync item for iyou_home
-                var personaSyncDict: [String: Any] = [
-                    "derivation_index": newPersona.index,
-                    "label": newPersona.label,
-                    "did": newPersona.didKey,
-                    "level": newPersona.level
-                ]
-                if let h = newPersona.handle { personaSyncDict["handle"] = h }
-                if let n = newPersona.nip05 { personaSyncDict["nip05"] = n }
-                let personaSyncData = try JSONSerialization.data(withJSONObject: personaSyncDict, options: [.sortedKeys])
-                let syncPayload = String(data: personaSyncData, encoding: .utf8) ?? "{}"
-                let syncItem = PendingSyncItem(
-                    kind: .personaUpdate,
-                    payloadJson: syncPayload
-                )
-                try? await homeSyncOutboxStore.enqueueItem(syncItem)
+                // Enqueue sync item for iyou_home carrying handle and nip05
+                try await homeSyncOutboxStore.enqueuePersonaUpdate(newPersona)
                 internalState.outboxCount = (await homeSyncOutboxStore.listPendingItems()).count
                 
                 internalState.statusMessage = "Created \(finalLabel)"
@@ -573,7 +601,7 @@ public actor EnclaveStore {
         case .flushHomeSyncOutbox:
             internalState.isSyncingOutbox = true
             do {
-                let targetHome = internalState.guardianDid ?? ""
+                let targetHome = internalState.pairedHomeDeviceDid ?? internalState.guardianDid ?? ""
                 let result = try await homeSyncFlushService.flush(
                     relayEndpoints: internalState.relayEndpoints,
                     targetHomeDid: targetHome,
@@ -591,7 +619,7 @@ public actor EnclaveStore {
 
         case .generateOfflineSyncQr:
             do {
-                let targetHome = internalState.guardianDid ?? ""
+                let targetHome = internalState.pairedHomeDeviceDid ?? internalState.guardianDid ?? ""
                 let uri = try await homeSyncFlushService.buildOfflineSyncQrUri(targetHomeDid: targetHome)
                 internalState.pendingOfflineSyncUri = uri
                 internalState.statusMessage = "Offline Sync QR Generated"
@@ -702,6 +730,7 @@ public actor EnclaveStore {
         let bgUrl = await preferencesStore.loadBackgroundImageURL()
         let syncAppIcon = await preferencesStore.loadSyncAppIconToTheme()
         let isStepUpActive = await preferencesStore.loadStepUpLockActive()
+        let pairedHomeDeviceDid = await preferencesStore.loadPairedHomeDeviceDid()
         let hasWrapped = (try? await seedStore.loadWrappedPayload(promptReason: "")) != nil
         
         internalState.unlockMode = unlockMode
@@ -717,6 +746,7 @@ public actor EnclaveStore {
         internalState.backgroundImageURL = bgUrl
         internalState.syncAppIconToTheme = syncAppIcon
         internalState.isStepUpLockActive = isStepUpActive
+        internalState.pairedHomeDeviceDid = pairedHomeDeviceDid
         internalState.hasConfiguredPin = unlockMode.requiresPassphrase || hasWrapped
         await sessionManager.setStepUpLockActive(isStepUpActive)
         let pendingItems = await homeSyncOutboxStore.listPendingItems()
@@ -841,6 +871,7 @@ public actor EnclaveStore {
         try? await preferencesStore.saveDependentLeafInfo(isDependent: false, guardianDid: nil)
         try? await preferencesStore.saveBackedUp(false)
         try? await preferencesStore.saveStepUpLockActive(false)
+        try? await preferencesStore.savePairedHomeDeviceDid(nil)
         
         // 5. Reset internal state back to uninitialized onboarding state
         internalState.status = .uninitialized
@@ -850,6 +881,7 @@ public actor EnclaveStore {
         internalState.outboxCount = 0
         internalState.isStepUpLockActive = false
         internalState.hasConfiguredPin = false
+        internalState.pairedHomeDeviceDid = nil
         internalState.statusMessage = "Enclave Unpaired & Wiped"
         internalState.error = nil
         internalState.recoveryShardBundles = []
@@ -864,8 +896,10 @@ public actor EnclaveStore {
         internalState.isBackedUp = false
         internalState.isDependentLeaf = false
         internalState.guardianDid = nil
+        internalState.pairedHomeDeviceDid = nil
         try? await preferencesStore.saveBackedUp(false)
         try? await preferencesStore.saveDependentLeafInfo(isDependent: false, guardianDid: nil)
+        try? await preferencesStore.savePairedHomeDeviceDid(nil)
         internalState.status = .unlocked(expiresAt: Date().addingTimeInterval(internalState.graceWindow.seconds))
         internalState.statusMessage = "Sovereign Enclave Created"
         internalState.error = nil
@@ -965,34 +999,169 @@ public actor EnclaveStore {
         try await importSeed(bytes: seedBytes)
     }
 
-    public func importManifest(_ manifest: PairedVaultManifestFfi) async throws {
+    /// Updates a non-Level-0 persona's display label and optional `@handle`/`nip05`.
+    /// Strictly rejects Level 0 (`derivationIndex == 0` / `level == 0`).
+    /// When updating a Level 2+ (`derivationIndex >= 2`) persona, enqueues an outbound
+    /// `PendingSyncItem` carrying `handle` and `nip05` for `iyou_home`'s `import_mobile_delta`.
+    public func updatePersonaProfile(didKey: String, newLabel: String, handle: String?) async {
+        do {
+            var existing = internalState.availablePersonas.first(where: { $0.didKey == didKey })
+            if existing == nil {
+                let cached = (try? await personaCacheStore.loadCachedPersonas()) ?? []
+                existing = cached.first(where: { $0.didKey == didKey })
+            }
+            guard let target = existing else {
+                // Reject explicitly if caller passed a derived Level 0 DID while unlocked
+                if let seed = try? await sessionManager.getUnlockedSeed(),
+                   let rootDid = try? cryptoBridge.derivePersona(rootSeed: seed, index: 0).didKey,
+                   rootDid == didKey {
+                    throw EnclaveError.rootAnchorRestricted
+                }
+                throw EnclaveError.invalidChallengeUri("Persona not found for DID \(didKey)")
+            }
+            guard !target.isRootAnchor && target.index >= 1 else {
+                throw EnclaveError.rootAnchorRestricted
+            }
+            
+            let (cleanHandle, derivedNip05) = try Persona.normalizeHandle(handle)
+            let trimmedLabel = newLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+            let finalLabel = trimmedLabel.isEmpty ? target.label : trimmedLabel
+            
+            try await personaCacheStore.updatePersonaProfile(
+                didKey: didKey,
+                newLabel: finalLabel,
+                handle: cleanHandle,
+                nip05: derivedNip05
+            )
+            
+            let updated = Persona(
+                level: target.level,
+                index: target.index,
+                didKey: target.didKey,
+                label: finalLabel,
+                nostrPubkeyHex: target.nostrPubkeyHex,
+                isDependentLeaf: target.isDependentLeaf,
+                active: target.active,
+                handle: cleanHandle,
+                nip05: derivedNip05
+            )
+            
+            if let idx = internalState.availablePersonas.firstIndex(where: { $0.didKey == didKey }) {
+                internalState.availablePersonas[idx] = updated
+            }
+            if internalState.activePersona.didKey == didKey {
+                internalState.activePersona = updated
+            }
+            
+            if updated.index >= 2 {
+                try await homeSyncOutboxStore.enqueuePersonaUpdate(updated)
+                internalState.outboxCount = (await homeSyncOutboxStore.listPendingItems()).count
+            }
+            
+            internalState.statusMessage = "Persona Profile Updated"
+            internalState.error = nil
+        } catch let error as EnclaveError {
+            internalState.error = error
+        } catch {
+            internalState.error = .cryptoBridgeFailed(error.localizedDescription)
+        }
+    }
+    
+    /// Updates existing persona `name`, `handle`, and `nip05` in place from a newer
+    /// `PairingManifestV2` or sync acknowledgment (strictly excluding Level 0).
+    public func refreshPersonasFromManifest(_ manifestPersonas: [PairingManifestPersonaFfi]) async {
+        let existingPersonas = (try? await personaCacheStore.loadCachedPersonas()) ?? internalState.availablePersonas
+        let unlockedSeed = try? await sessionManager.getUnlockedSeed()
+        var incoming: [Persona] = []
+        
+        for p in manifestPersonas {
+            guard p.derivationIndex > 0 && p.level > 0 else { continue } // Strictly exclude Level 0
+            let (cleanHandle, resolvedNip05) = Persona.sanitizeInboundHandle(p.handle, nip05: p.nip05)
+            
+            if let seed = unlockedSeed,
+               let derived = try? cryptoBridge.derivePersona(rootSeed: seed, index: p.derivationIndex) {
+                let label = !p.name.isEmpty ? p.name : derived.label
+                incoming.append(Persona(
+                    level: derived.level,
+                    index: derived.index,
+                    didKey: derived.didKey,
+                    label: label,
+                    nostrPubkeyHex: derived.nostrPubkeyHex,
+                    isDependentLeaf: false,
+                    active: p.active,
+                    handle: cleanHandle,
+                    nip05: resolvedNip05
+                ))
+            } else if let existing = existingPersonas.first(where: { $0.index == p.derivationIndex }) {
+                let label = !p.name.isEmpty ? p.name : existing.label
+                incoming.append(Persona(
+                    level: existing.level,
+                    index: existing.index,
+                    didKey: existing.didKey,
+                    label: label,
+                    nostrPubkeyHex: existing.nostrPubkeyHex,
+                    isDependentLeaf: existing.isDependentLeaf,
+                    active: p.active,
+                    handle: cleanHandle,
+                    nip05: resolvedNip05
+                ))
+            }
+        }
+        
+        guard !incoming.isEmpty else { return }
+        if let refreshed = try? await personaCacheStore.upsertManifestPersonas(incoming, replaceAll: false) {
+            internalState.availablePersonas = refreshed
+            if let matchingActive = refreshed.first(where: { $0.didKey == internalState.activePersona.didKey || $0.index == internalState.activePersona.index }) {
+                internalState.activePersona = matchingActive
+            } else if let l1 = refreshed.first(where: { $0.isPublicPersona }) ?? refreshed.first {
+                internalState.activePersona = l1
+            }
+            internalState.statusMessage = "Personas Refreshed"
+            internalState.error = nil
+        }
+    }
+
+    public func importManifest(
+        _ manifest: PairedVaultManifestFfi,
+        pairedHomeDeviceDid: String? = nil
+    ) async throws {
         let seedBytes = Array(manifest.rootSeed)
         guard seedBytes.count == 32 else {
             throw EnclaveError.cryptoBridgeFailed("Invalid seed length: 32 bytes required")
         }
         let buffer = SecureSeedBuffer(bytes: seedBytes)
+        let existingCached = (try? await personaCacheStore.loadCachedPersonas()) ?? []
+        let newL1 = try? cryptoBridge.derivePersona(rootSeed: buffer, index: 1)
+        let isSameRoot = (newL1 != nil && existingCached.first(where: { $0.index == 1 })?.didKey == newL1?.didKey)
+        
         try await sessionManager.storeSeed(buffer, to: seedStore)
 
-        // Hydrate personas from manifest
+        // Hydrate / refresh personas from manifest in place (strictly excluding Level 0)
+        var manifestPersonas: [Persona] = []
         if !manifest.personas.isEmpty {
-            var personasToCache: [Persona] = []
             for p in manifest.personas {
-                guard p.derivationIndex > 0 else { continue } // Strictly exclude Level 0
+                guard p.derivationIndex > 0 && p.level > 0 else { continue } // Strictly exclude Level 0
                 if let derived = try? cryptoBridge.derivePersona(rootSeed: buffer, index: p.derivationIndex) {
                     let label = !p.name.isEmpty ? p.name : derived.label
-                    personasToCache.append(Persona(
+                    let (cleanHandle, resolvedNip05) = Persona.sanitizeInboundHandle(p.handle, nip05: p.nip05)
+                    manifestPersonas.append(Persona(
                         level: derived.level,
                         index: derived.index,
                         didKey: derived.didKey,
                         label: label,
-                        handle: p.handle,
-                        nip05: p.nip05
+                        nostrPubkeyHex: derived.nostrPubkeyHex,
+                        isDependentLeaf: false,
+                        active: p.active,
+                        handle: cleanHandle,
+                        nip05: resolvedNip05
                     ))
                 }
             }
-            if !personasToCache.isEmpty {
-                try? await personaCacheStore.saveCachedPersonas(personasToCache)
+            if !manifestPersonas.isEmpty {
+                _ = try? await personaCacheStore.upsertManifestPersonas(manifestPersonas, replaceAll: !isSameRoot)
             }
+        } else if !isSameRoot {
+            try? await personaCacheStore.clearCachedPersonas()
         }
 
         // Hydrate contacts from manifest
@@ -1013,6 +1182,16 @@ public actor EnclaveStore {
         internalState.storedCredentials = await credentialStore.listCredentials(includeExpired: false)
 
         try await loadPersonas(seed: buffer)
+        if let activeFromManifest = manifestPersonas.first(where: { $0.active }),
+           let matched = internalState.availablePersonas.first(where: { $0.didKey == activeFromManifest.didKey }) {
+            internalState.activePersona = matched
+        }
+        
+        if let pairedHomeDeviceDid, !pairedHomeDeviceDid.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            internalState.pairedHomeDeviceDid = pairedHomeDeviceDid
+            try? await preferencesStore.savePairedHomeDeviceDid(pairedHomeDeviceDid)
+        }
+        
         internalState.isBackedUp = true
         internalState.isDependentLeaf = false
         internalState.guardianDid = nil
@@ -1036,6 +1215,8 @@ public actor EnclaveStore {
             index: l1Base.index,
             didKey: l1Base.didKey,
             label: l1Label,
+            nostrPubkeyHex: l1Base.nostrPubkeyHex ?? customL1?.nostrPubkeyHex,
+            active: customL1?.active ?? true,
             handle: l1Handle,
             nip05: l1Nip05
         )
@@ -1043,7 +1224,7 @@ public actor EnclaveStore {
         var personas: [Persona] = [l1]
         
         // Find all cached personas with index >= 2 (strictly excluding Level 0 index 0)
-        let extraCached = cached.filter { $0.index >= 2 }
+        let extraCached = cached.filter { $0.index >= 2 && !$0.isRootAnchor }
         if !extraCached.isEmpty {
             for cp in extraCached {
                 if let derived = try? cryptoBridge.derivePersona(rootSeed: seed, index: cp.index) {
@@ -1052,6 +1233,9 @@ public actor EnclaveStore {
                         index: derived.index,
                         didKey: derived.didKey,
                         label: cp.label,
+                        nostrPubkeyHex: derived.nostrPubkeyHex ?? cp.nostrPubkeyHex,
+                        isDependentLeaf: cp.isDependentLeaf,
+                        active: cp.active,
                         handle: cp.handle,
                         nip05: cp.nip05
                     ))
@@ -1060,7 +1244,13 @@ public actor EnclaveStore {
         } else {
             // Default baseline: Level 2 Contextual Persona
             let l2Base = try cryptoBridge.derivePersona(rootSeed: seed, index: 2)
-            let l2 = Persona(level: l2Base.level, index: l2Base.index, didKey: l2Base.didKey, label: l2Base.label)
+            let l2 = Persona(
+                level: l2Base.level,
+                index: l2Base.index,
+                didKey: l2Base.didKey,
+                label: l2Base.label,
+                nostrPubkeyHex: l2Base.nostrPubkeyHex
+            )
             personas.append(l2)
         }
         

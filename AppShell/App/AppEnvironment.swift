@@ -21,7 +21,7 @@ public final class AppEnvironment {
     public var personaCacheStore: PersonaCacheStoreProtocol { store.personaCacheStore }
     public var relayProber: RelayProberProtocol { store.relayProber }
     public var credentialStore: CredentialStoreProtocol { store.credentialStore }
-    public let outboxStore: HomeSyncOutboxStoreProtocol = HomeSyncOutboxStore()
+    public var outboxStore: HomeSyncOutboxStoreProtocol { store.homeSyncOutboxStore }
     
     public var accentColor: Color {
         EcosystemTheme.accent(for: state.accentColor)

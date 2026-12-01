@@ -19,6 +19,7 @@ public struct EnclaveSettingsSheetView: View {
     // New Persona State
     @State private var showingNewPersonaAlert = false
     @State private var newPersonaNameInput = ""
+    @State private var newPersonaHandleInput = ""
     
     // Passphrase Change / Mode Switch Dialog State
     @State private var showingPinPrompt = false
@@ -35,6 +36,11 @@ public struct EnclaveSettingsSheetView: View {
     // Persona Editing State
     @State private var editingPersonaDid: String? = nil
     @State private var editingPersonaLabel = ""
+    @State private var editingPersonaHandle = ""
+    @State private var personaEditError: String? = nil
+    
+    // Standalone Backup Reminder State
+    @State private var isStandaloneBackupReminderDismissed = false
     
     // Credentials Pocket & Session Revoke State
     @State private var showingCredentialsPocket = false
@@ -282,15 +288,20 @@ public struct EnclaveSettingsSheetView: View {
             }
             .alert("New Contextual Persona (L2)", isPresented: $showingNewPersonaAlert) {
                 TextField("Label (e.g. Work, Gaming)", text: $newPersonaNameInput)
+                TextField("@handle (optional, 3–30 chars)", text: $newPersonaHandleInput)
                 Button("Create") {
                     let name = newPersonaNameInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let handle = newPersonaHandleInput.trimmingCharacters(in: .whitespacesAndNewlines)
                     Task {
-                        await env.handleIntent(.createContextualPersona(label: name.isEmpty ? nil : name))
+                        await env.handleIntent(.createContextualPersona(
+                            label: name.isEmpty ? nil : name,
+                            handle: handle.isEmpty ? nil : handle
+                        ))
                     }
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Derives next sovereign persona index from root seed.")
+                Text("Derives next sovereign persona index from root seed. Optional @handle derives <handle>@iyou.me and queues for iyou_home delta sync.")
             }
             .alert("Configure Gate Passphrase", isPresented: $showingPinPrompt) {
                 if env.state.unlockMode.requiresPassphrase {
@@ -806,20 +817,45 @@ public struct EnclaveSettingsSheetView: View {
             
             Divider().background(EcosystemTheme.cardBorder)
             
-            // Custom Persona Display Names
+            // Custom Persona Display Names & @handles (RFC-006)
             VStack(alignment: .leading, spacing: 10) {
-                Text("Custom Persona Labels")
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(EcosystemTheme.textPrimary)
+                HStack {
+                    Text("Persona Display Names & @handles")
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(EcosystemTheme.textPrimary)
+                    Spacer()
+                    if env.state.pairedHomeDeviceDid == nil && !env.state.isDependentLeaf {
+                        Text("STANDALONE")
+                            .font(.system(size: 9, weight: .bold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(EcosystemTheme.enclaveAmber.opacity(0.18))
+                            .foregroundStyle(EcosystemTheme.enclaveAmber)
+                            .clipShape(Capsule())
+                    }
+                }
                 
                 ForEach(env.state.availablePersonas) { persona in
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(persona.label)
-                                .font(.subheadline)
-                                .fontWeight(.medium)
-                                .foregroundStyle(EcosystemTheme.textPrimary)
+                            HStack(spacing: 6) {
+                                Text(persona.label)
+                                    .font(.subheadline)
+                                    .fontWeight(.medium)
+                                    .foregroundStyle(EcosystemTheme.textPrimary)
+                                if let handle = persona.handle, !handle.isEmpty {
+                                    Text("@\(handle.hasPrefix("@") ? String(handle.dropFirst()) : handle)")
+                                        .font(.caption)
+                                        .fontWeight(.bold)
+                                        .foregroundStyle(EcosystemTheme.accent(for: env.state.accentColor))
+                                }
+                            }
+                            if let nip05 = persona.nip05, !nip05.isEmpty {
+                                Text(nip05)
+                                    .font(.caption2)
+                                    .foregroundStyle(EcosystemTheme.textSecondary)
+                            }
                             Text("Level \(persona.level) · \(persona.didKey.prefix(16))...")
                                 .font(.system(.caption2, design: .monospaced))
                                 .foregroundStyle(EcosystemTheme.textSecondary)
@@ -827,15 +863,19 @@ public struct EnclaveSettingsSheetView: View {
                         
                         Spacer()
                         
-                        Button {
-                            editingPersonaDid = persona.didKey
-                            editingPersonaLabel = persona.label
-                        } label: {
-                            Image(systemName: "pencil.circle.fill")
-                                .font(.title3)
-                                .foregroundStyle(EcosystemTheme.accent(for: env.state.accentColor))
+                        if !persona.isRootAnchor {
+                            Button {
+                                editingPersonaDid = persona.didKey
+                                editingPersonaLabel = persona.label
+                                editingPersonaHandle = persona.handle ?? ""
+                                personaEditError = nil
+                            } label: {
+                                Image(systemName: "pencil.circle.fill")
+                                    .font(.title3)
+                                    .foregroundStyle(EcosystemTheme.accent(for: env.state.accentColor))
+                            }
+                            .accessibilityLabel("Edit profile for \(persona.label)")
                         }
-                        .accessibilityLabel("Edit label for \(persona.label)")
                     }
                     .padding(10)
                     .background(EcosystemTheme.canvasBackground)
@@ -843,39 +883,94 @@ public struct EnclaveSettingsSheetView: View {
                 }
                 
                 if let did = editingPersonaDid {
-                    HStack {
-                        TextField("Friendly persona label...", text: $editingPersonaLabel)
+                    VStack(alignment: .leading, spacing: 8) {
+                        TextField("Display name...", text: $editingPersonaLabel)
                             .textFieldStyle(.plain)
                             .padding(8)
                             .background(EcosystemTheme.cardBackground)
                             .clipShape(RoundedRectangle(cornerRadius: 6))
                             .foregroundStyle(EcosystemTheme.textPrimary)
                         
-                        Button("Save") {
-                            let label = editingPersonaLabel.trimmingCharacters(in: .whitespacesAndNewlines)
-                            if !label.isEmpty {
-                                Task {
-                                    await env.handleIntent(.updatePersonaLabel(didKey: did, newLabel: label))
-                                    editingPersonaDid = nil
+                        HStack(spacing: 4) {
+                            Text("@")
+                                .font(.subheadline)
+                                .fontWeight(.bold)
+                                .foregroundStyle(EcosystemTheme.accent(for: env.state.accentColor))
+                            TextField("handle (optional, 3–30 chars)", text: $editingPersonaHandle)
+                                .textFieldStyle(.plain)
+                                .autocorrectionDisabled()
+                                .textInputAutocapitalization(.never)
+                                .foregroundStyle(EcosystemTheme.textPrimary)
+                        }
+                        .padding(8)
+                        .background(EcosystemTheme.cardBackground)
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        
+                        if let preview = try? Persona.normalizeHandle(editingPersonaHandle), let nip05 = preview.nip05 {
+                            Text("NIP-05: \(nip05)")
+                                .font(.caption2)
+                                .foregroundStyle(EcosystemTheme.enclaveEmerald)
+                        }
+                        
+                        if let err = personaEditError {
+                            Text(err)
+                                .font(.caption2)
+                                .foregroundStyle(EcosystemTheme.enclaveRose)
+                        }
+                        
+                        HStack(spacing: 12) {
+                            Button("Save") {
+                                let label = editingPersonaLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+                                let rawHandle = editingPersonaHandle.trimmingCharacters(in: .whitespacesAndNewlines)
+                                do {
+                                    _ = try Persona.normalizeHandle(rawHandle.isEmpty ? nil : rawHandle)
+                                    personaEditError = nil
+                                    Task {
+                                        await env.handleIntent(.updatePersonaProfile(
+                                            didKey: did,
+                                            newLabel: label,
+                                            handle: rawHandle.isEmpty ? nil : rawHandle
+                                        ))
+                                        if env.state.error == nil {
+                                            editingPersonaDid = nil
+                                            await refreshData()
+                                        } else {
+                                            personaEditError = env.state.error?.localizedDescription
+                                        }
+                                    }
+                                } catch {
+                                    personaEditError = error.localizedDescription
                                 }
                             }
+                            .fontWeight(.semibold)
+                            .foregroundStyle(EcosystemTheme.accent(for: env.state.accentColor))
+                            
+                            Button("Cancel") {
+                                personaEditError = nil
+                                editingPersonaDid = nil
+                            }
+                            .foregroundStyle(EcosystemTheme.slate300)
                         }
-                        .foregroundStyle(EcosystemTheme.accent(for: env.state.accentColor))
-                        
-                        Button("Cancel") {
-                            editingPersonaDid = nil
-                        }
-                        .foregroundStyle(EcosystemTheme.slate300)
                     }
+                    .padding(10)
+                    .background(EcosystemTheme.canvasBackground)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(EcosystemTheme.accent(for: env.state.accentColor).opacity(0.4), lineWidth: 1)
+                    )
                     .padding(.top, 4)
                 }
                 
-                Text("Note: Level 0 Root Anchor remains air-gapped and non-editable.")
+                Text(env.state.pairedHomeDeviceDid == nil
+                     ? "Standalone mode: Level 1 & Level 2+ display names and @handles can be edited locally. Level 0 Root Anchor remains air-gapped."
+                     : "Level 2+ edits sync to iyou_home automatically. Level 0 Root Anchor remains air-gapped and non-editable.")
                     .font(.caption2)
                     .foregroundStyle(EcosystemTheme.textMuted)
                 
                 Button {
                     newPersonaNameInput = ""
+                    newPersonaHandleInput = ""
                     showingNewPersonaAlert = true
                 } label: {
                     HStack(spacing: 6) {
@@ -1190,6 +1285,41 @@ public struct EnclaveSettingsSheetView: View {
             Text("Encrypted mobile-to-mobile vault migration. Export an armored .iyoubackup QR/file or restore an existing enclave without desktop.")
                 .font(.caption)
                 .foregroundStyle(EcosystemTheme.textSecondary)
+            
+            if env.state.pairedHomeDeviceDid == nil && !env.state.isDependentLeaf && !isStandaloneBackupReminderDismissed {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "info.circle.fill")
+                            .foregroundStyle(EcosystemTheme.enclaveAmber)
+                            .padding(.top, 2)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Standalone Mobile Vault")
+                                .font(.caption)
+                                .fontWeight(.bold)
+                                .foregroundStyle(EcosystemTheme.textPrimary)
+                            Text("Export an encrypted .iyoubackup to safeguard your keys (you can also use it later to bootstrap a fresh iyou_home desktop install) or pair with iyou_home.")
+                                .font(.caption2)
+                                .foregroundStyle(EcosystemTheme.textSecondary)
+                        }
+                        Spacer()
+                        Button {
+                            isStandaloneBackupReminderDismissed = true
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(EcosystemTheme.textSecondary)
+                        }
+                        .accessibilityLabel("Dismiss standalone backup reminder")
+                    }
+                }
+                .padding(10)
+                .background(EcosystemTheme.enclaveAmber.opacity(0.12))
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(EcosystemTheme.enclaveAmber.opacity(0.35), lineWidth: 1)
+                )
+            }
             
             Button {
                 Task {

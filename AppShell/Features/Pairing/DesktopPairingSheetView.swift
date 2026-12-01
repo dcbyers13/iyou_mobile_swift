@@ -530,7 +530,8 @@ public struct DesktopPairingSheetView: View {
                 sealedPayload: sealedJson
             )
             
-            await sealDecryptedManifest(manifest)
+            let pairedHomeDid = frame.homeDid ?? "iyou_home:\(frame.desktopX25519Hex.prefix(16))"
+            await sealDecryptedManifest(manifest, pairedHomeDeviceDid: pairedHomeDid)
         } catch {
             isProcessing = false
             statusMessage = nil
@@ -588,7 +589,8 @@ public struct DesktopPairingSheetView: View {
                     deviceDid: tempDid,
                     sealedPayload: sealedPayload.trimmingCharacters(in: .whitespacesAndNewlines)
                 )
-                await sealDecryptedManifest(manifest)
+                let pairedHomeDid = frame.homeDid ?? "iyou_home:\(frame.desktopX25519Hex.prefix(16))"
+                await sealDecryptedManifest(manifest, pairedHomeDeviceDid: pairedHomeDid)
             } catch {
                 isProcessing = false
                 statusMessage = nil
@@ -608,10 +610,10 @@ public struct DesktopPairingSheetView: View {
         }
     }
     
-    private func sealDecryptedManifest(_ manifest: PairedVaultManifestFfi) async {
+    private func sealDecryptedManifest(_ manifest: PairedVaultManifestFfi, pairedHomeDeviceDid: String? = nil) async {
         statusMessage = "Sealing into Hardware Keychain & hydrating manifest..."
         do {
-            try await env.store.importManifest(manifest)
+            try await env.store.importManifest(manifest, pairedHomeDeviceDid: pairedHomeDeviceDid)
             env.state = await env.store.getState()
             isProcessing = false
             statusMessage = nil

@@ -30,4 +30,44 @@ public struct PendingSyncItem: Identifiable, Codable, Sendable, Equatable {
         self.createdAtEpoch = createdAtEpoch
         self.retryCount = retryCount
     }
+    
+    /// Builds a canonical `persona_update` outbox item carrying `@handle` and `nip05`
+    /// for `iyou_home`'s `import_mobile_delta` ingestion and `profile_sync` broadcast.
+    /// Strictly rejects Level 0 (`derivationIndex == 0` or `level == 0`).
+    public static func personaUpdate(
+        derivationIndex: UInt32,
+        level: Int,
+        did: String,
+        label: String,
+        handle: String? = nil,
+        nip05: String? = nil
+    ) throws -> PendingSyncItem {
+        guard derivationIndex > 0 && level > 0 else {
+            throw EnclaveError.rootAnchorRestricted
+        }
+        let (cleanHandle, derivedNip05) = try Persona.normalizeHandle(handle)
+        let resolvedNip05: String? = {
+            if let nip05, !nip05.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return nip05.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            return derivedNip05
+        }()
+        var dict: [String: Any] = [
+            "derivation_index": derivationIndex,
+            "level": level,
+            "did": did,
+            "label": label,
+            "name": label,
+            "display_name": label
+        ]
+        if let cleanHandle {
+            dict["handle"] = cleanHandle
+        }
+        if let resolvedNip05 {
+            dict["nip05"] = resolvedNip05
+        }
+        let data = try JSONSerialization.data(withJSONObject: dict, options: [.sortedKeys])
+        let payloadJson = String(data: data, encoding: .utf8) ?? "{}"
+        return PendingSyncItem(kind: .personaUpdate, payloadJson: payloadJson)
+    }
 }

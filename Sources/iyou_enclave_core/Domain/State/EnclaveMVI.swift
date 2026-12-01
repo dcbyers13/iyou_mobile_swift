@@ -82,6 +82,8 @@ public struct EnclaveViewState: Sendable, Equatable {
     public var sessionRevokeSuccess: Bool
     public var isStepUpLockActive: Bool
     public var hasConfiguredPin: Bool
+    /// DID of the paired `iyou_home` desktop enclave (`nil` when operating standalone / mobile-first).
+    public var pairedHomeDeviceDid: String?
     /// Guardian presentation bundles produced by the 2-of-3 issuance ceremony.
     public var recoveryShardBundles: [RecoveryShardBundle]
     /// Shard URI received via deep link (scanned QR / universal link) for recovery.
@@ -125,6 +127,7 @@ public struct EnclaveViewState: Sendable, Equatable {
         sessionRevokeSuccess: Bool = false,
         isStepUpLockActive: Bool = false,
         hasConfiguredPin: Bool = false,
+        pairedHomeDeviceDid: String? = nil,
         recoveryShardBundles: [RecoveryShardBundle] = [],
         pendingRecoveryShardUri: String? = nil
     ) {
@@ -168,6 +171,7 @@ public struct EnclaveViewState: Sendable, Equatable {
         self.sessionRevokeSuccess = sessionRevokeSuccess
         self.isStepUpLockActive = isStepUpLockActive
         self.hasConfiguredPin = hasConfiguredPin
+        self.pairedHomeDeviceDid = pairedHomeDeviceDid
         self.recoveryShardBundles = recoveryShardBundles
         self.pendingRecoveryShardUri = pendingRecoveryShardUri
     }
@@ -186,7 +190,10 @@ public enum EnclaveIntent: Sendable, Equatable {
     case unlockWithPassphrase(String)
     case setUnlockMode(EnclaveUnlockMode, currentPassphrase: String?, newPassphrase: String?)
     case updatePersonaLabel(didKey: String, newLabel: String)
-    case createContextualPersona(label: String?)
+    case updatePersonaProfile(didKey: String, newLabel: String, handle: String?)
+    case updatePersonaHandle(didKey: String, handle: String?)
+    case createContextualPersona(label: String?, handle: String? = nil)
+    case refreshPersonasFromManifest([PairingManifestPersonaFfi])
     case confirmAddContact(InboundContactProposal)
     case dismissContactProposal
     case claimDisclosureCard(cardJson: String)

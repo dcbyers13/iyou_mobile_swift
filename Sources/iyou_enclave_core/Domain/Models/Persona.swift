@@ -26,6 +26,45 @@ public struct Persona: Identifiable, Sendable, Equatable, Codable, Hashable {
         level == 1 && index == 1
     }
     
+    /// Canonical RFC-006 handle regex: 3 to 30 ASCII letters, digits, underscores, or hyphens.
+    public static let handlePattern = "^[a-zA-Z0-9_-]{3,30}$"
+    
+    /// Normalizes and validates an RFC-006 persona handle.
+    /// Leading `@` is stripped and `nip05` is derived as `<handle>@iyou.me`.
+    /// Returns `(nil, nil)` for nil or empty/whitespace-only input.
+    public static func normalizeHandle(_ raw: String?) throws -> (handle: String?, nip05: String?) {
+        guard let raw else { return (nil, nil) }
+        var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.hasPrefix("@") {
+            trimmed = String(trimmed.dropFirst())
+        }
+        if trimmed.isEmpty {
+            return (nil, nil)
+        }
+        guard trimmed.range(of: handlePattern, options: .regularExpression) != nil else {
+            throw EnclaveError.invalidHandle("Handle must be 3–30 characters using letters, numbers, underscores, or hyphens.")
+        }
+        return (trimmed, "\(trimmed)@iyou.me")
+    }
+    
+    /// Lenient normalization for inbound manifest/sync handles (strips leading `@`, derives `nip05` if omitted).
+    public static func sanitizeInboundHandle(_ rawHandle: String?, nip05 rawNip05: String?) -> (handle: String?, nip05: String?) {
+        guard var trimmed = rawHandle?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
+            let cleanNip05 = rawNip05?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return (nil, (cleanNip05?.isEmpty == false) ? cleanNip05 : nil)
+        }
+        if trimmed.hasPrefix("@") {
+            trimmed = String(trimmed.dropFirst())
+        }
+        guard !trimmed.isEmpty else {
+            let cleanNip05 = rawNip05?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return (nil, (cleanNip05?.isEmpty == false) ? cleanNip05 : nil)
+        }
+        let cleanNip05 = rawNip05?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedNip05 = (cleanNip05?.isEmpty == false) ? cleanNip05! : "\(trimmed)@iyou.me"
+        return (trimmed, resolvedNip05)
+    }
+    
     enum CodingKeys: String, CodingKey {
         case level
         case index
