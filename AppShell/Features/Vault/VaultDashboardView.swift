@@ -451,12 +451,7 @@ public struct VaultDashboardView: View {
                 if env.state.isUnlocked {
                     Task { await env.handleIntent(.panicLock) }
                 } else {
-                    if env.state.unlockMode.requiresPassphrase || (env.state.isStepUpLockActive && env.state.hasConfiguredPin) {
-                        unlockPinInput = ""
-                        isShowingUnlockPinPrompt = true
-                    } else {
-                        Task { await env.handleIntent(.unlockEnclave) }
-                    }
+                    triggerUnlockFlow()
                 }
             } label: {
                 HStack(spacing: 4) {
@@ -1067,12 +1062,7 @@ public struct VaultDashboardView: View {
                     }
                     
                     Button {
-                        if env.state.unlockMode.requiresPassphrase || (env.state.isStepUpLockActive && env.state.hasConfiguredPin) {
-                            unlockPinInput = ""
-                            isShowingUnlockPinPrompt = true
-                        } else {
-                            Task { await env.handleIntent(.unlockEnclave) }
-                        }
+                        triggerUnlockFlow()
                     } label: {
                         Label("Unlock Enclave", systemImage: "lock.open.fill")
                             .font(.headline)
@@ -1307,32 +1297,42 @@ public struct VaultDashboardView: View {
         }
     }
 
+    private func triggerUnlockFlow() {
+        if env.state.unlockMode.requiresPassphrase || (env.state.isStepUpLockActive && env.state.hasConfiguredPin) {
+            unlockPinInput = ""
+            isShowingUnlockPinPrompt = true
+        } else {
+            Task { await env.handleIntent(.requestUnlock) }
+        }
+    }
+
     private func simplePersonaCard(persona: Persona) -> some View {
         let isSelected = persona.id == env.state.activePersona.id
+        let isLocked = env.state.isLocked || !env.state.isUnlocked
         return VStack(spacing: 12) {
             // Tier Pill
             Text(personaTierPillText(for: persona))
                 .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(isSelected ? env.accentColor : EcosystemTheme.textSecondary)
+                .foregroundStyle(isSelected ? env.accentColor : EcosystemTheme.textSecondary(for: env.state.themeMode))
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
-                .background(isSelected ? env.accentColor.opacity(0.15) : EcosystemTheme.cardBackground)
+                .background(isSelected ? env.accentColor.opacity(0.15) : EcosystemTheme.cardBackground(for: env.state.themeMode, hasWallpaper: env.state.backgroundImageURL != nil))
                 .clipShape(Capsule())
                 .overlay(
-                    Capsule().stroke(isSelected ? env.accentColor.opacity(0.4) : EcosystemTheme.cardBorder, lineWidth: 1)
+                    Capsule().stroke(isSelected ? env.accentColor.opacity(0.4) : EcosystemTheme.cardBorder(for: env.state.themeMode), lineWidth: 1)
                 )
 
             // Friendly Icon with active badge
-            Image(systemName: isSelected ? "person.crop.circle.badge.checkmark" : "person.crop.circle")
+            Image(systemName: isLocked ? "lock.circle.fill" : (isSelected ? "person.crop.circle.badge.checkmark" : "person.crop.circle"))
                 .font(.system(size: 56))
-                .foregroundStyle(isSelected ? env.accentColor : EcosystemTheme.textSecondary.opacity(0.7))
+                .foregroundStyle(isLocked ? EcosystemTheme.enclaveAmber : (isSelected ? env.accentColor : EcosystemTheme.textSecondary(for: env.state.themeMode).opacity(0.7)))
 
             // Display Label
             VStack(spacing: 2) {
                 Text(persona.label)
                     .font(.title2)
                     .fontWeight(.bold)
-                    .foregroundStyle(EcosystemTheme.textPrimary)
+                    .foregroundStyle(EcosystemTheme.textPrimary(for: env.state.themeMode))
                     .lineLimit(1)
                 
                 if let handle = persona.handle, !handle.isEmpty {
@@ -1344,20 +1344,23 @@ public struct VaultDashboardView: View {
             }
 
             // Enclave Status
-            Text(env.state.isUnlocked ? "Hardware Enclave Unlocked" : "Hardware Enclave Locked")
+            Text(isLocked ? "Hardware Enclave Locked · Tap to unlock vault" : "Hardware Enclave Unlocked")
                 .font(.subheadline)
-                .foregroundStyle(env.state.isUnlocked ? EcosystemTheme.enclaveEmerald : EcosystemTheme.enclaveRose)
+                .fontWeight(isLocked ? .semibold : .regular)
+                .foregroundStyle(isLocked ? EcosystemTheme.enclaveRose : EcosystemTheme.enclaveEmerald)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 12)
 
             // Active Signer Pulse / Checkmark
             if isSelected {
                 HStack(spacing: 5) {
                     Circle()
-                        .fill(EcosystemTheme.enclaveEmerald)
+                        .fill(isLocked ? EcosystemTheme.enclaveAmber : EcosystemTheme.enclaveEmerald)
                         .frame(width: 7, height: 7)
-                        .shadow(color: EcosystemTheme.enclaveEmerald.opacity(0.8), radius: 3)
-                    Text("Active Signer")
+                        .shadow(color: (isLocked ? EcosystemTheme.enclaveAmber : EcosystemTheme.enclaveEmerald).opacity(0.8), radius: 3)
+                    Text(isLocked ? "Tap Card to Unlock" : "Active Signer")
                         .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(EcosystemTheme.enclaveEmerald)
+                        .foregroundStyle(isLocked ? EcosystemTheme.enclaveAmber : EcosystemTheme.enclaveEmerald)
                 }
             } else {
                 Text("Swipe to Activate")
@@ -1380,10 +1383,24 @@ public struct VaultDashboardView: View {
             RoundedRectangle(cornerRadius: 16)
                 .stroke(isSelected ? env.accentColor.opacity(0.5) : EcosystemTheme.cardBorder(for: env.state.themeMode), lineWidth: 1)
         )
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if isLocked {
+                #if os(iOS)
+                let generator = UIImpactFeedbackGenerator(style: .medium)
+                generator.prepare()
+                generator.impactOccurred()
+                #endif
+                triggerUnlockFlow()
+            } else if !isSelected {
+                selectPersonaWithHaptic(persona)
+            }
+        }
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
         .accessibilityLabel("\(persona.label), \(personaTierPillText(for: persona))")
-        .accessibilityValue(isSelected ? "Active Signer" : "Inactive")
-        .accessibilityHint(signablePersonas.count > 1 ? "Swipe up or down with one finger to cycle personas." : "")
+        .accessibilityValue(isLocked ? "Locked" : (isSelected ? "Active Signer" : "Inactive"))
+        .accessibilityHint(isLocked ? "Double tap to unlock vault." : (signablePersonas.count > 1 ? "Swipe up or down with one finger to cycle personas." : ""))
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment:
@@ -1397,8 +1414,9 @@ public struct VaultDashboardView: View {
     }
     
     private func simpleModeContent(isTablet: Bool) -> some View {
-        VStack(spacing: 20) {
-            Spacer().frame(height: 8)
+        let hasWallpaper = env.state.backgroundImageURL != nil
+        return VStack(spacing: 18) {
+            Spacer().frame(height: 4)
             
             // Swipeable Friendly Persona Card
             TabView(selection: simplePersonaSelectionBinding) {
@@ -1409,7 +1427,7 @@ public struct VaultDashboardView: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
-            .frame(height: 240)
+            .frame(height: 256)
             
             // Paging Indicator Dots & Hint (when more than 1 persona)
             if signablePersonas.count > 1 {
@@ -1417,7 +1435,7 @@ public struct VaultDashboardView: View {
                     HStack(spacing: 6) {
                         ForEach(signablePersonas) { p in
                             Circle()
-                                .fill(p.id == env.state.activePersona.id ? Color.white : Color(red: 0x33 / 255.0, green: 0x41 / 255.0, blue: 0x55 / 255.0))
+                                .fill(p.id == env.state.activePersona.id ? env.accentColor : EcosystemTheme.cardBorder(for: env.state.themeMode))
                                 .frame(width: p.id == env.state.activePersona.id ? 8 : 6, height: p.id == env.state.activePersona.id ? 8 : 6)
                                 .animation(.easeInOut(duration: 0.2), value: env.state.activePersona.id)
                         }
@@ -1426,7 +1444,7 @@ public struct VaultDashboardView: View {
                     
                     Text("Swipe card to switch identity")
                         .font(.caption2)
-                        .foregroundStyle(EcosystemTheme.textSecondary)
+                        .foregroundStyle(EcosystemTheme.textSecondary(for: env.state.themeMode))
                         .accessibilityHidden(true)
                 }
                 .padding(.top, -6)
@@ -1468,12 +1486,12 @@ public struct VaultDashboardView: View {
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
-                        .background(EcosystemTheme.cardBackground)
-                        .foregroundStyle(EcosystemTheme.textPrimary)
+                        .background(EcosystemTheme.cardBackground(for: env.state.themeMode, hasWallpaper: hasWallpaper))
+                        .foregroundStyle(EcosystemTheme.textPrimary(for: env.state.themeMode))
                         .clipShape(RoundedRectangle(cornerRadius: 14))
                         .overlay(
                             RoundedRectangle(cornerRadius: 14)
-                                .stroke(EcosystemTheme.cardBorder, lineWidth: 1)
+                                .stroke(EcosystemTheme.cardBorder(for: env.state.themeMode), lineWidth: 1)
                         )
                     }
                 }
@@ -1505,15 +1523,19 @@ public struct VaultDashboardView: View {
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
-                        .background(EcosystemTheme.cardBackground)
-                        .foregroundStyle(EcosystemTheme.textPrimary)
+                        .background(EcosystemTheme.cardBackground(for: env.state.themeMode, hasWallpaper: hasWallpaper))
+                        .foregroundStyle(EcosystemTheme.textPrimary(for: env.state.themeMode))
                         .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12)
+                                .stroke(EcosystemTheme.cardBorder(for: env.state.themeMode), lineWidth: 1)
+                        )
                     }
                 }
             }
             .padding(.horizontal)
             
-            // Quick Peer Contacts Link
+            // High-Contrast Peer Contacts Pill
             Button {
                 if isTablet {
                     selectedTabletPane = .contacts
@@ -1521,17 +1543,117 @@ public struct VaultDashboardView: View {
                     isShowingContacts = true
                 }
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     Image(systemName: "person.2.fill")
+                        .foregroundStyle(env.accentColor)
                     Text("Peer Contacts")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(EcosystemTheme.textPrimary(for: env.state.themeMode))
                 }
                 .font(.subheadline)
-                .foregroundStyle(EcosystemTheme.slate300)
-                .padding(.vertical, 8)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 10)
+                .background(EcosystemTheme.cardBackground(for: env.state.themeMode, hasWallpaper: hasWallpaper))
+                .clipShape(Capsule())
+                .overlay(
+                    Capsule()
+                        .stroke(EcosystemTheme.cardBorder(for: env.state.themeMode), lineWidth: 1)
+                )
+                .shadow(color: Color.black.opacity(env.state.themeMode == .auditorDaylight ? 0.08 : 0.2), radius: 4, y: 2)
             }
             .accessibilityLabel("Open Peer Contacts")
             
+            // Bottom Thumb-Zone Vault Lock / Unlock Action Bar
+            simpleModeBottomLockBar
+                .padding(.horizontal)
+            
             statusAndErrorSection
+        }
+    }
+    
+    @ViewBuilder
+    private var simpleModeBottomLockBar: some View {
+        let hasWallpaper = env.state.backgroundImageURL != nil
+        if env.state.isUnlocked {
+            Button {
+                Task {
+                    await env.handleIntent(.panicLock)
+                }
+            } label: {
+                Label("Lock Vault", systemImage: "bolt.shield.fill")
+                    .font(.headline)
+                    .fontWeight(.semibold)
+                    .frame(maxWidth: .infinity)
+                    .padding(14)
+                    .background(EcosystemTheme.enclaveRose.opacity(0.16))
+                    .foregroundStyle(EcosystemTheme.enclaveRose)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12)
+                            .stroke(EcosystemTheme.enclaveRose.opacity(0.45), lineWidth: 1)
+                    )
+            }
+            .accessibilityLabel("Lock Vault")
+            .accessibilityHint("Immediately locks your vault, purges volatile keys, and engages step-up protection.")
+        } else {
+            VStack(spacing: 8) {
+                if env.state.isStepUpLockActive {
+                    HStack(spacing: 6) {
+                        Image(systemName: "exclamationmark.shield.fill")
+                            .foregroundStyle(EcosystemTheme.enclaveAmber)
+                        Text("Step-Up Protection Active — Passphrase Required")
+                            .font(.caption2)
+                            .fontWeight(.bold)
+                            .foregroundStyle(EcosystemTheme.enclaveAmber)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(EcosystemTheme.cardBackground(for: env.state.themeMode, hasWallpaper: hasWallpaper))
+                    .clipShape(Capsule())
+                    .overlay(
+                        Capsule().stroke(EcosystemTheme.enclaveAmber.opacity(0.45), lineWidth: 1)
+                    )
+                } else if env.state.unlockMode == .biometricOnly && env.state.hasConfiguredPin {
+                    Button {
+                        Task {
+                            await env.handleIntent(.elevateStepUpLock)
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "shield.lefthalf.filled")
+                            Text("Step-Up Lock (Require PIN)")
+                                .font(.caption2)
+                                .fontWeight(.bold)
+                        }
+                        .foregroundStyle(EcosystemTheme.enclaveAmber)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(EcosystemTheme.cardBackground(for: env.state.themeMode, hasWallpaper: hasWallpaper))
+                        .clipShape(Capsule())
+                        .overlay(
+                            Capsule().stroke(EcosystemTheme.enclaveAmber.opacity(0.45), lineWidth: 1)
+                        )
+                    }
+                    .accessibilityLabel("Step-Up Lock")
+                    .accessibilityHint("Elevates lock protection to require PIN on next unlock.")
+                }
+                
+                Button {
+                    triggerUnlockFlow()
+                } label: {
+                    Label("Unlock Vault", systemImage: "lock.open.fill")
+                        .font(.headline)
+                        .fontWeight(.bold)
+                        .frame(maxWidth: .infinity)
+                        .padding(14)
+                        .background(EcosystemTheme.enclaveEmerald)
+                        .foregroundStyle(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .shadow(color: EcosystemTheme.enclaveEmerald.opacity(0.3), radius: 8, y: 3)
+                }
+                .accessibilityLabel("Unlock Vault")
+                .accessibilityHint("Triggers biometric scan or passphrase entry to unlock your sovereign vault.")
+            }
         }
     }
     

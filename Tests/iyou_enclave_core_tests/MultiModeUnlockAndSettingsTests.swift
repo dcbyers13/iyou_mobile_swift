@@ -145,6 +145,8 @@ struct MultiModeUnlockAndSettingsTests {
         let prefsFile = tempDir.appendingPathComponent("prefs.json")
         let prefs = EnclavePreferencesStore(fileUrl: prefsFile)
         
+        #expect(await prefs.loadSimpleMode() == true)
+        try await prefs.saveSimpleMode(false)
         #expect(await prefs.loadSimpleMode() == false)
         try await prefs.saveSimpleMode(true)
         #expect(await prefs.loadSimpleMode() == true)
@@ -413,6 +415,73 @@ struct MultiModeUnlockAndSettingsTests {
         #expect(jsonArray.count == 2)
         #expect(jsonArray[0]["signature_b58"] != nil)
         #expect(jsonArray[1]["signature_b58"] != nil)
+    }
+    
+    @Test("Simple Mode defaults to true, Advanced Mode inverse binding persists, and .requestUnlock unlocks locked vault")
+    func testSimpleModeDefaultAndTapToUnlock() async throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        
+        let prefsFile = tempDir.appendingPathComponent("prefs.json")
+        let prefs = EnclavePreferencesStore(fileUrl: prefsFile)
+        let seedStore = MockMultiModeSeedStore()
+        let authenticator = MockBiometricAuthenticator()
+        let bridge = DeterministicMockDidRustBridge()
+        let idpClient = HandshakeMockIdpClient()
+        let personaCache = PersonaCacheStore(fileUrl: tempDir.appendingPathComponent("cache.json"))
+        let contactStore = ContactStore(fileUrl: tempDir.appendingPathComponent("contacts.json"))
+        let syncStore = HomeSyncOutboxStore(fileUrl: tempDir.appendingPathComponent("outbox.json"))
+        let credentialStore = CredentialStore(fileUrl: tempDir.appendingPathComponent("credentials.json"))
+        
+        let store = EnclaveStore(
+            seedStore: seedStore,
+            authenticator: authenticator,
+            cryptoBridge: bridge,
+            idpClient: idpClient,
+            contactStore: contactStore,
+            personaCacheStore: personaCache,
+            preferencesStore: prefs,
+            homeSyncOutboxStore: syncStore,
+            credentialStore: credentialStore
+        )
+        
+        // 1. Fresh install defaults to Simple Mode (isSimpleMode == true)
+        await store.bootstrap()
+        var state = await store.getState()
+        #expect(state.isSimpleMode == true)
+        
+        // 2. Enabling Advanced Mode dispatches .setSimpleMode(false) and persists
+        await store.dispatch(.setSimpleMode(false))
+        state = await store.getState()
+        #expect(state.isSimpleMode == false)
+        let reloadedPrefs = EnclavePreferencesStore(fileUrl: prefsFile)
+        #expect(await reloadedPrefs.loadSimpleMode() == false)
+        
+        // 3. Disabling Advanced Mode returns to Simple Mode
+        await store.dispatch(.setSimpleMode(true))
+        state = await store.getState()
+        #expect(state.isSimpleMode == true)
+        
+        // 4. Create enclave, lock via .panicLock, then tap-to-unlock via .requestUnlock
+        try await store.createNewEnclave()
+        state = await store.getState()
+        #expect(state.isUnlocked == true)
+        #expect(state.isLocked == false)
+        
+        await store.dispatch(.panicLock)
+        state = await store.getState()
+        #expect(state.isUnlocked == false)
+        #expect(state.isLocked == true)
+        #expect(state.isStepUpLockActive == true)
+        
+        // Without a configured PIN, .requestUnlock triggers biometric unlock and clears step-up state
+        await store.dispatch(.requestUnlock)
+        state = await store.getState()
+        #expect(state.isUnlocked == true)
+        #expect(state.isLocked == false)
+        #expect(state.isStepUpLockActive == false)
+        #expect(state.error == nil)
     }
 }
 

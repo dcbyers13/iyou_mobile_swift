@@ -69,7 +69,7 @@ public actor EnclaveStore {
             isUnlocked: false,
             graceWindow: .fiveMinutes,
             unlockMode: .biometricOnly,
-            isSimpleMode: false,
+            isSimpleMode: true,
             relayEndpoints: [relayUrl],
             activeRelayUrl: relayUrl,
             themeMode: .obsidianDark,
@@ -120,6 +120,10 @@ public actor EnclaveStore {
             
         case .dismissPairing:
             internalState.pendingPairingUri = nil
+            
+        case .requestUnlock:
+            guard !internalState.isUnlocked else { return }
+            await unlockEnclave()
             
         case .unlockEnclave, .unlockWithBiometrics:
             await unlockEnclave()

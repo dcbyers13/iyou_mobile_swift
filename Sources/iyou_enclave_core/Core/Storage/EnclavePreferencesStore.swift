@@ -29,7 +29,7 @@ public protocol EnclavePreferencesStoreProtocol: Sendable {
 public actor EnclavePreferencesStore: EnclavePreferencesStoreProtocol {
     private let fileUrl: URL?
     private let wallpapersDirectoryUrl: URL?
-    private var isSimpleMode: Bool = false
+    private var isSimpleMode: Bool = true
     private var relayEndpoints: [URL] = [URL(string: "wss://relay.iyou.me")!]
     private var isBackedUp: Bool = false
     private var isDependentLeaf: Bool = false

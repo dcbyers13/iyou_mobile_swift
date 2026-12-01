@@ -47,6 +47,9 @@ public struct EnclaveViewState: Sendable, Equatable {
             return false
         }
     }
+    public var isLocked: Bool {
+        status == .locked
+    }
     public var graceWindow: GraceWindowDuration
     public var activePersona: Persona
     public var availablePersonas: [Persona]
@@ -102,7 +105,7 @@ public struct EnclaveViewState: Sendable, Equatable {
         statusMessage: String? = nil,
         error: EnclaveError? = nil,
         unlockMode: EnclaveUnlockMode = .biometricOnly,
-        isSimpleMode: Bool = false,
+        isSimpleMode: Bool = true,
         relayEndpoints: [URL] = [URL(string: "wss://relay.iyou.me")!],
         activeRelayUrl: URL = URL(string: "wss://relay.iyou.me")!,
         pendingContactProposal: InboundContactProposal? = nil,
@@ -185,6 +188,7 @@ public enum EnclaveIntent: Sendable, Equatable {
     case importSeedBytes([UInt8])
     case pairDesktop(payloadUri: String, pin: String)
     case dismissPairing
+    case requestUnlock
     case unlockEnclave
     case unlockWithBiometrics
     case unlockWithPassphrase(String)

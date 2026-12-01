@@ -463,6 +463,30 @@ public struct EnclaveSettingsSheetView: View {
             
             Divider().background(EcosystemTheme.cardBorder(for: env.state.themeMode))
             
+            // Advanced Mode Toggle (inversely bound to isSimpleMode)
+            Toggle(isOn: Binding(
+                get: { !env.state.isSimpleMode },
+                set: { advancedEnabled in
+                    Task {
+                        await env.handleIntent(.setSimpleMode(!advancedEnabled))
+                    }
+                }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Advanced Mode")
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(EcosystemTheme.textPrimary(for: env.state.themeMode))
+                    Text("Show technical DIDs, derivation indices, credentials, and pairing tools.")
+                        .font(.caption2)
+                        .foregroundStyle(EcosystemTheme.textSecondary(for: env.state.themeMode))
+                }
+            }
+            .tint(EcosystemTheme.accent(for: env.state.accentColor))
+            .accessibilityLabel("Advanced Mode Toggle")
+            
+            Divider().background(EcosystemTheme.cardBorder(for: env.state.themeMode))
+            
             // Background Wallpaper Picker & Clear
             VStack(alignment: .leading, spacing: 10) {
                 Text("Background Wallpaper")
@@ -792,30 +816,6 @@ public struct EnclaveSettingsSheetView: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Personas and Accessibility Section")
-            
-            // Simple Mode Toggle
-            Toggle(isOn: Binding(
-                get: { env.state.isSimpleMode },
-                set: { enabled in
-                    Task {
-                        await env.handleIntent(.setSimpleMode(enabled))
-                    }
-                }
-            )) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Simple Mode")
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(EcosystemTheme.textPrimary)
-                    Text("Calm interface with large scan button; hides raw DIDs and latency.")
-                        .font(.caption2)
-                        .foregroundStyle(EcosystemTheme.textSecondary)
-                }
-            }
-            .tint(EcosystemTheme.accent(for: env.state.accentColor))
-            .accessibilityLabel("Simple Mode Toggle")
-            
-            Divider().background(EcosystemTheme.cardBorder)
             
             // Custom Persona Display Names & @handles (RFC-006)
             VStack(alignment: .leading, spacing: 10) {
