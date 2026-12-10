@@ -34,7 +34,7 @@ public final class SignChallengeUseCase: SignChallengeUseCaseProtocol {
         persona: Persona
     ) async throws -> MobileVerifyResponse {
         // 1. Enforce structural domain guard: Level 0 master anchor must never sign routine challenges
-        guard !persona.isRootAnchor else {
+        guard !persona.isRootAnchor && persona.level >= 1 else {
             throw EnclaveError.rootAnchorRestricted
         }
         
@@ -54,11 +54,12 @@ public final class SignChallengeUseCase: SignChallengeUseCaseProtocol {
             idpOrigin: challenge.idpOrigin.absoluteString
         )
         
-        // 5. POST to IdP /auth/mobile-verify/ and map response
+        // 5. POST to IdP /auth/mobile-verify/ (with RFC-007 nostr_pubkey_hex & derivation_level) and map response
         return try await idpClient.verify(
             idpOrigin: challenge.idpOrigin,
             presentation: vp,
-            challenge: challenge.challengeId.uuidString
+            challenge: challenge.challengeId.uuidString,
+            persona: persona
         )
     }
 }

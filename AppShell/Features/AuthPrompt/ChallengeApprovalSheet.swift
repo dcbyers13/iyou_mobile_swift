@@ -10,6 +10,21 @@ public struct ChallengeApprovalSheet: View {
     
     @State private var remainingSeconds: Int
     @State private var isSigning: Bool = false
+    @State private var selectedSignerDid: String = ""
+    
+    private var operationalPersonas: [Persona] {
+        env.state.availablePersonas.filter { !$0.isRootAnchor && (1...4).contains($0.level) }
+    }
+    
+    private var selectedSignerPersona: Persona {
+        if let picked = operationalPersonas.first(where: { $0.didKey == selectedSignerDid }) {
+            return picked
+        }
+        if !env.state.activePersona.isRootAnchor && (1...4).contains(env.state.activePersona.level) {
+            return env.state.activePersona
+        }
+        return operationalPersonas.first ?? env.state.activePersona
+    }
     
     public init(
         challenge: AuthChallenge,
@@ -87,10 +102,44 @@ public struct ChallengeApprovalSheet: View {
                         
                         DetailRow(
                             title: "SIGNER PERSONA",
-                            value: "\(env.state.activePersona.label) (Level \(env.state.activePersona.level))",
-                            badge: "did:key",
+                            value: "\(selectedSignerPersona.label) (\(selectedSignerPersona.rfc007LevelLabel))",
+                            badge: selectedSignerPersona.rfc007LevelLabel,
                             badgeColor: env.accentColor
                         )
+                        
+                        if operationalPersonas.count > 1 {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    ForEach(operationalPersonas) { persona in
+                                        let isPicked = persona.didKey == selectedSignerPersona.didKey
+                                        Button {
+                                            selectedSignerDid = persona.didKey
+                                        } label: {
+                                            HStack(spacing: 5) {
+                                                Text(persona.label)
+                                                    .font(.caption2)
+                                                    .fontWeight(isPicked ? .bold : .medium)
+                                                Text(persona.rfc007LevelLabel)
+                                                    .font(.system(size: 9, weight: .bold))
+                                                    .padding(.horizontal, 5)
+                                                    .padding(.vertical, 1)
+                                                    .background(isPicked ? env.accentColor.opacity(0.25) : EcosystemTheme.cardBorder.opacity(0.5))
+                                                    .clipShape(Capsule())
+                                            }
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 6)
+                                            .background(isPicked ? env.accentColor.opacity(0.15) : Color.clear)
+                                            .foregroundStyle(isPicked ? EcosystemTheme.textPrimary : EcosystemTheme.textSecondary)
+                                            .clipShape(Capsule())
+                                            .overlay(
+                                                Capsule()
+                                                    .stroke(isPicked ? env.accentColor : EcosystemTheme.cardBorder, lineWidth: 1)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                     .padding()
                     .background(EcosystemTheme.cardBackground)
@@ -147,9 +196,11 @@ public struct ChallengeApprovalSheet: View {
                     // Explicit Ceremony Actions (No Silent Auto-Sign)
                     VStack(spacing: 12) {
                         Button {
+                            let signer = selectedSignerPersona
+                            guard !signer.isRootAnchor else { return }
                             isSigning = true
                             Task {
-                                await env.handleIntent(.approveChallenge(challenge, env.state.activePersona))
+                                await env.handleIntent(.approveChallenge(challenge, signer))
                                 isSigning = false
                                 if env.state.error == nil {
                                     dismiss()
@@ -170,14 +221,14 @@ public struct ChallengeApprovalSheet: View {
                             .frame(maxWidth: .infinity)
                             .padding()
                             .background(
-                                remainingSeconds > 0
+                                (remainingSeconds > 0 && !selectedSignerPersona.isRootAnchor)
                                     ? env.accentColor
                                     : EcosystemTheme.textMuted
                             )
                             .foregroundStyle(.white)
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                         }
-                        .disabled(remainingSeconds <= 0 || isSigning)
+                        .disabled(remainingSeconds <= 0 || isSigning || selectedSignerPersona.isRootAnchor)
                         
                         Button {
                             Task {
@@ -216,6 +267,11 @@ public struct ChallengeApprovalSheet: View {
                         }
                     }
                     .foregroundStyle(EcosystemTheme.slate300)
+                }
+            }
+            .onAppear {
+                if selectedSignerDid.isEmpty {
+                    selectedSignerDid = selectedSignerPersona.didKey
                 }
             }
             .task {

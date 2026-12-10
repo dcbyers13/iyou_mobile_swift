@@ -8,9 +8,9 @@ public enum PeerTrustLevel: String, Sendable, Equatable, Codable, CaseIterable {
     
     public var badge: String {
         switch self {
-        case .level0: return "Inner Circle"
-        case .level0_5: return "Trusted Alliance"
-        case .level1: return "Peer"
+        case .level0: return "Inner Circle · 0"
+        case .level0_5: return "Trusted Alliance · 0.5"
+        case .level1: return "Peer · 1"
         }
     }
 }

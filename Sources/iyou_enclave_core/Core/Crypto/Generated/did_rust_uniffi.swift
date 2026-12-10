@@ -605,14 +605,16 @@ public func FfiConverterTypeAirlockInviteFfi_lower(_ value: AirlockInviteFfi) ->
 public struct DerivedPersonaFfi {
     public var didKey: String
     public var publicKeyHex: String
+    public var nostrPubkeyHex: String
     public var derivationIndex: UInt32
     public var level: UInt32
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(didKey: String, publicKeyHex: String, derivationIndex: UInt32, level: UInt32) {
+    public init(didKey: String, publicKeyHex: String, nostrPubkeyHex: String, derivationIndex: UInt32, level: UInt32) {
         self.didKey = didKey
         self.publicKeyHex = publicKeyHex
+        self.nostrPubkeyHex = nostrPubkeyHex
         self.derivationIndex = derivationIndex
         self.level = level
     }
@@ -628,6 +630,9 @@ extension DerivedPersonaFfi: Equatable, Hashable {
         if lhs.publicKeyHex != rhs.publicKeyHex {
             return false
         }
+        if lhs.nostrPubkeyHex != rhs.nostrPubkeyHex {
+            return false
+        }
         if lhs.derivationIndex != rhs.derivationIndex {
             return false
         }
@@ -640,6 +645,7 @@ extension DerivedPersonaFfi: Equatable, Hashable {
     public func hash(into hasher: inout Hasher) {
         hasher.combine(didKey)
         hasher.combine(publicKeyHex)
+        hasher.combine(nostrPubkeyHex)
         hasher.combine(derivationIndex)
         hasher.combine(level)
     }
@@ -655,6 +661,7 @@ public struct FfiConverterTypeDerivedPersonaFfi: FfiConverterRustBuffer {
             try DerivedPersonaFfi(
                 didKey: FfiConverterString.read(from: &buf), 
                 publicKeyHex: FfiConverterString.read(from: &buf), 
+                nostrPubkeyHex: FfiConverterString.read(from: &buf), 
                 derivationIndex: FfiConverterUInt32.read(from: &buf), 
                 level: FfiConverterUInt32.read(from: &buf)
         )
@@ -663,6 +670,7 @@ public struct FfiConverterTypeDerivedPersonaFfi: FfiConverterRustBuffer {
     public static func write(_ value: DerivedPersonaFfi, into buf: inout [UInt8]) {
         FfiConverterString.write(value.didKey, into: &buf)
         FfiConverterString.write(value.publicKeyHex, into: &buf)
+        FfiConverterString.write(value.nostrPubkeyHex, into: &buf)
         FfiConverterUInt32.write(value.derivationIndex, into: &buf)
         FfiConverterUInt32.write(value.level, into: &buf)
     }

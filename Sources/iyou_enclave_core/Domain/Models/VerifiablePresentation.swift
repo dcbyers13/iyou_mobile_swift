@@ -70,17 +70,65 @@ public struct MobileVerifyRequest: Sendable, Equatable, Codable {
     public let vp: VerifiablePresentation
     public let verifiablePresentation: VerifiablePresentation
     public let challenge: String
+    public let nostrPubkeyHex: String?
+    public let derivationLevel: Int?
     
     enum CodingKeys: String, CodingKey {
         case vp
         case verifiablePresentation = "verifiable_presentation"
         case challenge
+        case nostrPubkeyHex = "nostr_pubkey_hex"
+        case derivationLevel = "derivation_level"
     }
     
-    public init(vp: VerifiablePresentation, challenge: String) {
+    /// Builds an RFC-007 compliant `/auth/mobile-verify/` payload enforcing:
+    /// - **Air-Gap Guard (`L0` Blocked):** Rejects/omits Level 0 Anchor (`level <= 0` / `index == 0` / `isRootAnchor`);
+    ///   only emits `derivation_level` when it is an integer in `1...4`.
+    /// - **Persona Match Guard:** Emits `nostr_pubkey_hex` and `derivation_level` ONLY when
+    ///   `persona.didKey == vp.holder`.
+    /// - **Strict Secp256k1 Key Rule & Fail-Open Compatibility:** Lowercases and validates
+    ///   `persona.nostrPubkeyHex` against `^[0-9a-f]{64}$`; omits `nostr_pubkey_hex` cleanly
+    ///   when absent or malformed without blocking login or deriving from Ed25519 bytes.
+    public static func build(
+        vp: VerifiablePresentation,
+        challenge: String,
+        persona: Persona?
+    ) -> MobileVerifyRequest {
+        guard let persona,
+              !persona.isRootAnchor,
+              persona.level > 0,
+              !persona.didKey.isEmpty,
+              persona.didKey == vp.holder else {
+            return MobileVerifyRequest(
+                vp: vp,
+                challenge: challenge,
+                nostrPubkeyHex: nil,
+                derivationLevel: nil
+            )
+        }
+        
+        let validatedLevel: Int? = (1...4).contains(persona.level) ? persona.level : nil
+        let validatedPubkey = Persona.normalizedNostrPubkeyHex(persona.nostrPubkeyHex)
+        
+        return MobileVerifyRequest(
+            vp: vp,
+            challenge: challenge,
+            nostrPubkeyHex: validatedPubkey,
+            derivationLevel: validatedLevel
+        )
+    }
+    
+    public init(
+        vp: VerifiablePresentation,
+        challenge: String,
+        nostrPubkeyHex: String? = nil,
+        derivationLevel: Int? = nil
+    ) {
         self.vp = vp
         self.verifiablePresentation = vp
         self.challenge = challenge
+        self.nostrPubkeyHex = Persona.normalizedNostrPubkeyHex(nostrPubkeyHex)
+        self.derivationLevel = derivationLevel.flatMap { (1...4).contains($0) ? $0 : nil }
     }
 }
 

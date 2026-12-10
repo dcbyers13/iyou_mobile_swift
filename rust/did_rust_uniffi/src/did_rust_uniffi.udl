@@ -171,6 +171,7 @@ dictionary SealedEnvelopeFfi {
 dictionary DerivedPersonaFfi {
     string did_key;
     string public_key_hex;
+    string nostr_pubkey_hex;
     u32 derivation_index;
     u32 level;
 };

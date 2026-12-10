@@ -26,6 +26,41 @@ public struct Persona: Identifiable, Sendable, Equatable, Codable, Hashable {
         level == 1 && index == 1
     }
     
+    /// Canonical RFC-007 §2 persona level label (`L0 Anchor`, `L1 Primary`, `L2 Alias`, `L3 Accredited Role`, `L4 Commerce`).
+    public var rfc007LevelLabel: String {
+        if isRootAnchor {
+            return "L0 Anchor"
+        }
+        switch level {
+        case 1:
+            return "L1 Primary"
+        case 2:
+            return "L2 Alias"
+        case 3:
+            return "L3 Accredited Role"
+        case 4:
+            return "L4 Commerce"
+        default:
+            return "L\(level)"
+        }
+    }
+    
+    /// Validates and normalizes a genuine Secp256k1 x-only public key against RFC-007 `^[0-9a-f]{64}$`.
+    /// Returns a lowercased 64-hex string when valid, or `nil` otherwise.
+    /// NEVER derives a Nostr key from Ed25519 `did:key:z6Mk...` bytes.
+    public static func normalizedNostrPubkeyHex(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let normalized = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard normalized.count == 64,
+              normalized.unicodeScalars.allSatisfy({
+                  ($0.value >= 0x30 && $0.value <= 0x39) || // '0'...'9'
+                  ($0.value >= 0x61 && $0.value <= 0x66)    // 'a'...'f'
+              }) else {
+            return nil
+        }
+        return normalized
+    }
+    
     /// Canonical RFC-006 handle regex: 3 to 30 ASCII letters, digits, underscores, or hyphens.
     public static let handlePattern = "^[a-zA-Z0-9_-]{3,30}$"
     

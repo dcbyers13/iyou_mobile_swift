@@ -51,6 +51,14 @@ struct LiveDidRustParityTests {
         // 4. Repeatability (deterministic output from identical seed)
         let p1Repeat = try bridge.derivePersona(rootSeed: seed, index: 1)
         #expect(p1.didKey == p1Repeat.didKey)
+        #expect(p1.nostrPubkeyHex == p1Repeat.nostrPubkeyHex)
+        
+        // 5. RFC-007 §2.2: Genuine Secp256k1 x-only nostr_pubkey_hex (64 lowercase hex), distinct from Ed25519 key
+        let rawFfiL1 = try iyou_enclave_core.derivePersona(rootSeed: Data(try seed.copyBytes()), derivationIndex: 1)
+        #expect(p1.nostrPubkeyHex == rawFfiL1.nostrPubkeyHex)
+        #expect(Persona.normalizedNostrPubkeyHex(p1.nostrPubkeyHex) == p1.nostrPubkeyHex)
+        #expect(p1.nostrPubkeyHex != rawFfiL1.publicKeyHex)
+        #expect(p1.nostrPubkeyHex != p2.nostrPubkeyHex)
     }
     
     @Test("Level 0 Root Anchor OOB challenge signing strictly rejected")

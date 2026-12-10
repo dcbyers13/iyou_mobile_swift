@@ -14,6 +14,7 @@ actor HandshakeMockIdpClient: IdpVerifyClientProtocol {
     var mode: Mode = .returnSuccess
     private(set) var lastReceivedPresentation: VerifiablePresentation?
     private(set) var lastReceivedChallenge: String?
+    private(set) var lastReceivedRequest: MobileVerifyRequest?
     
     func setMode(_ newMode: Mode) {
         self.mode = newMode
@@ -22,10 +23,16 @@ actor HandshakeMockIdpClient: IdpVerifyClientProtocol {
     func verify(
         idpOrigin: URL,
         presentation: VerifiablePresentation,
-        challenge: String
+        challenge: String,
+        persona: Persona?
     ) async throws -> MobileVerifyResponse {
         self.lastReceivedPresentation = presentation
         self.lastReceivedChallenge = challenge
+        self.lastReceivedRequest = MobileVerifyRequest.build(
+            vp: presentation,
+            challenge: challenge,
+            persona: persona
+        )
         
         switch mode {
         case .returnSuccess:
@@ -149,6 +156,13 @@ struct Milestone3HandshakeTests {
         #expect(recordedPresentation != nil)
         #expect(recordedPresentation?.holder == state.activePersona.didKey)
         #expect(recordedPresentation?.proof.proofValue.isEmpty == false)
+        
+        // Verify RFC-007 Secp256k1 nostr_pubkey_hex & derivation_level forwarded
+        let recordedRequest = await idpClient.lastReceivedRequest
+        #expect(recordedRequest?.derivationLevel == 1)
+        let forwardedHex = try #require(recordedRequest?.nostrPubkeyHex)
+        #expect(forwardedHex == state.activePersona.nostrPubkeyHex)
+        #expect(Persona.normalizedNostrPubkeyHex(forwardedHex) == forwardedHex)
         
         // Dismiss challenge success
         await store.dispatch(.dismissChallengeSuccess)

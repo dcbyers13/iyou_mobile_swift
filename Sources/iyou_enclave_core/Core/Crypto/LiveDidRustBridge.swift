@@ -47,7 +47,7 @@ public final class LiveDidRustBridge: DidRustBridgeProtocol, @unchecked Sendable
                 index: ffiPersona.derivationIndex,
                 didKey: ffiPersona.didKey,
                 label: label,
-                nostrPubkeyHex: ffiPersona.publicKeyHex,
+                nostrPubkeyHex: Persona.normalizedNostrPubkeyHex(ffiPersona.nostrPubkeyHex),
                 isDependentLeaf: false,
                 active: ffiPersona.derivationIndex == 1
             )

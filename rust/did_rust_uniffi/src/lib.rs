@@ -96,6 +96,7 @@ mod recovery_gf256 {
 pub struct DerivedPersonaFfi {
     pub did_key: String,
     pub public_key_hex: String,
+    pub nostr_pubkey_hex: String,
     pub derivation_index: u32,
     pub level: u32,
 }
@@ -207,6 +208,13 @@ pub fn derive_persona(
     let signing_key = SigningKey::from_bytes(&priv_bytes);
     let public_key_hex = hex::encode(signing_key.verifying_key().to_bytes());
 
+    // RFC-007 §2.2: Derive genuine BIP-340 Secp256k1 x-only pubkey via did_rust;
+    // never reuse Ed25519 did:key bytes for nostr_pubkey_hex.
+    let (nostr_pubkey_hex, secp_priv_bytes) =
+        did_rust::crypto::derive_nostr_keypair(&seed_arr, derivation_index)
+            .map_err(|_| DidFfiError::DerivationFailed)?;
+    let _secp_priv_bytes = Zeroizing::new(secp_priv_bytes);
+
     let level = match derivation_index {
         0 => 0,
         1 => 1,
@@ -216,6 +224,7 @@ pub fn derive_persona(
     Ok(DerivedPersonaFfi {
         did_key: did,
         public_key_hex,
+        nostr_pubkey_hex,
         derivation_index,
         level,
     })
@@ -2379,6 +2388,24 @@ mod tests {
             sig_hex.to_string()
         )
         .expect("verification returns result"));
+    }
+
+    #[test]
+    fn test_derive_persona_returns_genuine_secp256k1_nostr_pubkey_hex() {
+        let seed_arr = [0x42u8; 32];
+        let persona = derive_persona(seed_arr.to_vec(), 1).expect("derive L1 persona");
+        let (expected_nostr_hex, expected_secp_priv) =
+            did_rust::crypto::derive_nostr_keypair(&seed_arr, 1).expect("derive nostr keypair");
+        let _expected_secp_priv = Zeroizing::new(expected_secp_priv);
+
+        assert_eq!(persona.nostr_pubkey_hex, expected_nostr_hex);
+        assert_eq!(persona.nostr_pubkey_hex.len(), 64);
+        assert!(persona
+            .nostr_pubkey_hex
+            .chars()
+            .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c)));
+        // RFC-007 §2.2: Secp256k1 x-only key must never equal Ed25519 public key bytes.
+        assert_ne!(persona.nostr_pubkey_hex, persona.public_key_hex);
     }
 }
 

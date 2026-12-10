@@ -892,7 +892,7 @@ public struct VaultDashboardView: View {
                 .foregroundStyle(EcosystemTheme.textMuted)
                 .padding(.horizontal)
             
-            ForEach(env.state.availablePersonas) { persona in
+            ForEach(signablePersonas) { persona in
                 let isSelected = persona == env.state.activePersona
                 Button {
                     Task {
@@ -1261,11 +1261,7 @@ public struct VaultDashboardView: View {
     }
 
     private func personaTierPillText(for persona: Persona) -> String {
-        if persona.level == 1 || persona.index == 1 {
-            return "Main Identity (L1)"
-        } else {
-            return "Contextual Profile (L\(persona.level > 0 ? persona.level : Int(persona.index)))"
-        }
+        persona.rfc007LevelLabel
     }
 
     private func cyclePersonaNext() {
